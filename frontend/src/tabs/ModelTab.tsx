@@ -1,12 +1,11 @@
 // Záložka Model (M14): graf s úseky pro identifikaci (prohlížeč záznamu, components/ModelChart.tsx), tabulka modelů a výběr modelu;
 // panel: data pro identifikaci (MAN / AUTO), režim úseků MV, modely a nastavení identifikace, Identifikovat.
-import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
-import { binary, request } from "../api/client";
+import { request } from "../api/client";
+import { useLodInfo } from "../api/lod";
 import type { components } from "../api/schema";
-import { unframe } from "../api/signals";
 import { ModelChart } from "../components/ModelChart";
-import { useGridPack, useRawPack } from "../components/viewerMount";
+import { useGridInfo, useRawInfo } from "../components/viewerMount";
 import { CopyTableButton } from "../components/Card";
 import { Help } from "../components/Ui";
 import { DistCompare, ModelDetails } from "./ModelDetails";
@@ -28,16 +27,12 @@ function useModelData() {
   const wid = useUi((s) => s.wid);
   const ws = useWs().data;
   const settings = useSettings().data ?? {};
-  const grid = useGridPack();
-  const raw = useRawPack();                      // ostatní signály záznamu lze přidat do grafu
+  const grid = useGridInfo();
+  const raw = useRawInfo();                      // ostatní signály záznamu lze přidat do grafu
   const windows = useWsQuery<WindowsInfo>("windows", "/windows");
   const model = useWsQuery<ModelState>("model", "/model");
   const hasModel = !!model.data?.current && !model.data?.stale;
-  const curves = useQuery({
-    queryKey: ["ws", wid, "curves", model.data?.current, model.data?.selected],
-    enabled: !!wid && hasModel,
-    queryFn: async () => unframe(await binary(`/workspaces/${wid}/model/curves`)),
-  });
+  const curves = useLodInfo("curves", ["ws", wid, "curves", model.data?.current, model.data?.selected], hasModel);
   return { ws, settings, grid: grid.data, raw: raw.data, windows: windows.data, model: model.data, curves: curves.data };
 }
 

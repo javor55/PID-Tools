@@ -5556,15 +5556,19 @@ export interface components {
         };
         /**
          * LodSignalInfo
-         * @description Popis signálu zdroje: počet platných vzorků, skutečné minimum a maximum, perioda vzorků [s].
+         * @description Popis signálu zdroje: počet platných vzorků, skutečné minimum a maximum, perioda vzorků [s], první a poslední čas.
          */
         LodSignalInfo: {
             /** Dt */
             dt: number;
+            /** First */
+            first: number;
             /** Hi */
             hi: number | null;
             /** Id */
             id: string;
+            /** Last */
+            last: number;
             /** Lo */
             lo: number | null;
             /** N */

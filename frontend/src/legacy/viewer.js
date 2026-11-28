@@ -20,6 +20,9 @@
  * Data (component.data, tvar viz frontend/src/legacy.d.ts): key, sig, view_key, sigs [{name, role, color, unit, ti, off, n}], times [{off, n}], T, decim, hash,
  * url + base (binární soubor) nebo b64, clock (ms epochy pro t = 0 nebo null), tunit, dec, dark, txt, fname,
  * layout (JSON text uloženého rozložení nebo null). Ven: stav „layout“ (JSON text) přes component.setStateValue (název funkce je historický).
+ * Úrovně detailu (D.lod = rozhraní z frontend/src/api/lod.ts; Trendy, Model, Diagnostika): prohlížeč nestahuje celý záznam, ale
+ *   přehled (obálka min / max v rozlišení obrazovky) a detail zobrazeného výřezu – viz viewer_lod.js. D.sigs[].lod = {n, lo, hi, dt}
+ *   místo odkazů do binárního balíku; číselné odečty (kurzory, tabulka, CSV, události, analýzy) se berou z úplných vzorků.
  * Volitelná rozšíření (graf záložky Model; Trendy je nepoužívají a zůstávají beze změny):
  *   buf        – balík signálů přímo v paměti (ArrayBuffer ve tvaru blobu z /signals; sloučení balíků dělá React obal),
  *                místo url / b64 / mezipaměti window.__pidViewData;
@@ -31,10 +34,12 @@
  */
 import createSpans from "./viewer_spans.js";
 import createModel from "./viewer_model.js";
+import createLod, { localProbe } from "./viewer_lod.js";
 
 export default function (component) {
   "use strict";
   const D = component.data, root = component.parentElement, X = D.txt || {};
+  const LOD = !!D.lod;                       // úrovně detailu: data na serveru, v prohlížeči přehled a detail výřezu
   const reg = (window.__pidView = window.__pidView || {});
   const prev = reg[D.key];
   if (prev && prev.sig === D.sig && prev.box && prev.box.isConnected && root.contains(prev.box)) {
@@ -127,6 +132,7 @@ export default function (component) {
     dead = true;
     if (me.ro) me.ro.disconnect();
     if (me.stop) me.stop();
+    if (LODm) LODm.destroy();
     if (me.listBox) me.listBox.remove();
     const host = component.listHost;
     if (host) host.classList.remove("pidv-hostvars", "dark");
@@ -162,11 +168,51 @@ export default function (component) {
     return DC[D.hash];
   }
 
+  // ---- úrovně detailu: rozhraní modulu (hooks se doplní ve start), úplná data pro vzorce a hlášení
+  let LODm = null;
+  const hk = { view: () => [0, D.T], width: () => 600, names: () => [], sig: () => null, redraw() {}, changed() {}, busy() {}, error: (t) => flash(t) };
+  const fullData = {}, fullErr = {};         // úplné vzorky signálů, ze kterých se počítají vzorce (jen s D.lod)
+  function flash(text) {                     // krátké hlášení nad grafem (chyba načtení detailu, příliš dlouhý úsek …)
+    if (dead) return;
+    const m = el("div", "pidv-card pidv-err", esc(text));
+    m.setAttribute("role", "alert");
+    m.dataset.testid = "vw-flash";
+    m.title = X.close || "";
+    m.onclick = () => m.remove();
+    box.insertBefore(m, box.firstChild);
+    setTimeout(() => m.remove(), 9000);
+  }
+  const longTxt = (r) => String(X.lod_long || "").replace("{n}", String(r.n)).replace("{limit}", String(r.limit));
+  async function prepCalc(refs) {            // úplné vzorky signálů, na které odkazují vzorce (z přehledu, je-li úplný, jinak ze serveru)
+    const need = refs.filter((n) => D.sigs.some((d) => d.name === n) && !fullData[n] && !LODm.exactIn(n, 0, D.T));
+    if (!need.length) return;
+    const r = await LODm.needAsync(need, 0, D.T);
+    for (const n of need) { if (r.state === "ready") fullData[n] = r.ds[n]; else fullErr[n] = r; }
+  }
+  const longest = () => D.sigs.reduce((a, d) => (!a || d.lod.n > a.lod.n ? d : a), null);
+  function calcRefs(exprs) {                 // signály odkazované vzorci (vzorec bez odkazu čte nejdelší signál)
+    const AN0 = window.PIDViewAn, names = D.sigs.map((d) => d.name), refs = new Set();
+    for (const c of exprs) {
+      try {
+        const r = AN0.parse(String(c.expr), names).refs;
+        for (const q of r.length ? r : [longest() && longest().name]) if (q) refs.add(q);
+        if (typeof c.name === "string") names.push(c.name);
+      } catch (e) { /* chybný vzorec ohlásí computeCalc při výpočtu */ }
+    }
+    return [...refs];
+  }
+  function prepLod() {
+    LODm = createLod(D.lod, hk);
+    let L = null;
+    try { L = D.layout ? JSON.parse(D.layout) : (window.__pidViewState || {})[D.view_key]; } catch (e) { L = null; }
+    return prepCalc(calcRefs(L && Array.isArray(L.calc) ? L.calc.slice(0, 30) : [])).then(() => ({ sigs: {} }));
+  }
+
   function load() {
     const msg = el("div", "pidv-card pidv-err", esc(X.loading || "…"));
     msg.style.color = "var(--pv-muted)";
     box.appendChild(msg);
-    fetchBuf().then((entry) => {
+    (LOD ? prepLod() : fetchBuf()).then((entry) => {
       msg.remove();
       try { start(entry); } catch (e) { console.error(e); box.appendChild(el("div", "pidv-card pidv-err", esc(String(e)))); }
     }).catch((e) => {
@@ -196,7 +242,23 @@ export default function (component) {
       s.dec = Math.max(0, Math.min(8, Math.ceil(-Math.log10(span)) + 3));
       return s;
     }
+    const EMPTY = { t: new Float64Array(0), v: new Float32Array(0), n: 0 };
+    function lodSig(d) {                      // signál s úrovněmi detailu: data (t, v, n, …) čte z aktuálního úseku `ds`
+      const s = { name: d.name, role: d.role, color0: d.color, unit0: d.unit, ti: "l:" + d.name, axis: d.axis || null,
+                  dash: d.dash || null, ds: null, lod: true, nFull: d.lod.n };
+      for (const k of ["t", "v", "n", "P", "cs", "cq", "cm"]) {
+        Object.defineProperty(s, k, { get: () => (s.ds ? s.ds[k] : EMPTY[k]), set: (x) => { if (s.ds) s.ds[k] = x; }, configurable: true });
+      }
+      s.dt = Math.max(d.lod.dt, 1e-9);
+      s.gap0 = Math.max(10 * s.dt, D.T * 1e-4) * Math.max(1, D.decim * 2);
+      Object.defineProperty(s, "gap", { get: () => (s.ds && s.ds.bw ? Math.max(s.gap0, 3 * s.ds.bw) : s.gap0), configurable: true });
+      s.lo0 = d.lod.lo === null ? 0 : d.lod.lo; s.hi0 = d.lod.hi === null ? 1 : d.lod.hi;       // skutečný rozsah celého záznamu
+      const span = Math.max(s.hi0 - s.lo0, Math.max(Math.abs(s.lo0), Math.abs(s.hi0)) * 0.1, 1e-9);
+      s.dec = Math.max(0, Math.min(8, Math.ceil(-Math.log10(span)) + 3));
+      return s;
+    }
     for (const d of D.sigs) {
+      if (LOD) { SG[d.name] = lodSig(d); order.push(d.name); continue; }
       const tt = D.times[d.ti];
       const s = entry.sigs[d.name] || (entry.sigs[d.name] = {
         t: new Float64Array(entry.buf, tt.off, tt.n), v: new Float32Array(entry.buf, d.off, d.n), n: d.n,
@@ -211,6 +273,60 @@ export default function (component) {
     const minDt = Math.min(...order.map((n) => SG[n].dt));
     MIN_DT = minDt;
     const MINSPAN = Math.max(minDt * 5, D.T * 1e-9, 1e-6);
+
+    // ---- úrovně detailu: napojení modulu (viewer_lod.js) na stav prohlížeče
+    const plotW = () => {                      // šířka plochy grafu [px]; před sestavením panelů odhad z šířky prvku a počtu os
+      if (panelsUI.length) return Math.max(100, panelsUI[0].w - L - R);
+      const l0 = Math.max(1, ...S.panels.map((p, pi) => (p.shared ? 1 : D.defaults ? axesOf(pi).length : p.sigs.length))) * AXW + 4;
+      return Math.max(100, (box.clientWidth || 800) - 18 - l0 - R);   // panel = prvek bez 2 px okrajů, plátno o 16 px užší
+    };
+    function pickAll() {                       // každý signál se kreslí z nejlepšího úseku pro aktuální výřez
+      if (LOD) for (const n of order) if (SG[n].lod) SG[n].ds = LODm.pick(n);
+    }
+    let busyNow = false;
+    function setBusy(b) {
+      busyNow = b;
+      box.setAttribute("aria-busy", b ? "true" : "false");
+      lodNote();
+    }
+    function lodNote() {                       // poznámka v liště: obálka (zředěno) / přesná data / načítá se detail
+      const e = bar && bar.querySelector(".pidv-lodnote");
+      if (!e) return;
+      const vs = visible().map((n) => SG[n]).filter((q) => q.lod);
+      const env = vs.filter((q) => !q.ds || !q.ds.exact);
+      const mode = busyNow ? "busy" : env.length ? "env" : "exact";
+      const span = S.view[1] - S.view[0], est = Math.round(Math.max(0, ...env.map((q) => q.nFull)) * span / D.T);
+      const txt = mode === "busy" ? X.lod_busy : mode === "env" ? String(X.lod_env || "").replace("{n}", String(est).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0")) : X.lod_exact;
+      if (e.dataset.mode !== mode || e.textContent !== txt) { e.dataset.mode = mode; e.textContent = txt || ""; e.title = X.lod_hint || ""; }
+    }
+    me.lodState = () => {                      // stav úrovní detailu (pro stránku a testy): načítá se? jsou zobrazená data úplná?
+      const vs = visible().map((n) => SG[n]).filter((q) => q.lod);
+      return { busy: LOD ? busyNow || LODm.state().busy : false, exact: vs.every((q) => q.ds && q.ds.exact),
+               points: Object.fromEntries(vs.map((q) => [q.name, q.ds ? q.ds.n : 0])),
+               ranges: Object.fromEntries(vs.map((q) => [q.name, q.ds && q.ds.n ? mm(q.ds, 0, q.ds.n) : null])) };   // min / max načtených bodů
+    };
+    /** Úplné vzorky signálů v [a, b] pro odečty a analýzy: {state: "ready", ds} | "pending" | "long" | "error" (viz viewer_lod.js). */
+    function dataFor(names, a, b, delay) {
+      if (!LOD) return { state: "ready", ds: SG };
+      return LODm.need([...new Set(names)], a, b, delay);
+    }
+    const dataMsg = (dd) => (dd.state === "long" ? longTxt(dd) : dd.state === "error" ? X.load_err : X.loading);
+    /** Odečty (nejbližší vzorky k časům `at`, statistika a počty nad prahy v [a, b]): z úplných vzorků v paměti, jinak ze serveru. */
+    function aboveCounts(q, a, b, th) {
+      const i0 = lb(q.t, Math.min(a, b), q.n), i1 = lb(q.t, Math.max(a, b) + 1e-12, q.n), out = th.map(() => 0);
+      for (let i = i0; i < i1; i++) for (let k = 0; k < th.length; k++) if (q.v[i] > th[k]) out[k]++;
+      return out;
+    }
+    function probeOf(names, at, a, b, above, slot, delay) {
+      if (LOD) return LODm.probe(names, at, a, b, above, slot, delay);
+      const res = {};
+      for (const n of names) {
+        const q = SG[n], st = a === null ? null : stats(q, a, b);
+        res[n] = { at: at.map((x) => { const i = nearest(q, x); return i >= 0 ? { t: q.t[i], v: q.v[i] } : null; }),
+                   stats: st ? Object.assign(st, { above: aboveCounts(q, a, b, above) }) : null };
+      }
+      return { state: "ready", res };
+    }
 
     // ---- vypočtené signály (vzorce) – po souborových, v pořadí zadání; může odkazovat jen na předchozí
     const CALC_COLORS = ["#0f766e", "#9333ea", "#b45309", "#be123c", "#1d4ed8", "#4d7c0f"];
@@ -230,6 +346,11 @@ export default function (component) {
       if (!(e instanceof AN.ExprError)) return String(e && e.message || e);
       return (X["e_" + e.msg] || e.msg).replace("{a}", e.arg === undefined ? "" : e.arg) + ` (${X.e_pos || "@"} ${e.pos + 1})`;
     }
+    const full = (nm) => {                    // úplná data signálu pro vzorce: z paměti / ze serveru (D.lod), jinak signál sám
+      const q = SG[nm];
+      if (!LOD || !q || q.local) return q;
+      return fullData[nm] || LODm.exactIn(nm, 0, D.T);
+    };
     function computeCalc(list) {
       for (const n of order.splice(nFile)) delete SG[n];
       calcErr = {};
@@ -237,11 +358,17 @@ export default function (component) {
       list.forEach((c, k) => {
         try {
           const P = AN.parse(c.expr, order);
-          const base = P.refs.length ? P.refs.reduce((a, n) => (SG[n].n > SG[a].n ? n : a), P.refs[0])
-            : order.slice(0, nFile).reduce((a, n) => (SG[n].n > SG[a].n ? n : a), order[0]);
-          const b = SG[base], t = b.t, n = b.n;
+          const nOf = (q) => (SG[q].lod ? SG[q].nFull : SG[q].n);
+          const base = P.refs.length ? P.refs.reduce((a, n) => (nOf(n) > nOf(a) ? n : a), P.refs[0])
+            : order.slice(0, nFile).reduce((a, n) => (nOf(n) > nOf(a) ? n : a), order[0]);
+          const fl = (nm) => {                // úplné vzorky signálu (s úrovněmi detailu ze serveru)
+            const q = full(nm);
+            if (!q) throw new Error(fullErr[nm] ? longTxt(fullErr[nm]) : X.loading || "–");
+            return q;
+          };
+          const b = fl(base), t = b.t, n = b.n;
           const cache = {};
-          const sig = (nm) => cache[nm] || (cache[nm] = SG[nm].t === t ? Float64Array.from(SG[nm].v) : AN.zoh(SG[nm], t));
+          const sig = (nm) => cache[nm] || (cache[nm] = fl(nm).t === t ? Float64Array.from(fl(nm).v) : AN.zoh(fl(nm), t));
           const y = AN.evaluate(P.ast, { t, n, sig });
           let m = 0;
           for (let i = 0; i < n; i++) if (isFinite(y[i])) m++;
@@ -249,7 +376,7 @@ export default function (component) {
           const tt = new Float64Array(m), vv = new Float32Array(m);
           for (let i = 0, j = 0; i < n; i++) if (isFinite(y[i])) { tt[j] = t[i]; vv[j] = y[i]; j++; }
           SG[c.name] = initSig({ t: tt, v: vv, n: m, name: c.name, role: "ƒ", color0: CALC_COLORS[k % CALC_COLORS.length],
-                                 unit0: c.unit, ti: "c:" + c.name, calc: true });
+                                 unit0: c.unit, ti: "c:" + c.name, calc: true, local: true });
           order.push(c.name);
         } catch (e) {
           calcErr[c.name] = exprMsg(e);
@@ -352,6 +479,10 @@ export default function (component) {
     else S = sanitize(null);
     views[D.view_key] = S;
 
+    Object.assign(hk, {
+      view: () => S.view, width: plotW, names: () => visible().filter((n) => SG[n].lod), sig: (n) => SG[n],
+      redraw: () => redraw(), changed: () => changed(), busy: setBusy,
+    });
     let saveT = null;
     function save() {                        // rozložení do projektu (přes setStateValue) – s odstupem, ať se aplikace nespouští stále
       views[D.view_key] = S;
@@ -768,7 +899,8 @@ export default function (component) {
       const ic = (a, glyph, label, title) => `<button type="button" class="pidv-btn pidv-ic" data-a="${a}" title="${esc(title || label)}" aria-label="${esc(label)}">${glyph}</button>`;
       const curTag = S.cur.on || S.hc.on ? " · " + [S.cur.on ? "A/B" : "", S.hc.on ? "Y₁/Y₂" : ""].filter(Boolean).join(" · ") : "";
       bar.innerHTML = (SP ? SP.barHtml() : "") +
-        (D.decim > 1 ? `<span class="pidv-note">${esc(String(X.decim || "").replace("{g}", D.decim))}</span>` : "") +
+        (LOD ? `<span class="pidv-note pidv-lodnote" data-testid="vw-lodnote" role="status"></span>`
+          : D.decim > 1 ? `<span class="pidv-note">${esc(String(X.decim || "").replace("{g}", D.decim))}</span>` : "") +
         `<span class="pidv-sp"></span>` +
         `<div class="pidv-grp">` + ic("back", "↶", X.back, `${X.back} (Backspace)`) + ic("fwd", "↷", X.fwd) + ic("full", "⤢", X.full) + `</div>` +
         `<div class="pidv-grp">` + mbtn("mode", modeName(), { tid: "vw-m-mode" }) + mbtn("view", X.m_view, { tid: "vw-m-view" }) +
@@ -1341,10 +1473,10 @@ export default function (component) {
       const nkey = [ref, w, L, ref && colorOf(ref), window.devicePixelRatio].join("|");
       if (navImg && navImg.key === nkey) {             // přehled celého záznamu se nemění – jen obdélník výřezu
         g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(navImg.cv, 0, 0); g.restore();
-      } else if (ref) {
-        const s = SG[ref];
+      } else if (ref && (!LOD || !SG[ref].lod || LODm.overview(ref))) {
+        const s = LOD && SG[ref].lod ? LODm.overview(ref) : SG[ref];        // přehled celého záznamu (s úrovněmi detailu jeho obálka)
         g.strokeStyle = colorOf(ref); g.lineWidth = 1;
-        const lo = s.lo0, hi = s.hi0 > s.lo0 ? s.hi0 : s.lo0 + 1;
+        const lo = SG[ref].lo0, hi = SG[ref].hi0 > SG[ref].lo0 ? SG[ref].hi0 : SG[ref].lo0 + 1;
         g.beginPath();
         let ja = 0;
         for (let px = 0; px < W; px++) {
@@ -1377,11 +1509,18 @@ export default function (component) {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
+        if (LOD) { pickAll(); LODm.ensure(); }
         for (const P of panelsUI) { sizePanel(P); drawPanel(P); drawOverlay(P); }
         syncHcSig();
-        drawX(); drawNav(); readout(); table();
+        drawX(); drawNav(); readout(); table(); lodNote();
         if (S.an === "xy" && !S.cur.on) renderAn();
       });
+    }
+    function changed() {                       // dorazila data odečtů / úplné vzorky: přepočítat odečty, tabulku a analýzu
+      if (dead) return;
+      redrawOverlay(true);
+      if (S.an === "cmp") renderAn();
+      if (me.tipP && hoverT !== null && tip.style.display === "block") renderTip(me.tipP);
     }
     let raf2 = 0, curDirty = false;
     function redrawOverlay(cur) {             // cur = kurzory se změnily → i odečet a tabulka
@@ -1412,21 +1551,22 @@ export default function (component) {
       if (!inR(S.hc.a)) S.hc.a = a.lo + (a.hi - a.lo) / 3;
       if (!inR(S.hc.b)) S.hc.b = a.lo + 2 * (a.hi - a.lo) / 3;
     }
-    function valAt(s, t) { const i = nearest(s, t); return i >= 0 ? s.v[i] : null; }
-    function aboveTxt(s) {                   // podíl vzorků nad Y₁ / Y₂ mezi A a B (obojí kurzory zapnuté)
-      if (!S.cur.on) return "";
-      const a = Math.min(S.cur.a, S.cur.b), b = Math.max(S.cur.a, S.cur.b);
-      const i0 = lb(s.t, a, s.n), i1 = lb(s.t, b + 1e-12, s.n);
-      if (i1 - i0 < 1) return "";
-      let n1 = 0, n2 = 0;
-      for (let i = i0; i < i1; i++) { if (s.v[i] > S.hc.a) n1++; if (s.v[i] > S.hc.b) n2++; }
-      const pc = (k) => dc((100 * k / (i1 - i0)).toFixed(0));
-      return `<span>${esc(X.above_ab || "A–B: above")} Y₁ <b>${pc(n1)} %</b> · Y₂ <b>${pc(n2)} %</b></span>`;
-    }
+    let lastRead = null;                       // poslední hotové odečty (při čekání na server se ukazují označené jako zastaralé)
     function readout() {
       if (!readBox) return;
       readBox.style.display = S.cur.on || S.hc.on ? "" : "none";
       if (!(S.cur.on || S.hc.on)) return;
+      const vis = visible();
+      let R = null, stale = false;
+      if (S.cur.on && vis.length) {
+        const a = Math.min(S.cur.a, S.cur.b), b = Math.max(S.cur.a, S.cur.b);
+        const r = probeOf(vis, [S.cur.a, S.cur.b], a, b, S.hc.on && S.hc.sig ? [S.hc.a, S.hc.b] : [], "cur", 60);
+        if (r.state === "ready") lastRead = R = r.res;
+        else { R = lastRead; stale = true; }
+        if (r.state === "error") lastRead = null;
+      }
+      readBox.classList.toggle("pidv-stale", stale);
+      readBox.setAttribute("aria-busy", stale ? "true" : "false");
       let h = "";
       if (S.cur.on) {
         const a = S.cur.a, b = S.cur.b, dt = b - a;
@@ -1436,8 +1576,9 @@ export default function (component) {
           `<span class="pidv-note">${esc(X.nearest)}</span></div>`;
         h += `<table class="pidv-tbl"><thead><tr><th>${esc(X.signal)}</th><th>A</th><th>B</th><th>Δ</th><th>${esc(X.slope)}</th>` +
           `<th>${esc(X.min)}</th><th>${esc(X.max)}</th><th>${esc(X.mean)}</th><th>σ</th></tr></thead><tbody>`;
-        for (const n of visible()) {
-          const s = SG[n], v1 = valAt(s, a), v2 = valAt(s, b), st = stats(s, a, b), u = unitOf(n);
+        for (const n of vis) {
+          const s = SG[n], u = unitOf(n), r = R && R[n];
+          const v1 = r && r.at[0] ? r.at[0].v : null, v2 = r && r.at[1] ? r.at[1].v : null, st = r && r.stats;
           const d = v1 !== null && v2 !== null ? v2 - v1 : null;
           h += `<tr data-n="${esc(n)}"><td><span style="color:${colorOf(n)};font-weight:600">${esc(n)}</span>${u ? ` <span class="pidv-lab">[${esc(u)}]</span>` : ""}</td>` +
             `<td>${fmtV(v1, s)}</td><td>${fmtV(v2, s)}</td><td>${fmtV(d, s)}</td><td>${d !== null && dt ? fmtG(d / dt, 4) + "/s" : "–"}</td>` +
@@ -1448,10 +1589,13 @@ export default function (component) {
       }
       if (S.hc.on && S.hc.sig) {
         const s = SG[S.hc.sig], u = unitOf(S.hc.sig);
+        const st = S.cur.on && R && R[S.hc.sig] ? R[S.hc.sig].stats : null;        // podíl vzorků nad Y₁ / Y₂ mezi A a B (obojí kurzory zapnuté)
+        const pc = (k) => dc((100 * k / st.n).toFixed(0));
+        const above = st && st.n ? `<span>${esc(X.above_ab || "A–B: above")} Y₁ <b>${pc(st.above[0])} %</b> · Y₂ <b>${pc(st.above[1])} %</b></span>` : "";
         h += `<div class="pidv-rhead" style="margin-top:${S.cur.on ? 8 : 0}px"><span style="color:${colorOf(S.hc.sig)};font-weight:600">${esc(S.hc.sig)}</span>` +
           `<span><span style="color:#0891b2">Y₁</span> <b>${fmtV(S.hc.a, s)}</b> ${esc(u)}</span>` +
           `<span><span style="color:#db2777">Y₂</span> <b>${fmtV(S.hc.b, s)}</b> ${esc(u)}</span>` +
-          `<span>Y₂ − Y₁ <b>${fmtV(S.hc.b - S.hc.a, s)}</b> ${esc(u)}</span>` + aboveTxt(s) + `</div>`;
+          `<span>Y₂ − Y₁ <b>${fmtV(S.hc.b - S.hc.a, s)}</b> ${esc(u)}</span>` + above + `</div>`;
       }
       readBox.innerHTML = h;
       readBox.querySelectorAll("tbody tr").forEach((r) => r.onclick = () => setAct(r.dataset.n));
@@ -1466,10 +1610,19 @@ export default function (component) {
       if (!S.tab) { tabScroll = null; return; }
       const vis = visible();
       if (!vis.length) { tabBox.innerHTML = ""; return; }
-      const base = vis.reduce((a, n) => (SG[n].n > SG[a].n ? n : a), vis[0]), s = SG[base];
+      const dd = dataFor(vis, S.view[0], S.view[1], 150);        // s úrovněmi detailu úplné vzorky výřezu (nebo hlášení, že je výřez příliš dlouhý)
+      if (dd.state !== "ready") {
+        tabScroll = null; tabBase = null;
+        tabBox.setAttribute("aria-busy", dd.state === "pending" ? "true" : "false");
+        tabBox.innerHTML = `<div class="pidv-rhead"><span class="pidv-note" data-testid="vw-tab-msg">${esc(dataMsg(dd))}</span></div>`;
+        return;
+      }
+      tabBox.setAttribute("aria-busy", "false");
+      const ds = dd.ds;
+      const base = vis.reduce((a, n) => (ds[n].n > ds[a].n ? n : a), vis[0]), s = ds[base];
       const i0 = lb(s.t, S.view[0], s.n), i1 = Math.min(lb(s.t, S.view[1] + 1e-12, s.n), i0 + MAXROWS);
       const N = Math.max(0, i1 - i0);
-      const key = base + "|" + i0 + "|" + i1 + "|" + vis.join("|");
+      const key = base + "|" + i0 + "|" + i1 + "|" + vis.join("|") + "|" + (s.wa || 0) + "|" + (s.wb || 0);
       if (!tabScroll || tabBase !== key) {
         tabBase = key;
         const more = lb(s.t, S.view[1] + 1e-12, s.n) - i0 > MAXROWS;
@@ -1490,9 +1643,9 @@ export default function (component) {
         for (let r = f; r < l; r++) {
           const i = i0 + r, t = s.t[i];
           h += `<tr data-t="${t}" class="${r === curRow ? "sel" : ""}" style="height:${ROWH}px"><td>${esc(fmtT(t))}</td>` + vis.map((n) => {
-            const q = SG[n];
-            const j = q.ti === s.ti ? i : (() => { const k = lb(q.t, t + 1e-12, q.n) - 1; return k; })();
-            return `<td>${j >= 0 && j < q.n ? fmtV(q.v[j], q) : "–"}</td>`;
+            const q = ds[n];
+            const j = (LOD ? n === base : q.ti === s.ti) ? i : (() => { const k = lb(q.t, t + 1e-12, q.n) - 1; return k; })();
+            return `<td>${j >= 0 && j < q.n ? fmtV(q.v[j], SG[n]) : "–"}</td>`;
           }).join("") + `</tr>`;
         }
         h += `<tr style="height:${Math.max(0, (N - l) * ROWH)}px"></tr></tbody></table>`;
@@ -1514,10 +1667,17 @@ export default function (component) {
     }
 
     // ---------------------------------------------------------------- export CSV
-    function exportCsv(a, b) {
+    const exportCsv = (a, b) => { exportCsvRun(a, b).catch((e) => flash(String(e && e.message || e))); };
+    async function exportCsvRun(a, b) {
       const vis = visible();
       if (!vis.length) return;
-      const base = vis.reduce((x, n) => (SG[n].n > SG[x].n ? n : x), vis[0]), s = SG[base];
+      let ds = SG;
+      if (LOD) {                                // s úrovněmi detailu export z úplných vzorků (nebo hlášení, že je úsek příliš dlouhý)
+        const r = await LODm.needAsync(vis, a, b);
+        if (r.state !== "ready") { flash(dataMsg(r)); return; }
+        ds = r.ds;
+      }
+      const base = vis.reduce((x, n) => (ds[n].n > ds[x].n ? n : x), vis[0]), s = ds[base];
       const i0 = lb(s.t, a, s.n), i1 = lb(s.t, b + 1e-12, s.n);
       const sep = D.dec === "," ? ";" : ",";
       const num_ = (v, q) => (v === null || !isFinite(v) ? "" : dc(String(+v.toFixed(Math.min(9, q.dec + 2)))));
@@ -1530,16 +1690,16 @@ export default function (component) {
       const parts = [[hasClock ? "time" : "t [s]"].concat(vis.map((n) => n + (unitOf(n) ? ` [${unitOf(n)}]` : ""))).map((c) => `"${c.replace(/"/g, '""')}"`).join(sep) + "\n"];
       let chunk = "";
       const ptr = {};
-      for (const n of vis) ptr[n] = Math.max(0, lb(SG[n].t, s.t[i0] || a, SG[n].n) - 1);
+      for (const n of vis) ptr[n] = Math.max(0, lb(ds[n].t, s.t[i0] || a, ds[n].n) - 1);
       for (let i = i0; i < i1; i++) {
         const t = s.t[i];
         let row = tstr(t);
         for (const n of vis) {
-          const q = SG[n];
+          const q = ds[n];
           let j;
-          if (q.ti === s.ti) j = i;
+          if (LOD ? n === base : q.ti === s.ti) j = i;
           else { while (ptr[n] + 1 < q.n && q.t[ptr[n] + 1] <= t + 1e-12) ptr[n]++; j = q.t[ptr[n]] <= t + 1e-12 ? ptr[n] : -1; }
-          row += sep + (j >= 0 ? num_(q.v[j], q) : "");
+          row += sep + (j >= 0 ? num_(q.v[j], SG[n]) : "");
         }
         chunk += row + "\n";
         if (chunk.length > 1 << 20) { parts.push(chunk); chunk = ""; }
@@ -1582,8 +1742,22 @@ export default function (component) {
     const SEGC = ["#1f5fa8", "#c2410c", "#16a34a", "#9333ea", "#db2777", "#0891b2", "#ca8a04", "#475569"];
     let stepRes = null, corRes = null, corSel = null, curEv = null;
     function evList() {
-      if (!events) events = AN.events(order.map((n) => SG[n]), {});
+      if (!events) {
+        if (LOD) { loadEvents(); return []; }
+        events = AN.events(order.map((n) => SG[n]), {});
+      }
       return events.filter((e) => S.evk[e.kind] && SG[e.sig]);
+    }
+    let evLoading = false;
+    function loadEvents() {                    // s úrovněmi detailu události souborových signálů počítá server z plných dat
+      if (evLoading) return;
+      evLoading = true;
+      LODm.events().then((srv) => {
+        const loc = order.filter((n) => SG[n].local).map((n) => SG[n]);          // vypočtené signály mají plná data v prohlížeči
+        events = srv.concat(loc.length ? AN.events(loc, {}) : []).sort((x, y) => x.t - y.t);
+        renderAn(); redraw();
+      }).catch((e) => { events = []; flash(String(e && e.message || e)); renderAn(); })
+        .finally(() => { evLoading = false; });
     }
     const roleSig = (r) => order.find((n) => SG[n].role === r);
     const firstOf = (...c) => c.find((n) => n && SG[n]) || null;
@@ -1662,6 +1836,10 @@ export default function (component) {
       wrap.querySelectorAll("tbody tr").forEach((tr) => tr.onclick = () => gotoEvent(L_[+tr.dataset.i]));
       bd.appendChild(wrap);
     }
+    function anWait(bd, dd) {                  // úplné vzorky se načítají / úsek je příliš dlouhý / chyba
+      bd.setAttribute("aria-busy", dd.state === "pending" ? "true" : "false");
+      return el("div", dd.state === "pending" ? "pidv-note" : "pidv-cerr", esc(dataMsg(dd)));
+    }
     function anStep(bd) {
       S.stp.u = firstOf(S.stp.u, roleSig("MV"), visible()[0], order[0]);
       S.stp.y = firstOf(S.stp.y, roleSig("PV"), visible()[1], order[0]);
@@ -1671,7 +1849,14 @@ export default function (component) {
         `<button class="pidv-btn" data-k="find">${esc(X.st_find)}</button><span class="pidv-note">${esc(X.st_hint)}</span>`;
       c.querySelectorAll("select").forEach((q) => q.onchange = () => { S.stp[q.dataset.k] = q.value; renderAn(); save(); });
       c.querySelector('[data-k="find"]').onclick = () => {      // další skok vstupu → kurzory kolem něj
-        const st = AN.steps(SG[S.stp.u], 0.01);
+        const sg0 = SG[S.stp.u];
+        if (LOD && !sg0.local) {                 // s úrovněmi detailu skoky hledá server v plných datech
+          LODm.steps(S.stp.u, 0.01).then(goStep).catch((e) => flash(String(e && e.message || e)));
+          return;
+        }
+        goStep(AN.steps(sg0, 0.01));
+      };
+      function goStep(st) {
         if (!st.length) return;
         const refT = S.cur.on ? Math.max(S.cur.a, S.cur.b) - 1e-9 : S.view[0];
         let k = st.findIndex((e) => e.t > refT + MIN_DT * 0.5);
@@ -1685,12 +1870,14 @@ export default function (component) {
         fixView(S);
         push(true);
         rebar(); redraw(); renderAn(); save();
-      };
+      }
       bd.appendChild(c);
       stepRes = null;
       if (!S.cur.on) { bd.appendChild(el("div", "pidv-note", esc(X.st_need_cur))); return; }
       const [a, b] = span2();
-      const r = AN.step(SG[S.stp.u], SG[S.stp.y], a, b);
+      const dd = dataFor([S.stp.u, S.stp.y], a, b, 150);
+      if (dd.state !== "ready") { bd.appendChild(anWait(bd, dd)); return; }
+      const r = AN.step(dd.ds[S.stp.u], dd.ds[S.stp.y], a, b);
       stepRes = r;
       for (const P of panelsUI) drawOverlay(P);
       if (!r.ok) { bd.appendChild(el("div", "pidv-cerr", esc(X["st_" + r.err] || r.err))); return; }
@@ -1726,15 +1913,24 @@ export default function (component) {
       li.onchange = () => { const v = parseFloat(li.value.replace(",", ".")); S.cor.lag = isFinite(v) && v > 0 ? v : null; save(); };
       c.querySelector('[data-k="run"]').onclick = () => {
         const tgt = SG[S.cor.y], cands = order.filter((n) => n !== S.cor.y).slice(0, 80).map((n) => SG[n]);
-        const run = (m) => Object.assign(AN.xcorr(tgt, cands, a, b, { mode: m, maxLag: S.cor.lag || (b - a) / 4 }), { mode: m });
-        const best = (r) => (r.list.length ? Math.abs(r.list[0].r) : 0);
-        if (S.cor.mode === "auto") {             // přírůstky obou, nebo přírůstky cíle (integrační proces) – silnější
-          const r1 = run("incr"), r2 = run("int");
-          corRes = best(r2) > 1.3 * best(r1) ? r2 : r1;
-        } else corRes = run(S.cor.mode);
-        corRes.target = S.cor.y;
-        corSel = corRes.list.length ? corRes.list[0].name : null;
-        renderAn();
+        const compute = (binned) => {
+          const run = (m) => Object.assign(AN.xcorr(tgt, cands, a, b, { mode: m, maxLag: S.cor.lag || (b - a) / 4, dt: binned && binned.dt, binned: binned && binned.map }), { mode: m });
+          const best = (r) => (r.list.length ? Math.abs(r.list[0].r) : 0);
+          if (S.cor.mode === "auto") {           // přírůstky obou, nebo přírůstky cíle (integrační proces) – silnější
+            const r1 = run("incr"), r2 = run("int");
+            corRes = best(r2) > 1.3 * best(r1) ? r2 : r1;
+          } else corRes = run(S.cor.mode);
+          corRes.target = S.cor.y;
+          corSel = corRes.list.length ? corRes.list[0].name : null;
+          renderAn();
+        };
+        const remote = LOD ? [tgt, ...cands].filter((q) => q.lod) : [];
+        if (!remote.length) { compute(null); return; }
+        // s úrovněmi detailu server spočítá průměry po intervalech nad plnými daty (korelace jiné vstupy nepotřebuje)
+        const dt = Math.max(tgt.lod ? tgt.dt : AN.medDt(tgt), (b - a) / 2048), N = AN.grid(a, b, dt).length;
+        bd.setAttribute("aria-busy", "true");
+        LODm.bins(remote.map((q) => q.name), a, dt, N).then((map) => { bd.setAttribute("aria-busy", "false"); compute({ dt, map }); })
+          .catch((e) => { bd.setAttribute("aria-busy", "false"); flash(String(e && e.message || e)); });
       };
       bd.appendChild(c);
       bd.appendChild(el("div", "pidv-note", esc(X.cor_hint)));
@@ -1773,7 +1969,9 @@ export default function (component) {
       c.querySelectorAll("select").forEach((q) => q.onchange = () => { S.xy[q.dataset.k] = q.value; renderAn(); save(); });
       c.querySelector("input").onchange = (e) => { S.xy.line = e.target.checked; renderAn(); save(); };
       bd.appendChild(c);
-      const sx = SG[S.xy.x], sy = SG[S.xy.y];
+      const dd = dataFor([S.xy.x, S.xy.y], a, b, 150);
+      if (dd.state !== "ready") { bd.appendChild(anWait(bd, dd)); return; }
+      const sx = dd.ds[S.xy.x], sy = dd.ds[S.xy.y];
       const base = sx.n >= sy.n ? sx : sy, i0 = lb(base.t, a, base.n), i1 = lb(base.t, b + 1e-12, base.n);
       const st = Math.max(1, Math.ceil((i1 - i0) / 20000)), m = Math.max(0, Math.ceil((i1 - i0) / st));
       const tq = new Float64Array(m);
@@ -1814,10 +2012,13 @@ export default function (component) {
       });
       bd.appendChild(chips);
       if (!S.cmp.segs.length) { bd.appendChild(el("div", "pidv-note", esc(X.cmp_hint))); return; }
+      const segData = S.cmp.segs.map((q) => dataFor(S.cmp.sigs.filter((n) => SG[n]), q[0], q[1], 0));
+      const waiting = segData.find((dd) => dd.state !== "ready");
+      if (waiting) { bd.appendChild(anWait(bd, waiting)); return; }
       for (const n of S.cmp.sigs) {
-        const s = SG[n];
-        if (!s) continue;
+        if (!SG[n]) continue;
         const series = S.cmp.segs.map((q, i) => {
+          const s = segData[i].ds[n];
           const j0 = lb(s.t, q[0], s.n), j1 = lb(s.t, q[1] + 1e-12, s.n), st = Math.max(1, Math.ceil((j1 - j0) / 4000));
           const m = Math.max(0, Math.ceil((j1 - j0) / st)), xs = new Float64Array(m), ys = new Float64Array(m);
           const v0 = j1 > j0 ? s.v[j0] : 0;
@@ -1826,7 +2027,7 @@ export default function (component) {
         });
         const cv = el("canvas", "pidv-mini");
         bd.appendChild(cv);
-        mini(cv, 190, series, { xtime: true, title: (S.cmp.rel ? "Δ " : "") + n + (unitOf(n) ? ` [${unitOf(n)}]` : ""), sy: s });
+        mini(cv, 190, series, { xtime: true, title: (S.cmp.rel ? "Δ " : "") + n + (unitOf(n) ? ` [${unitOf(n)}]` : ""), sy: SG[n] });
       }
     }
     function mini(cv, h, series, o) {          // malý graf: čáry (series) nebo body (o.scatter) s osami
@@ -1930,6 +2131,20 @@ export default function (component) {
     function panAxis(P, a, dy) { a = fresh(P, a); const dv = dy / (P.h - TOP - BOT) * (a.hi - a.lo); setAxis(P.pi, a.key, a.lo + dv, a.hi + dv); }
     const local = (node, e) => { const r = node.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 
+    let lastTip = null;
+    function renderTip(P) {                    // hodnoty signálů v čase ukazatele: nejbližší vzorek z úplných dat (s úrovněmi detailu ze serveru)
+      const own = P.p.sigs, rest = visible().filter((n) => !own.includes(n)), names = own.concat(rest).slice(0, 14);
+      const r = probeOf(names, [hoverT], null, null, [], "tip", 40);
+      if (r.state === "ready") lastTip = r.res;
+      tip.classList.toggle("pidv-stale", r.state !== "ready");
+      tip.setAttribute("aria-busy", r.state !== "ready" ? "true" : "false");
+      const rows_ = names.map((n) => {
+        const s = SG[n], p = lastTip && lastTip[n] && lastTip[n].at[0];
+        const far = !p || Math.abs(p.t - hoverT) > s.gap;
+        return `<div><span style="color:${colorOf(n)}">■</span> ${esc(n)} <b>${far ? "–" : fmtV(p.v, s)}</b> ${esc(unitOf(n))}</div>`;
+      });
+      tip.innerHTML = `<div><b>${esc(fmtT(hoverT))}</b></div>` + rows_.join("");
+    }
     function hookPanel(P) {
       const ov = P.ov;
       ov.addEventListener("wheel", (e) => {
@@ -2040,13 +2255,8 @@ export default function (component) {
         if (x < L) { hoverT = null; tip.style.display = "none"; redrawOverlay(); return; }
         hoverT = xt(x, P);
         redrawOverlay();
-        const own = P.p.sigs, rest = visible().filter((n) => !own.includes(n));
-        const rows_ = own.concat(rest).slice(0, 14).map((n) => {
-          const s = SG[n], i = nearest(s, hoverT);
-          const far = i < 0 || Math.abs(s.t[i] - hoverT) > s.gap;
-          return `<div><span style="color:${colorOf(n)}">■</span> ${esc(n)} <b>${far ? "–" : fmtV(s.v[i], s)}</b> ${esc(unitOf(n))}</div>`;
-        });
-        tip.innerHTML = `<div><b>${esc(fmtT(hoverT))}</b></div>` + rows_.join("");
+        me.tipP = P;
+        renderTip(P);
         const br = box.getBoundingClientRect();
         tip.style.display = "block";
         const px = e.clientX - br.left, py = e.clientY - br.top;
@@ -2119,8 +2329,14 @@ export default function (component) {
       else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && S.cur.on) {
         e.preventDefault();
         const k = S.acur || "a", s = ref(), i = nearest(s, S.cur[k]);
-        const j = clamp(i + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 10 : 1), 0, s.n - 1);
-        S.cur[k] = s.t[j];
+        const exactView = !LOD || s.local || !!LODm.exactIn(s.name, S.view[0], S.view[1]);
+        if (exactView) {
+          const j = clamp(i + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 10 : 1), 0, s.n - 1);
+          S.cur[k] = s.t[j];
+        } else {                                // obálka (zředěná data): krok o 1 px (Shift 10 px) a pak nejbližší vzorek
+          const px = (S.view[1] - S.view[0]) / Math.max(1, plotW());
+          S.cur[k] = snapT(clamp(S.cur[k] + (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 10 : 1) * px, 0, D.T));
+        }
         me.followRow = true;
         if (S.cur[k] < S.view[0] || S.cur[k] > S.view[1]) { const Ln = S.view[1] - S.view[0]; const a = clamp(S.cur[k] - Ln / 2, 0, D.T - Ln); S.view = [a, a + Ln]; redraw(); }
         else redrawOverlay(true);
@@ -2134,6 +2350,7 @@ export default function (component) {
       setView: (a, b) => { push(true); S.view = [a, b]; fixView(S); push(true); redraw(); save(); },
       rebuild: () => { buildPanels(); me.rows && me.rows(); rebar(); redraw(); save(); },
       relayout: () => { rebar(); buildPanels(); redraw(); } };
+    const finish = () => {
     // klik mimo otevřenou nabídku ji zavře; při posunu a změně velikosti okna se nabídky znovu umístí (jsou position: fixed)
     const onDocDown = (e) => { if (openMenu && !(e.target.closest && e.target.closest(".pidv-mw") && box.contains(e.target))) closeMenu(false); };
     document.addEventListener("pointerdown", onDocDown, true);
@@ -2171,6 +2388,13 @@ export default function (component) {
       window.removeEventListener("scroll", placeMenus, true);
       window.removeEventListener("resize", placeMenus);
     };
+    };
+    if (!LOD) { finish(); return; }
+    // s úrovněmi detailu se graf postaví až s přehledem zobrazených signálů (jinak by chvíli ukazoval prázdné panely)
+    const wait = el("div", "pidv-card pidv-err", esc(X.loading || "…"));
+    wait.style.color = "var(--pv-muted)";
+    box.appendChild(wait);
+    LODm.ready(visible().filter((n) => SG[n].lod)).then(() => { wait.remove(); if (!dead) { pickAll(); finish(); } });
   }
   return destroy;
 }

@@ -1,5 +1,9 @@
 // Binární balík signálů z API (app.signalpack.frame): [uint32 LE délka popisu][popis JSON][Float64 časy][Float32 hodnoty].
-export interface PackSig { name: string; ti: number; off: number; n: number }
+// signál úseku z úrovní detailu (api/lod.ts) nese navíc exact / n_range / lo / hi / too_long
+export interface PackSig {
+  name: string; ti: number; off: number; n: number;
+  exact?: boolean; n_range?: number; lo?: number | null; hi?: number | null; too_long?: boolean;
+}
 export interface PackMeta { sigs: PackSig[]; times: { off: number; n: number }[]; tmin: number; T: number; decim: number; hash: string }
 
 export function unframe(buf: ArrayBuffer): { meta: PackMeta; blob: ArrayBuffer } {

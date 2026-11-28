@@ -261,7 +261,7 @@ def test_loading_and_error_states(chart):
     state = {"mode": "slow"}
 
     def handle(route):
-        if "source=grid" not in route.request.url:
+        if "src=grid" not in route.request.url:                    # popis mřížky z úrovní detailu (graf nestahuje celý balík)
             return route.continue_()
         if state["mode"] == "slow":
             chart.wait_for_timeout(1500)
@@ -277,7 +277,7 @@ def test_loading_and_error_states(chart):
         chart.locator('[data-sub="diag"]').click()
         chart.locator('[data-testid="diag-sub"] [data-value="diag-detail"]').click()
 
-    chart.route("**/api/v1/workspaces/*/signals*", handle)
+    chart.route("**/api/v1/workspaces/*/signals/lod/info*", handle)
     try:
         to_diag()
         chart.wait_for_selector('[data-testid="diag-rec"] [data-testid="qs-skeleton"]', timeout=20000)
@@ -290,5 +290,5 @@ def test_loading_and_error_states(chart):
         chart.locator('[data-testid="diag-rec"] [data-testid="qs-retry"]').click()
         chart.wait_for_selector(f"{D} .pidv-panel canvas", timeout=30000)
     finally:
-        chart.unroute("**/api/v1/workspaces/*/signals*", handle)
+        chart.unroute("**/api/v1/workspaces/*/signals/lod/info*", handle)
     _reload(chart)

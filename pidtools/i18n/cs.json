@@ -2992,5 +2992,10 @@
  "vw_m_trace": "Křivka",
  "vw_m_c_hint": "Shift+klik",
  "vw_m_h_hint": "Alt+klik",
- "vw_m_panel": "Nabídka panelu"
+ "vw_m_panel": "Nabídka panelu",
+ "vw_lod_exact": "Přesná data",
+ "vw_lod_env": "Obálka · ~{n} vzorků",
+ "vw_lod_busy": "Načítám detail",
+ "vw_lod_hint": "Dlouhý záznam: graf ukazuje obálku min / max na pixel; hodnoty kurzorů, tabulky, exporty a analýzy používají všechny vzorky. Přiblížením uvidíte přesná data.",
+ "vw_lod_long": "Úsek má {n} vzorků (limit {limit}) – vyberte kratší úsek."
 }

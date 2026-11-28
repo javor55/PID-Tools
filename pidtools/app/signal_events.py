@@ -102,19 +102,14 @@ def events(sigs, gap_min=0.0, flat_min=60.0):
             if role != "SP" and span > 0:               # beze změny: přesně stejná hodnota déle než min_run
                 same = int((v[1:] == v[:-1]).sum())
                 if same < 0.5 * (n - 1):
-                    cf = 0
                     starts = np.concatenate([[0], np.flatnonzero(v[1:] != v[:-1]) + 1])
                     ends = np.append(starts[1:], n) - 1
-                    for j0, j1 in zip(starts, ends):
-                        dur = float(t[j1] - t[j0])
-                        if j1 > j0 and dur >= min_run:
-                            if cf >= MAXEV:
-                                continue
-                            cf += 1
-                            at_lim = role == "MV" and (v[j0] <= lo + 0.002 * span or v[j0] >= hi - 0.002 * span)
-                            if not at_lim:
-                                ev.append(dict(t=float(t[j0]), t1=float(t[j1]), kind="flat", sig=s["name"], a=float(v[j0]),
-                                               d=dur))
+                    long_run = np.flatnonzero((ends > starts) & (t[ends] - t[starts] >= min_run))[:MAXEV]   # jen dost dlouhé řady
+                    for j0, j1 in zip(starts[long_run], ends[long_run]):
+                        at_lim = role == "MV" and (v[j0] <= lo + 0.002 * span or v[j0] >= hi - 0.002 * span)
+                        if not at_lim:
+                            ev.append(dict(t=float(t[j0]), t1=float(t[j1]), kind="flat", sig=s["name"], a=float(v[j0]),
+                                           d=float(t[j1] - t[j0])))
         if s["axis"] not in gaps_done:                  # výpadky dat (jednou pro každou časovou osu)
             gaps_done.add(s["axis"])
             g_min = max(5 * dt, gap_min)

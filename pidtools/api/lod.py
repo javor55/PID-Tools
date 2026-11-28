@@ -35,13 +35,15 @@ class LodItem(BaseModel):
 
 
 class LodSignalInfo(BaseModel):
-    """Popis signálu zdroje: počet platných vzorků, skutečné minimum a maximum, perioda vzorků [s]."""
+    """Popis signálu zdroje: počet platných vzorků, skutečné minimum a maximum, perioda vzorků [s], první a poslední čas."""
     id: str
     name: str
     n: int
     lo: float | None
     hi: float | None
     dt: float
+    first: float
+    last: float
 
 
 class LodInfo(BaseModel):
@@ -213,8 +215,8 @@ class Resolver:
                 out[str(ref)] = (nm, t, lambda c=ref.column, s=sig: s.get(c), rt.id)
         return out, origin
 
-    def series(self, wid, items, t0):
-        """{id: (čas od t0 float64, hodnoty float32, klíč časové osy)} očištěné jako v balíku signálů."""
+    def series(self, wid, items, t0, axes=False):
+        """{id: (čas od t0 float64, hodnoty float32, klíč časové osy)} očištěné jako v balíku signálů (klíč osy jen s `axes`)."""
         by_src, out = {}, {}
         for it in items:
             if it.src not in by_src:
@@ -224,9 +226,9 @@ class Resolver:
                 raise HTTPException(404, f"unknown signal: {it.name}")
             _label, t, get, axis = ent[it.name]
             v = np.asarray(get(), float)
-            m = np.isfinite(t) & np.isfinite(v)
             ct, cv = lod.clean(t, v)
-            out[it.id] = (ct - t0, cv, (axis, hashlib.md5(np.packbits(m).tobytes()).hexdigest()))
+            key = (axis, hashlib.md5(np.packbits(np.isfinite(t) & np.isfinite(v)).tobytes()).hexdigest()) if axes else None
+            out[it.id] = (ct - t0, cv, key)
         return out
 
 
@@ -245,13 +247,15 @@ def router(get_proj):
             if len(ct) < 2:
                 continue                                    # jako v balíku signálů: signál bez platných vzorků se vynechá
             lo, hi = float(cv.min()), float(cv.max())
-            sigs.append(LodSignalInfo(id=nm, name=ref, n=len(ct), lo=lo, hi=hi, dt=lod.median_step(ct)))
             first.append(float(ct[0]))
             last.append(float(ct[-1]))
+            sigs.append(LodSignalInfo(id=nm, name=ref, n=len(ct), lo=lo, hi=hi, dt=lod.median_step(ct), first=first[-1], last=last[-1]))
             hs.update(f"{nm}|{len(ct)}|{lo}|{hi}|{ct[0]}|{ct[-1]}|{float(cv.sum(dtype=np.float64))}".encode())
         if not sigs:
             raise HTTPException(409, "no data")
         tmin = float(min(first))
+        for q in sigs:                                      # časy signálů od počátku osy (stejně jako časy v balíku signálů)
+            q.first, q.last = q.first - tmin, q.last - tmin
         return LodInfo(src=src, sigs=sigs, tmin=tmin, T=max(float(max(last)) - tmin, 1e-9), hash=hs.hexdigest()[:16],
                        origin=origin)
 
@@ -292,7 +296,7 @@ def router(get_proj):
     @r.post("/signals/lod/events", response_model=LodEvents)
     def events(wid: str, body: LodEventsRequest):
         """Události v záznamu (jako seznam událostí prohlížeče) nebo skoky jednoho signálu, z plných dat."""
-        ser = series(wid, body.items, body.t0)
+        ser = series(wid, body.items, body.t0, axes=True)
         sigs = [dict(name=it.id, role=it.role, t=ser[it.id][0], v=ser[it.id][1], axis=ser[it.id][2]) for it in body.items]
         if body.mode == "steps":
             ev = signal_events.steps_of(sigs[0], "step", body.frac) if sigs else []

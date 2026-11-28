@@ -5211,10 +5211,14 @@
     "type": "object"
    },
    "LodSignalInfo": {
-    "description": "Popis signálu zdroje: počet platných vzorků, skutečné minimum a maximum, perioda vzorků [s].",
+    "description": "Popis signálu zdroje: počet platných vzorků, skutečné minimum a maximum, perioda vzorků [s], první a poslední čas.",
     "properties": {
      "dt": {
       "title": "Dt",
+      "type": "number"
+     },
+     "first": {
+      "title": "First",
       "type": "number"
      },
      "hi": {
@@ -5231,6 +5235,10 @@
      "id": {
       "title": "Id",
       "type": "string"
+     },
+     "last": {
+      "title": "Last",
+      "type": "number"
      },
      "lo": {
       "anyOf": [
@@ -5258,7 +5266,9 @@
      "n",
      "lo",
      "hi",
-     "dt"
+     "dt",
+     "first",
+     "last"
     ],
     "title": "LodSignalInfo",
     "type": "object"

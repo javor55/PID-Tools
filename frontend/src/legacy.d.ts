@@ -2,7 +2,8 @@
 declare module "*/viewer.js" {
   /** Signál balíku z /signals doplněný o roli, barvu a jednotku (frontend/src/components/RecordViewer.tsx). */
   export interface ViewerSig {
-    name: string; ti: number; off: number; n: number;     // popis z binárního balíku (api/signals.ts)
+    name: string; ti?: number; off?: number; n?: number;   // popis z binárního balíku (api/signals.ts)
+    lod?: { n: number; lo: number | null; hi: number | null; dt: number };   // signál s úrovněmi detailu (api/lod.ts): místo odkazů do balíku
     role: string; color: string; unit: string;
     axis: string | null;                                  // společná osa panelu: "pv" / "mv" / veličina, jinak vlastní
     dash?: string | null;                                 // čárkování čáry, např. "6 4" (průběh modelu)
@@ -53,6 +54,8 @@ declare module "*/viewer.js" {
     spans?: ViewerSpans; model?: ViewerModel;
     /** Kompaktní vložený graf (Model, Diagnostika): jeden řádek nástrojů + sbalitelný panel, seznam signálů výchozí skrytý. */
     compact?: boolean;
+    /** Úrovně detailu (api/lod.ts): data na serveru, prohlížeč má přehled a detail výřezu; bez něj data z balíku (`times`, `buf`). */
+    lod?: import("./api/lod").LodApi;
   }
   export interface ViewerComponent {
     data: ViewerData;

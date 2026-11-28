@@ -462,7 +462,8 @@
     }
     return out;
   }
-  // xcorr(target, cands, a, b, opts{dt, maxLag, mode}) → {dt, maxLag, list: [{name, r, lag, curve}]} seřazené podle |r|
+  // xcorr(target, cands, a, b, opts{dt, maxLag, mode, binned}) → {dt, maxLag, list: [{name, r, lag, curve}]} seřazené podle |r|
+  //   binned: {název: průměry po intervalech mřížky grid(a, b, dt)} – předpočítané (např. na serveru), jinak se počítají z dat signálu
   //   mode: "incr" = přírůstky obou, "vals" = hodnoty, "int" = přírůstky cíle a hodnoty signálu (integrační proces);
   //   lag > 0 = signál předbíhá cíl (změna signálu se v cíli projeví o lag později)
   function xcorr(target, cands, a, b, opts) {
@@ -470,7 +471,8 @@
     var dt = opts.dt || Math.max(medDt(target), (b - a) / 2048);
     var g = grid(a, b, dt), N = g.length;
     var mode = opts.mode || (opts.incr === false ? "vals" : "incr");
-    var Y = prep(binMean(target, g, dt), mode !== "vals"), M = Y.x.length;
+    var bm = function (q) { return opts.binned && opts.binned[q.name] ? opts.binned[q.name] : binMean(q, g, dt); };   // průměry po intervalech (jinak z dat signálu)
+    var Y = prep(bm(target), mode !== "vals"), M = Y.x.length;
     var maxLag = Math.min(Math.floor((opts.maxLag || (b - a) / 4) / dt), M - 2);
     var L = 1;
     while (L < 2 * M) L <<= 1;
@@ -479,7 +481,7 @@
     fft(yr, yi, false);
     var list = [];
     cands.forEach(function (s) {
-      var X = prep(binMean(s, g, dt), mode === "incr");
+      var X = prep(bm(s), mode === "incr");
       if (X.x.length > M) X.x = X.x.subarray(1);   // hodnoty k přírůstkům cíle: zarovnat na konec intervalu
       if (!(X.sd > 0) || !(Y.sd > 0)) return;
       var xr = new Float64Array(L), xi = new Float64Array(L);

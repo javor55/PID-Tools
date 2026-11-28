@@ -1,11 +1,9 @@
-// Společný základ grafů nad prohlížečem záznamu (viewer.js) s daty v paměti – Model › Identifikace (ModelChart) a Diagnostika
-// (DiagChart): prostředí (texty, jazyk, vzhled, paleta), sloučení signálů smyčky s ostatními signály záznamu, hodiny a připojení
-// modulu k prvku stránky. Obaly si jen složí data (signály, výchozí rozložení, úseky) a předají je sem.
-import { useQuery } from "@tanstack/react-query";
+// Společný základ grafů nad prohlížečem záznamu (viewer.js) s úrovněmi detailu – Model › Identifikace (ModelChart) a Diagnostika
+// (DiagChart): popisy zdrojů signálů (mřížka smyčky, ostatní signály záznamu), prostředí (texty, jazyk, vzhled, paleta), hodiny
+// a připojení modulu k prvku stránky. Obaly si jen složí signály (zdroj, název, popis), výchozí rozložení a úseky a předají je sem.
 import { type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
-import { binary } from "../api/client";
+import { type LodInfo, useLodInfo } from "../api/lod";
 import type { components } from "../api/schema";
-import { mergePacks, type PackMeta, unframe } from "../api/signals";
 import mountViewer, { type ViewerData } from "../legacy/viewer.js";
 import PIDViewAn from "../legacy/viewer_an.js";
 import "../legacy/viewer.css";
@@ -16,27 +14,20 @@ import { useUi } from "../store";
 
 (window as unknown as { PIDViewAn?: unknown }).PIDViewAn ??= PIDViewAn;
 
-export type Pack = { meta: PackMeta; blob: ArrayBuffer };
 type Ws = components["schemas"]["WorkspaceInfo"];
 
-/** Mřížka smyčky (PV, MV, SP, poruchy) jako balík signálů; stejný dotaz sdílejí všechny grafy (mezipaměť dotazů). */
-export function useGridPack() {
+/** Mřížka smyčky (PV, MV, SP, poruchy): popis zdroje signálů; stejný dotaz sdílejí všechny grafy (mezipaměť dotazů). */
+export function useGridInfo() {
   const wid = useUi((s) => s.wid);
   const ws = useWs().data;
-  return useQuery({
-    queryKey: ["ws", wid, "grid", ws?.pv, ws?.mv, ws?.sp, ws?.dists, ws?.n], enabled: !!wid && !!ws?.has_data, staleTime: Infinity,
-    queryFn: async () => unframe(await binary(`/workspaces/${wid}/signals?source=grid`)),
-  });
+  return useLodInfo("grid", ["ws", wid, "grid", ws?.pv, ws?.mv, ws?.sp, ws?.dists, ws?.n], !!ws?.has_data);
 }
 
-/** Všechny signály záznamu: stejný dotaz jako prohlížeč v Datech (sdílená mezipaměť); ostatní signály lze přidat do grafu. */
-export function useRawPack() {
+/** Všechny signály záznamu smyčky ze souboru: ostatní signály (mimo smyčku) lze přidat do grafu. */
+export function useRawInfo() {
   const wid = useUi((s) => s.wid);
   const ws = useWs().data;
-  return useQuery({
-    queryKey: ["ws", wid, "rawsignals", ws?.fname, ws?.n, ws?.layout], enabled: !!wid && !!ws?.has_data, staleTime: Infinity,
-    queryFn: async () => unframe(await binary(`/workspaces/${wid}/signals`)),
-  });
+  return useLodInfo("raw", ["ws", wid, "rawsignals", ws?.fname, ws?.n, ws?.layout], !!ws?.has_data);
 }
 
 /** Texty, jazyk, vzhled a paleta; `col` upraví barvu řady podle čitelnosti na tmavém pozadí. */
@@ -62,14 +53,12 @@ export function clockOf(ws: Ws, tmin: number): number | null {
 }
 
 /**
- * K základnímu balíku (mřížka smyčky, případně průběhy modelu) přidá ostatní signály záznamu: ty, které nepatří smyčce a
- * jejich název nekoliduje s `reserved` ani s názvy poruch d0, d1… Časy se posunou o rozdíl počátků balíků.
+ * Ostatní signály záznamu, které lze přidat do grafu k signálům smyčky: ty, které nepatří smyčce a jejichž název nekoliduje
+ * s `reserved` ani s názvy poruch d0, d1…
  */
-export function withRecordSignals(base: Pack, raw: Pack | undefined, ws: Ws, reserved: Set<string>): { merged: Pack; extra: string[] } {
+export function recordExtras(raw: LodInfo | undefined, ws: Ws, reserved: Set<string>): LodInfo["sigs"] {
   const loopNames = new Set([ws.pv, ws.mv, ws.sp, ...(ws.dists ?? [])].filter((x): x is string => !!x));
-  const extra = (raw?.meta.sigs ?? []).map((s) => s.name).filter((n) => !loopNames.has(n) && !reserved.has(n) && !/^d\d+$/.test(n));
-  if (!raw || !extra.length) return { merged: base, extra: [] };
-  return { merged: mergePacks(base, raw, extra, raw.meta.tmin - base.meta.tmin), extra };
+  return (raw?.sigs ?? []).filter((s) => !loopNames.has(s.id) && !reserved.has(s.id) && !/^d\d+$/.test(s.id));
 }
 
 /** Jedinečné zobrazené názvy signálů (shoda názvů, např. SP = PV, se rozliší tečkou). */
