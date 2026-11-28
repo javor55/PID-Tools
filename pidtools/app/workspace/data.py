@@ -232,7 +232,7 @@ class DataMixin(WsBase):
 
     def preview(self):
         """Náhled: (převzorkovaná tabulka, statistika, typy sloupců původního souboru)."""
-        from ..dataio import TIME_FORMATS, detect_time_format, time_columns, to_num
+        from ..dataio import TIME_FORMATS, detect_column, time_columns, to_num
         g = self.grid
         df = self.df
         if df is None:
@@ -253,7 +253,7 @@ class DataMixin(WsBase):
         kinds = {}
         for c in df.columns:
             if c in tcols:
-                k = detect_time_format(df[c])[0]
+                k = detect_column(df, c)[0]
                 kinds[c] = ("time", k if k in TIME_FORMATS else str(k))
             else:
                 kinds[c] = ("num" if np.isfinite(to_num(df[c])).mean() > 0.5 else "text", "")
