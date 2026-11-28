@@ -2992,5 +2992,10 @@
  "vw_m_trace": "Trace",
  "vw_m_c_hint": "Shift+click",
  "vw_m_h_hint": "Alt+click",
- "vw_m_panel": "Panel menu"
+ "vw_m_panel": "Panel menu",
+ "src_ui_up_uploading": "Uploading {name}: {pct} %",
+ "src_ui_up_reading": "Reading {name} on the server",
+ "src_ui_up_time": "Detecting the time axis of {name}",
+ "src_ui_up_loops": "Preparing loops from {name}",
+ "src_ui_up_label": "File upload progress"
 }

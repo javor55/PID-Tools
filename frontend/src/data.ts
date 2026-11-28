@@ -1,10 +1,11 @@
 // Dotazy a změny pracovního prostoru (TanStack Query). Po změně dat / sloupců se zneplatní vše o prostoru.
 import { useMutation, useQuery, type UseQueryResult, useQueryClient } from "@tanstack/react-query";
 import { affected, type Group, invalidateGroups } from "./queryKeys";
-import { rawRequest, request, type WorkspaceInfo } from "./api/client";
+import { request, type WorkspaceInfo } from "./api/client";
 import type { components } from "./api/schema";
 import { toastError } from "./components/Toasts";
 import { useUi } from "./store";
+import { uploadTracked } from "./upload";
 
 export type Quality = components["schemas"]["Quality"];
 export type LoopMode = components["schemas"]["LoopMode"];
@@ -59,9 +60,9 @@ export function useWsMutation<B = unknown>(method: string, path: string, groups?
   });
 }
 
-export async function uploadFile(wid: string, file: File): Promise<WorkspaceInfo> {
-  return rawRequest<WorkspaceInfo>("POST", `/workspaces/${wid}/data/file?name=${encodeURIComponent(file.name)}`,
-    await file.arrayBuffer());
+/** Soubor jako data smyčky (`POST /data/file`); tělo je přímo soubor, průběh v `useUploads`. */
+export function uploadFile(wid: string, file: File): Promise<WorkspaceInfo> {
+  return uploadTracked<WorkspaceInfo>("POST", `/workspaces/${wid}/data/file?name=${encodeURIComponent(file.name)}`, file);
 }
 
 let patchesInFlight = 0;     // souběžné změny: odpověď serveru nesmí přepsat novější optimistickou hodnotu

@@ -27,8 +27,8 @@ export const setWorkspaceLostHandler = (fn: () => void) => { onLost = fn; };
 /** Server hlásí, že prostor neexistuje (přesný text `project()` v API). */
 const isLost = (e: unknown) => e instanceof ApiError && e.status === 404 && e.message === "workspace not found";
 
-// Dotazy, jejichž selhání zobrazuje stavový řádek / úvodní obrazovka sama.
-const SELF_REPORTED = new Set(["health", "config"]);
+// Dotazy, jejichž selhání zobrazuje stavový řádek / úvodní obrazovka sama; „upload“ = fáze nahrávání (chybu nahrání hlásí samo).
+const SELF_REPORTED = new Set(["health", "config", "upload"]);
 
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -41,7 +41,9 @@ export const queryClient = new QueryClient({
   mutationCache: new MutationCache({
     onError: (e) => { if (isLost(e)) onLost(); if (shouldToast(e, false)) toastError(e); },
   }),
-  defaultOptions: { queries: { refetchOnWindowFocus: false } },
+  // staleTime 1 s: dotaz načtený před okamžikem se při připojení dalšího pohledu (po načtení dat se jich objeví hned
+  // několik) nenačítá znovu; zneplatnění (`invalidateQueries`) načte vždy, ať je data stará jakkoli
+  defaultOptions: { queries: { refetchOnWindowFocus: false, staleTime: 1000 } },
 });
 
 /** Nezachycené odmítnutí s ApiError (`void patch(...)` apod.): toast a ticho v konzoli. */
