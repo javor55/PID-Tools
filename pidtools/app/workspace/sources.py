@@ -210,21 +210,26 @@ class SourcesMixin:
         self.sources[:] = [r for r in self.sources if r.id in used or not r.auto]
 
     def add_source(self, name, raw=None, frame=None, kind=None, options=None, timezone=None, offset_s=0.0,
-                   sampling_s=None):
+                   sampling_s=None, progress=None):
         """
         Nový zdroj ze souboru (`raw`) nebo hotové tabulky (`frame`, OPC UA). Čtení se zkusí hned (chybná data = výjimka
-        a nic se nezmění). První zdroj prázdného projektu se rovnou stane daty smyčky.
+        a nic se nezmění). První zdroj prázdného projektu se rovnou stane daty smyčky. `progress(fáze)` hlásí, co se
+        právě dělá: „reading“ (čtení souboru), „time“ (rozvržení a čas), „loops“ (příprava dat smyčky).
         """
+        note = progress or (lambda _phase: None)
         self.sync()
         kind = kind or sreg.kind_for(name)
         if timezone:
             _check_tz(timezone)
+        note("reading")
         df = sreg.load(kind, name, raw, frame)
         src = Source(self._next_id(), name, kind, {k: v for k, v in (options or {}).items() if v is not None},
                      timezone or None, float(offset_s or 0.0), sampling_s or None,
                      DataRef("opc" if kind == "opc" else "file", name))
         rt = SourceRT(src, df)
+        note("time")
         rt.signals()                                                           # čitelné rozvržení, jinak výjimka
+        note("loops")
         first = not any(ws.has_data for ws in self.loops)
         self.sources.append(rt)
         if first:

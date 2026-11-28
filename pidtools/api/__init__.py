@@ -18,8 +18,9 @@ import re
 import weakref
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Path as PathParam, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -37,6 +38,7 @@ from .common import JobInfo
 from .data import WorkspaceInfo, info
 from .public import SecurityHeaders
 from .store import WorkspaceStore
+from .uploads import ID_PATTERN, UploadPhases, UploadStatus
 
 
 class Health(BaseModel):
@@ -125,14 +127,14 @@ def _opt(team, names, defaults):
     return tuple(defaults) if team is None else tuple(getattr(team, n) for n in names)
 
 
-def _routers(project, jobs, team, library, settings, userdata, store):
+def _routers(project, jobs, team, library, settings, userdata, store, phases):
     """Všechny routery API (jeden prostor = jedna cesta `/workspaces/{wid}/…`)."""
     max_upload = _opt(team, ["max_upload"], [data.MAX_UPLOAD])
     public = team is not None and team.public
-    return [data.router(project, *max_upload),
-            projects.router(project, appsettings.remember(userdata), max_upload[0] if public else projects.MAX_PROJECT),
+    return [data.router(project, *max_upload, phases),
+            projects.router(project, appsettings.remember(userdata), max_upload[0] if public else projects.MAX_PROJECT, phases),
             projects.pending_router(team is None), appsettings.router(project, settings, userdata, library, public, store),
-            sources.router(project, *max_upload), mapping.router(project), model.router(project, jobs),
+            sources.router(project, *max_upload, phases), mapping.router(project), model.router(project, jobs),
             tuning.router(project, jobs), tuning_profile.router(project), analysis.router(project), audit.router(project, jobs), apc.router(project, jobs),
             apc_more.router(project), apc_loops.router(project, jobs), opcua.router(project, jobs, not public), guide.router(project),
             triage.router(project, jobs), controllers.router(library, team is None),
@@ -276,7 +278,8 @@ def create_app(token=None, cors_origins=(), workspace_ttl=3600.0, max_workspaces
     app.state.workspace = workspace          # pro další moduly API (M7–M11)
     library = Library(controllers_dir)
     settings, userdata = _stores(public, config_dir, data_dir)
-    routers = _routers(project, jobs, team, library, settings, userdata, app.state.store)
+    app.state.uploads = UploadPhases()
+    routers = _routers(project, jobs, team, library, settings, userdata, app.state.store, app.state.uploads)
     system = APIRouter()
 
     @system.get("/health", response_model=Health, tags=["system"])
@@ -302,6 +305,11 @@ def create_app(token=None, cors_origins=(), workspace_ttl=3600.0, max_workspaces
     def ws_delete(wid: str):
         if not app.state.store.delete(wid, owner=deploy.USER.get()):
             raise HTTPException(404, "workspace not found")
+
+    @system.get("/uploads/{uid}", response_model=UploadStatus, tags=["jobs"], dependencies=[Depends(auth)])
+    def upload_status(uid: Annotated[str, PathParam(pattern=ID_PATTERN)]):
+        """Fáze zpracování právě nahrávaného souboru (id si zvolí klient v parametru `upload` nahrávacího požadavku)."""
+        return UploadStatus(phase=app.state.uploads.get(uid))
 
     @system.get("/jobs/{jid}", response_model=JobInfo, tags=["jobs"], dependencies=[Depends(auth)])
     def job_get(jid: str):

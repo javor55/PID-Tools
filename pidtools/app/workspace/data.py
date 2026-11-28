@@ -21,12 +21,15 @@ class DataMixin(WsBase):
     """Část pracovního prostoru – metody pracují se stavem Workspace (self)."""
 
     # ---- data
-    def load_frame(self, df, name, layout=None, sig=None, **opts):
+    def load_frame(self, df, name, layout=None, sig=None, progress=None, **opts):
         """
         Nová tabulka: rozložení, signály, odhad sloupců, celý záznam jako úsek identifikace. `opts` = volby čtení
         tabulky zdroje (time_fmt, unit, c_time, c_tag, c_val, row_dt); bez nich se sloupce času odhadnou.
         `sig` = signály téže tabulky už přečtené se stejnými volbami (zdroj, jiná smyčka) – tabulka se znovu neparsuje.
+        `progress(fáze)`: „time“ (rozvržení a čas), „loops“ (mřížka smyčky).
         """
+        note = progress or (lambda _phase: None)
+        note("time")
         self.df, self.fname = df, name
         self.layout = layout or ds.default_layout(df)
         self.time_fmt, self.unit = opts.get("time_fmt") or self.time_fmt, opts.get("unit") or self.unit
@@ -40,6 +43,7 @@ class DataMixin(WsBase):
         self.c_d, self.c_pos = [], g["pos"] or "—"
         self.fit = None
         self.wins, self.excl = {}, {}
+        note("loops")
         self.update_grid(reset_range=True)
 
     def load_file(self, path):

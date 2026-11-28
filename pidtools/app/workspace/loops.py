@@ -90,10 +90,13 @@ class Project(SourcesMixin):
         ls.load_demo()
         self._reset_to(ls)
 
-    def load_frame(self, df, name, kind=None):
-        """Data z tabulky (např. z OPC UA) – nový projekt s jednou smyčkou a jedním zdrojem (druh podle `kind`)."""
+    def load_frame(self, df, name, kind=None, progress=None):
+        """
+        Data z tabulky (např. z OPC UA) – nový projekt s jednou smyčkou a jedním zdrojem (druh podle `kind`).
+        `progress(fáze)` hlásí průběh (viz `Workspace.load_frame`).
+        """
         ls = Workspace()
-        ls.load_frame(df, name)
+        ls.load_frame(df, name, progress=progress)
         self._reset_to(ls, kind)
 
     # ---- smyčky

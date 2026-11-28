@@ -11509,6 +11509,25 @@
     "title": "UndoState",
     "type": "object"
    },
+   "UploadStatus": {
+    "description": "Fáze zpracování nahraného souboru; `waiting` = zatím neběží (nebo id server nezná), `done` = hotovo (i s chybou).",
+    "properties": {
+     "phase": {
+      "default": "waiting",
+      "enum": [
+       "waiting",
+       "reading",
+       "time",
+       "loops",
+       "done"
+      ],
+      "title": "Phase",
+      "type": "string"
+     }
+    },
+    "title": "UploadStatus",
+    "type": "object"
+   },
    "ValRow": {
     "properties": {
      "FIT": {
@@ -15170,6 +15189,82 @@
     "tags": [
      "app-settings",
      "app-settings"
+    ]
+   }
+  },
+  "/api/v1/uploads/{uid}": {
+   "get": {
+    "description": "Fáze zpracování právě nahrávaného souboru (id si zvolí klient v parametru `upload` nahrávacího požadavku).",
+    "operationId": "upload_status_api_v1_uploads__uid__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "uid",
+      "required": true,
+      "schema": {
+       "pattern": "^[A-Za-z0-9_-]{8,64}$",
+       "title": "Uid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-pid-token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Pid-Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UploadStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Upload Status",
+    "tags": [
+     "jobs"
     ]
    }
   },
@@ -20348,7 +20443,7 @@
   },
   "/api/v1/workspaces/{wid}/data/file": {
    "post": {
-    "description": "Soubor (CSV / Excel / text) jako tělo požadavku; formát podle přípony v `name`.",
+    "description": "Soubor (CSV / Excel / text) jako tělo požadavku; formát podle přípony v `name`. Zpracování běží ve vlákně (server\nodpovídá i na jiné požadavky); s `upload=<id>` jde sledovat fázi přes `/uploads/{id}`.",
     "operationId": "load_file_api_v1_workspaces__wid__data_file_post",
     "parameters": [
      {
@@ -20369,6 +20464,25 @@
        "description": "file name (extension)",
        "title": "Name",
        "type": "string"
+      }
+     },
+     {
+      "description": "client-chosen id for polling GET /uploads/{id}",
+      "in": "query",
+      "name": "upload",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[A-Za-z0-9_-]{8,64}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "client-chosen id for polling GET /uploads/{id}",
+       "title": "Upload"
       }
      },
      {
@@ -24779,7 +24893,7 @@
     ]
    },
    "put": {
-    "description": "Načtení projektu (i starší verze); projekt bez dat použije data, která jsou v prostoru načtená.",
+    "description": "Načtení projektu (i starší verze); projekt bez dat použije data, která jsou v prostoru načtená. Zpracování běží\nve vlákně (server odpovídá i na jiné požadavky); s `upload=<id>` jde sledovat fázi přes `/uploads/{id}`.",
     "operationId": "load_api_v1_workspaces__wid__project_put",
     "parameters": [
      {
@@ -24789,6 +24903,25 @@
       "schema": {
        "title": "Wid",
        "type": "string"
+      }
+     },
+     {
+      "description": "client-chosen id for polling GET /uploads/{id}",
+      "in": "query",
+      "name": "upload",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[A-Za-z0-9_-]{8,64}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "client-chosen id for polling GET /uploads/{id}",
+       "title": "Upload"
       }
      },
      {
@@ -26542,7 +26675,7 @@
     ]
    },
    "post": {
-    "description": "Nový zdroj ze souboru (tělo požadavku; druh podle přípony, nebo `kind`) s volbami čtení a časovými údaji.",
+    "description": "Nový zdroj ze souboru (tělo požadavku; druh podle přípony, nebo `kind`) s volbami čtení a časovými údaji.\nZpracování běží ve vlákně (server odpovídá i na jiné požadavky); s `upload=<id>` jde sledovat fázi přes `/uploads/{id}`.",
     "operationId": "add_source_api_v1_workspaces__wid__sources_post",
     "parameters": [
      {
@@ -26733,6 +26866,25 @@
         }
        ],
        "title": "Sampling S"
+      }
+     },
+     {
+      "description": "client-chosen id for polling GET /uploads/{id}",
+      "in": "query",
+      "name": "upload",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "pattern": "^[A-Za-z0-9_-]{8,64}$",
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "client-chosen id for polling GET /uploads/{id}",
+       "title": "Upload"
       }
      },
      {
