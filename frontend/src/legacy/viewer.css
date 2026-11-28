@@ -6,7 +6,7 @@
   --pv-axis: #334155; --pv-btn: #0f172a; --pv-hl: #16223a; --pv-acc: #60a5fa; --pv-sel: #1e3a5f; }
 .pidv-card { background: var(--pv-card); border: 1px solid var(--pv-line); border-radius: 10px; }
 .pidv-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px 12px; }
-.pidv-bar .pidv-sp { flex: 1; }
+.pidv-bar .pidv-sp { flex: 1; min-width: 0; overflow: hidden; }
 .pidv-grp { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pidv-lab { font-size: 12px; color: var(--pv-muted); }
 .pidv-seg { display: inline-flex; border: 1px solid var(--pv-axis); border-radius: 8px; overflow: hidden; }
@@ -97,6 +97,7 @@
 .pidv-rhead b { font-family: 'IBM Plex Mono', monospace; font-weight: 600; }
 .pidv-dtab { position: relative; overflow: auto; height: 280px; }
 .pidv-note { font-size: 11px; color: var(--pv-muted); }
+.pidv-bar .pidv-lodnote { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* obálka / přesná data: nesmí lištu zalomit */
 .pidv-err { padding: 14px; color: #b91c1c; font-size: 13px; }
 .pidv-an { padding: 8px 12px; }
 .pidv-antabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

@@ -899,9 +899,9 @@ export default function (component) {
       const ic = (a, glyph, label, title) => `<button type="button" class="pidv-btn pidv-ic" data-a="${a}" title="${esc(title || label)}" aria-label="${esc(label)}">${glyph}</button>`;
       const curTag = S.cur.on || S.hc.on ? " · " + [S.cur.on ? "A/B" : "", S.hc.on ? "Y₁/Y₂" : ""].filter(Boolean).join(" · ") : "";
       bar.innerHTML = (SP ? SP.barHtml() : "") +
-        (LOD ? `<span class="pidv-note pidv-lodnote" data-testid="vw-lodnote" role="status"></span>`
-          : D.decim > 1 ? `<span class="pidv-note">${esc(String(X.decim || "").replace("{g}", D.decim))}</span>` : "") +
-        `<span class="pidv-sp"></span>` +
+        (LOD ? "" : D.decim > 1 ? `<span class="pidv-note">${esc(String(X.decim || "").replace("{g}", D.decim))}</span>` : "") +
+        // s úrovněmi detailu je poznámka (obálka / přesná data) v pružné mezeře lišty: zabere jen volné místo, lištu nezalomí
+        `<span class="pidv-sp">${LOD ? `<span class="pidv-note pidv-lodnote" data-testid="vw-lodnote" role="status"></span>` : ""}</span>` +
         `<div class="pidv-grp">` + ic("back", "↶", X.back, `${X.back} (Backspace)`) + ic("fwd", "↷", X.fwd) + ic("full", "⤢", X.full) + `</div>` +
         `<div class="pidv-grp">` + mbtn("mode", modeName(), { tid: "vw-m-mode" }) + mbtn("view", X.m_view, { tid: "vw-m-view" }) +
         mbtn("cur", X.m_cursors + curTag, { tid: "vw-m-cur", on: S.cur.on || S.hc.on }) + mbtn("exp", X.m_export, { tid: "vw-m-exp" }) + `</div>` +
