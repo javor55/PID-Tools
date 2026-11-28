@@ -31,7 +31,7 @@ from ..app.autosave import NullUserData, UserData
 from ..app.jobs import FINAL
 from ..controllers import Library
 from ..app import undo
-from . import (analysis, apc, apc_loops, apc_more, appsettings, audit, controllers, data, deploy, guide, journal,
+from . import (analysis, apc, apc_loops, apc_more, appsettings, audit, controllers, data, deploy, guide, journal, lod,
                mapping, model, opcua, projects, sources, triage, tuning, tuning_profile)
 from .common import JobInfo
 from .data import WorkspaceInfo, info
@@ -136,7 +136,7 @@ def _routers(project, jobs, team, library, settings, userdata, store):
             tuning.router(project, jobs), tuning_profile.router(project), analysis.router(project), audit.router(project, jobs), apc.router(project, jobs),
             apc_more.router(project), apc_loops.router(project, jobs), opcua.router(project, jobs, not public), guide.router(project),
             triage.router(project, jobs), controllers.router(library, team is None),
-            controllers.loop_router(project, library), journal.router(project, settings, public)]
+            controllers.loop_router(project, library), journal.router(project, settings, public), lod.router(project)]
 
 
 def _stores(public, config_dir, data_dir):

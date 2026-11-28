@@ -287,10 +287,10 @@ def _set_windows(ws, body):
         ws.excl_tol = float(body.tol)
 
 
-def _curves_frame(ws):
+def curves_columns(ws):
     """
-    Průběhy modelu na mřížce smyčky v inženýrských jednotkách (jako /signals?source=grid) → binární balík. model_mv /
-    model_dv jen s měřenými poruchami; residual = PV − model (jednotky PV).
+    Průběhy modelu na mřížce smyčky v inženýrských jednotkách (jako /signals?source=grid): pv, mv, model (all), model_mv,
+    model_dv jen s měřenými poruchami, full (celý záznam) a residual = PV − model (jednotky PV).
     """
     c = ws.model_curves()
     cols = {"pv": ws.EP(ws.pv), "mv": ws.EM(ws.mv)}
@@ -300,6 +300,12 @@ def _curves_frame(ws):
             cols[names[k]] = ws.EP(np.asarray(v, float))
     if "model" in cols:
         cols["residual"] = cols["pv"] - cols["model"]
+    return cols
+
+
+def _curves_frame(ws):
+    """Průběhy modelu (`curves_columns`) → binární balík."""
+    cols = curves_columns(ws)
     return signalpack.frame(signalpack.pack(list(cols), ws.t, cols.__getitem__, cap=None))
 
 

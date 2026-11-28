@@ -4944,6 +4944,377 @@
     "title": "LiveRun",
     "type": "object"
    },
+   "LodBinsRequest": {
+    "description": "Průměry vzorků po `n` intervalech šířky `dt` od času `a` (prázdný interval = poslední hodnota, před prvním NaN).",
+    "properties": {
+     "a": {
+      "title": "A",
+      "type": "number"
+     },
+     "dt": {
+      "exclusiveMinimum": 0.0,
+      "title": "Dt",
+      "type": "number"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/LodItem"
+      },
+      "maxItems": 400,
+      "title": "Items",
+      "type": "array"
+     },
+     "n": {
+      "maximum": 65536.0,
+      "minimum": 2.0,
+      "title": "N",
+      "type": "integer"
+     },
+     "t0": {
+      "title": "T0",
+      "type": "number"
+     }
+    },
+    "required": [
+     "items",
+     "t0",
+     "a",
+     "dt",
+     "n"
+    ],
+    "title": "LodBinsRequest",
+    "type": "object"
+   },
+   "LodEvent": {
+    "properties": {
+     "a": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "A"
+     },
+     "b": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "B"
+     },
+     "d": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "D"
+     },
+     "kind": {
+      "enum": [
+       "mv",
+       "sp",
+       "dv",
+       "step",
+       "state",
+       "sat",
+       "flat",
+       "gap"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "sig": {
+      "title": "Sig",
+      "type": "string"
+     },
+     "t": {
+      "title": "T",
+      "type": "number"
+     },
+     "t1": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "T1"
+     }
+    },
+    "required": [
+     "t",
+     "kind",
+     "sig"
+    ],
+    "title": "LodEvent",
+    "type": "object"
+   },
+   "LodEvents": {
+    "properties": {
+     "events": {
+      "items": {
+       "$ref": "#/components/schemas/LodEvent"
+      },
+      "title": "Events",
+      "type": "array"
+     }
+    },
+    "required": [
+     "events"
+    ],
+    "title": "LodEvents",
+    "type": "object"
+   },
+   "LodEventsRequest": {
+    "description": "`events`: události všech uvedených signálů (podle `role`); `steps`: skoky prvního signálu s prahem `frac` · rozkmit.",
+    "properties": {
+     "frac": {
+      "default": 0.01,
+      "exclusiveMinimum": 0.0,
+      "maximum": 1.0,
+      "title": "Frac",
+      "type": "number"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/LodItem"
+      },
+      "maxItems": 400,
+      "title": "Items",
+      "type": "array"
+     },
+     "mode": {
+      "default": "events",
+      "enum": [
+       "events",
+       "steps"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "t0": {
+      "title": "T0",
+      "type": "number"
+     }
+    },
+    "required": [
+     "items",
+     "t0"
+    ],
+    "title": "LodEventsRequest",
+    "type": "object"
+   },
+   "LodInfo": {
+    "description": "Popis zdroje signálů: počátek osy `tmin` (= `t0` požadavků), délka záznamu `T` [s], otisk dat, počátek hodin.",
+    "properties": {
+     "T": {
+      "title": "T",
+      "type": "number"
+     },
+     "hash": {
+      "title": "Hash",
+      "type": "string"
+     },
+     "origin": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Origin"
+     },
+     "sigs": {
+      "items": {
+       "$ref": "#/components/schemas/LodSignalInfo"
+      },
+      "title": "Sigs",
+      "type": "array"
+     },
+     "src": {
+      "enum": [
+       "all",
+       "raw",
+       "grid",
+       "curves"
+      ],
+      "title": "Src",
+      "type": "string"
+     },
+     "tmin": {
+      "title": "Tmin",
+      "type": "number"
+     }
+    },
+    "required": [
+     "src",
+     "sigs",
+     "tmin",
+     "T",
+     "hash"
+    ],
+    "title": "LodInfo",
+    "type": "object"
+   },
+   "LodItem": {
+    "description": "Jeden signál požadavku: `id` je klíč v odpovědi, `name` název ve zdroji (`all`: `zdroj:sloupec`), `role` jen u událostí.",
+    "properties": {
+     "id": {
+      "maxLength": 400,
+      "minLength": 1,
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 400,
+      "title": "Name",
+      "type": "string"
+     },
+     "role": {
+      "default": "",
+      "maxLength": 8,
+      "title": "Role",
+      "type": "string"
+     },
+     "src": {
+      "enum": [
+       "all",
+       "raw",
+       "grid",
+       "curves"
+      ],
+      "title": "Src",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "src",
+     "name"
+    ],
+    "title": "LodItem",
+    "type": "object"
+   },
+   "LodSignalInfo": {
+    "description": "Popis signálu zdroje: počet platných vzorků, skutečné minimum a maximum, perioda vzorků [s].",
+    "properties": {
+     "dt": {
+      "title": "Dt",
+      "type": "number"
+     },
+     "hi": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hi"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "lo": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lo"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "n",
+     "lo",
+     "hi",
+     "dt"
+    ],
+    "title": "LodSignalInfo",
+    "type": "object"
+   },
+   "LodWindowRequest": {
+    "description": "Úsek [a, b] (čas od `t0`) pro kreslení: nejvýš `buckets` časových skupin, v každé první / min / max / poslední vzorek;\núsek s nejvýš 4 · `buckets` vzorky se vrací celý. `exact`: všechny vzorky úseku (nejvýš `max_points` všech signálů,\njinak signál nese jen počet vzorků `n_range` a příznak `too_long`).",
+    "properties": {
+     "a": {
+      "title": "A",
+      "type": "number"
+     },
+     "b": {
+      "title": "B",
+      "type": "number"
+     },
+     "buckets": {
+      "default": 1000,
+      "maximum": 20000.0,
+      "minimum": 8.0,
+      "title": "Buckets",
+      "type": "integer"
+     },
+     "exact": {
+      "default": false,
+      "title": "Exact",
+      "type": "boolean"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/LodItem"
+      },
+      "maxItems": 400,
+      "title": "Items",
+      "type": "array"
+     },
+     "max_points": {
+      "default": 4000000,
+      "maximum": 4000000.0,
+      "minimum": 1000.0,
+      "title": "Max Points",
+      "type": "integer"
+     },
+     "t0": {
+      "title": "T0",
+      "type": "number"
+     }
+    },
+    "required": [
+     "items",
+     "t0",
+     "a",
+     "b"
+    ],
+    "title": "LodWindowRequest",
+    "type": "object"
+   },
    "Loop": {
     "properties": {
      "has_model": {
@@ -7842,6 +8213,182 @@
      "v"
     ],
     "title": "PreviewRow",
+    "type": "object"
+   },
+   "Probe": {
+    "properties": {
+     "signals": {
+      "items": {
+       "$ref": "#/components/schemas/ProbeSignal"
+      },
+      "title": "Signals",
+      "type": "array"
+     }
+    },
+    "required": [
+     "signals"
+    ],
+    "title": "Probe",
+    "type": "object"
+   },
+   "ProbePoint": {
+    "properties": {
+     "t": {
+      "title": "T",
+      "type": "number"
+     },
+     "v": {
+      "title": "V",
+      "type": "number"
+     }
+    },
+    "required": [
+     "t",
+     "v"
+    ],
+    "title": "ProbePoint",
+    "type": "object"
+   },
+   "ProbeRequest": {
+    "description": "Odečty: nejbližší vzorek každého signálu k časům `at` a statistika vzorků v úseku [a, b] (počty nad prahy `above`).",
+    "properties": {
+     "a": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "A"
+     },
+     "above": {
+      "default": [],
+      "items": {
+       "type": "number"
+      },
+      "maxItems": 8,
+      "title": "Above",
+      "type": "array"
+     },
+     "at": {
+      "default": [],
+      "items": {
+       "type": "number"
+      },
+      "maxItems": 64,
+      "title": "At",
+      "type": "array"
+     },
+     "b": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "B"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/LodItem"
+      },
+      "maxItems": 400,
+      "title": "Items",
+      "type": "array"
+     },
+     "t0": {
+      "title": "T0",
+      "type": "number"
+     }
+    },
+    "required": [
+     "items",
+     "t0"
+    ],
+    "title": "ProbeRequest",
+    "type": "object"
+   },
+   "ProbeSignal": {
+    "properties": {
+     "at": {
+      "items": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/ProbePoint"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "title": "At",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "stats": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ProbeStats"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "at"
+    ],
+    "title": "ProbeSignal",
+    "type": "object"
+   },
+   "ProbeStats": {
+    "properties": {
+     "above": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Above",
+      "type": "array"
+     },
+     "max": {
+      "title": "Max",
+      "type": "number"
+     },
+     "mean": {
+      "title": "Mean",
+      "type": "number"
+     },
+     "min": {
+      "title": "Min",
+      "type": "number"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "sd": {
+      "title": "Sd",
+      "type": "number"
+     }
+    },
+    "required": [
+     "min",
+     "max",
+     "mean",
+     "sd",
+     "n",
+     "above"
+    ],
+    "title": "ProbeStats",
     "type": "object"
    },
    "Quality": {
@@ -26136,6 +26683,428 @@
     "summary": "Sources Signals",
     "tags": [
      "sources"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{wid}/signals/lod/bins": {
+   "post": {
+    "description": "Průměry po intervalech (vstup korelace), z plných dat.",
+    "operationId": "bins_api_v1_workspaces__wid__signals_lod_bins_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "wid",
+      "required": true,
+      "schema": {
+       "title": "Wid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-pid-token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Pid-Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LodBinsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/octet-stream": {}
+      },
+      "description": "app.signalpack.frame s hodnotami Float64: `n` průměrů každého signálu"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Bins",
+    "tags": [
+     "signals"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{wid}/signals/lod/events": {
+   "post": {
+    "description": "Události v záznamu (jako seznam událostí prohlížeče) nebo skoky jednoho signálu, z plných dat.",
+    "operationId": "events_api_v1_workspaces__wid__signals_lod_events_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "wid",
+      "required": true,
+      "schema": {
+       "title": "Wid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-pid-token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Pid-Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LodEventsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LodEvents"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Events",
+    "tags": [
+     "signals"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{wid}/signals/lod/info": {
+   "get": {
+    "description": "Popis zdroje signálů pro prohlížeč: signály, počátek osy, délka záznamu a otisk dat (mění se se změnou dat).",
+    "operationId": "info_api_v1_workspaces__wid__signals_lod_info_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "wid",
+      "required": true,
+      "schema": {
+       "title": "Wid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "src",
+      "required": true,
+      "schema": {
+       "enum": [
+        "all",
+        "raw",
+        "grid",
+        "curves"
+       ],
+       "title": "Src",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-pid-token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Pid-Token"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LodInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Info",
+    "tags": [
+     "signals"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{wid}/signals/lod/probe": {
+   "post": {
+    "description": "Nejbližší vzorek k časům `at` a statistika v [a, b] z plných dat (odečty kurzorů, tooltip).",
+    "operationId": "probe_api_v1_workspaces__wid__signals_lod_probe_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "wid",
+      "required": true,
+      "schema": {
+       "title": "Wid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-pid-token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Pid-Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProbeRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Probe"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Probe",
+    "tags": [
+     "signals"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{wid}/signals/lod/window": {
+   "post": {
+    "description": "Obálka min / max (nebo přesné vzorky) signálů v úseku [a, b]; viz `LodWindowRequest`.",
+    "operationId": "window_api_v1_workspaces__wid__signals_lod_window_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "wid",
+      "required": true,
+      "schema": {
+       "title": "Wid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-pid-token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Pid-Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LodWindowRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/octet-stream": {}
+      },
+      "description": "app.signalpack.frame: každý signál má vlastní časy; popis signálu navíc `exact`, `n_range`, `lo`, `hi`, `too_long`"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Window",
+    "tags": [
+     "signals"
     ]
    }
   },

@@ -2976,6 +2976,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{wid}/signals/lod/bins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bins
+         * @description Průměry po intervalech (vstup korelace), z plných dat.
+         */
+        post: operations["bins_api_v1_workspaces__wid__signals_lod_bins_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{wid}/signals/lod/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Events
+         * @description Události v záznamu (jako seznam událostí prohlížeče) nebo skoky jednoho signálu, z plných dat.
+         */
+        post: operations["events_api_v1_workspaces__wid__signals_lod_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{wid}/signals/lod/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Info
+         * @description Popis zdroje signálů pro prohlížeč: signály, počátek osy, délka záznamu a otisk dat (mění se se změnou dat).
+         */
+        get: operations["info_api_v1_workspaces__wid__signals_lod_info_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{wid}/signals/lod/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Probe
+         * @description Nejbližší vzorek k časům `at` a statistika v [a, b] z plných dat (odečty kurzorů, tooltip).
+         */
+        post: operations["probe_api_v1_workspaces__wid__signals_lod_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{wid}/signals/lod/window": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Window
+         * @description Obálka min / max (nebo přesné vzorky) signálů v úseku [a, b]; viz `LodWindowRequest`.
+         */
+        post: operations["window_api_v1_workspaces__wid__signals_lod_window_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{wid}/signals/trend": {
         parameters: {
             query?: never;
@@ -5351,6 +5451,158 @@ export interface components {
             /** When */
             when?: string | null;
         };
+        /**
+         * LodBinsRequest
+         * @description Průměry vzorků po `n` intervalech šířky `dt` od času `a` (prázdný interval = poslední hodnota, před prvním NaN).
+         */
+        LodBinsRequest: {
+            /** A */
+            a: number;
+            /** Dt */
+            dt: number;
+            /** Items */
+            items: components["schemas"]["LodItem"][];
+            /** N */
+            n: number;
+            /** T0 */
+            t0: number;
+        };
+        /** LodEvent */
+        LodEvent: {
+            /** A */
+            a?: number | null;
+            /** B */
+            b?: number | null;
+            /** D */
+            d?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "mv" | "sp" | "dv" | "step" | "state" | "sat" | "flat" | "gap";
+            /** Sig */
+            sig: string;
+            /** T */
+            t: number;
+            /** T1 */
+            t1?: number | null;
+        };
+        /** LodEvents */
+        LodEvents: {
+            /** Events */
+            events: components["schemas"]["LodEvent"][];
+        };
+        /**
+         * LodEventsRequest
+         * @description `events`: události všech uvedených signálů (podle `role`); `steps`: skoky prvního signálu s prahem `frac` · rozkmit.
+         */
+        LodEventsRequest: {
+            /**
+             * Frac
+             * @default 0.01
+             */
+            frac: number;
+            /** Items */
+            items: components["schemas"]["LodItem"][];
+            /**
+             * Mode
+             * @default events
+             * @enum {string}
+             */
+            mode: "events" | "steps";
+            /** T0 */
+            t0: number;
+        };
+        /**
+         * LodInfo
+         * @description Popis zdroje signálů: počátek osy `tmin` (= `t0` požadavků), délka záznamu `T` [s], otisk dat, počátek hodin.
+         */
+        LodInfo: {
+            /** T */
+            T: number;
+            /** Hash */
+            hash: string;
+            /** Origin */
+            origin?: string | null;
+            /** Sigs */
+            sigs: components["schemas"]["LodSignalInfo"][];
+            /**
+             * Src
+             * @enum {string}
+             */
+            src: "all" | "raw" | "grid" | "curves";
+            /** Tmin */
+            tmin: number;
+        };
+        /**
+         * LodItem
+         * @description Jeden signál požadavku: `id` je klíč v odpovědi, `name` název ve zdroji (`all`: `zdroj:sloupec`), `role` jen u událostí.
+         */
+        LodItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @default
+             */
+            role: string;
+            /**
+             * Src
+             * @enum {string}
+             */
+            src: "all" | "raw" | "grid" | "curves";
+        };
+        /**
+         * LodSignalInfo
+         * @description Popis signálu zdroje: počet platných vzorků, skutečné minimum a maximum, perioda vzorků [s].
+         */
+        LodSignalInfo: {
+            /** Dt */
+            dt: number;
+            /** Hi */
+            hi: number | null;
+            /** Id */
+            id: string;
+            /** Lo */
+            lo: number | null;
+            /** N */
+            n: number;
+            /** Name */
+            name: string;
+        };
+        /**
+         * LodWindowRequest
+         * @description Úsek [a, b] (čas od `t0`) pro kreslení: nejvýš `buckets` časových skupin, v každé první / min / max / poslední vzorek;
+         *     úsek s nejvýš 4 · `buckets` vzorky se vrací celý. `exact`: všechny vzorky úseku (nejvýš `max_points` všech signálů,
+         *     jinak signál nese jen počet vzorků `n_range` a příznak `too_long`).
+         */
+        LodWindowRequest: {
+            /** A */
+            a: number;
+            /** B */
+            b: number;
+            /**
+             * Buckets
+             * @default 1000
+             */
+            buckets: number;
+            /**
+             * Exact
+             * @default false
+             */
+            exact: boolean;
+            /** Items */
+            items: components["schemas"]["LodItem"][];
+            /**
+             * Max Points
+             * @default 4000000
+             */
+            max_points: number;
+            /** T0 */
+            t0: number;
+        };
         /** Loop */
         Loop: {
             /**
@@ -6359,6 +6611,65 @@ export interface components {
             t: number;
             /** V */
             v: (number | null)[];
+        };
+        /** Probe */
+        Probe: {
+            /** Signals */
+            signals: components["schemas"]["ProbeSignal"][];
+        };
+        /** ProbePoint */
+        ProbePoint: {
+            /** T */
+            t: number;
+            /** V */
+            v: number;
+        };
+        /**
+         * ProbeRequest
+         * @description Odečty: nejbližší vzorek každého signálu k časům `at` a statistika vzorků v úseku [a, b] (počty nad prahy `above`).
+         */
+        ProbeRequest: {
+            /** A */
+            a?: number | null;
+            /**
+             * Above
+             * @default []
+             */
+            above: number[];
+            /**
+             * At
+             * @default []
+             */
+            at: number[];
+            /** B */
+            b?: number | null;
+            /** Items */
+            items: components["schemas"]["LodItem"][];
+            /** T0 */
+            t0: number;
+        };
+        /** ProbeSignal */
+        ProbeSignal: {
+            /** At */
+            at: (components["schemas"]["ProbePoint"] | null)[];
+            /** Id */
+            id: string;
+            stats?: components["schemas"]["ProbeStats"] | null;
+        };
+        /** ProbeStats */
+        ProbeStats: {
+            /** Above */
+            above: number[];
+            /** Max */
+            max: number;
+            /** Mean */
+            mean: number;
+            /** Min */
+            min: number;
+            /** N */
+            n: number;
+            /** Sd */
+            sd: number;
         };
         /** Quality */
         Quality: {
@@ -14086,6 +14397,194 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description app.signalpack.frame; popis navíc `refs` {název: `zdroj:sloupec`}, `origin` */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bins_api_v1_workspaces__wid__signals_lod_bins_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-pid-token"?: string | null;
+            };
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LodBinsRequest"];
+            };
+        };
+        responses: {
+            /** @description app.signalpack.frame s hodnotami Float64: `n` průměrů každého signálu */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_api_v1_workspaces__wid__signals_lod_events_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-pid-token"?: string | null;
+            };
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LodEventsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LodEvents"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    info_api_v1_workspaces__wid__signals_lod_info_get: {
+        parameters: {
+            query: {
+                src: "all" | "raw" | "grid" | "curves";
+            };
+            header?: {
+                authorization?: string | null;
+                "x-pid-token"?: string | null;
+            };
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LodInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    probe_api_v1_workspaces__wid__signals_lod_probe_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-pid-token"?: string | null;
+            };
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Probe"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    window_api_v1_workspaces__wid__signals_lod_window_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-pid-token"?: string | null;
+            };
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LodWindowRequest"];
+            };
+        };
+        responses: {
+            /** @description app.signalpack.frame: každý signál má vlastní časy; popis signálu navíc `exact`, `n_range`, `lo`, `hi`, `too_long` */
             200: {
                 headers: {
                     [name: string]: unknown;
