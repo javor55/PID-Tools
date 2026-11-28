@@ -41,9 +41,7 @@ export const queryClient = new QueryClient({
   mutationCache: new MutationCache({
     onError: (e) => { if (isLost(e)) onLost(); if (shouldToast(e, false)) toastError(e); },
   }),
-  // staleTime 1 s: dotaz načtený před okamžikem se při připojení dalšího pohledu (po načtení dat se jich objeví hned
-  // několik) nenačítá znovu; zneplatnění (`invalidateQueries`) načte vždy, ať je data stará jakkoli
-  defaultOptions: { queries: { refetchOnWindowFocus: false, staleTime: 1000 } },
+  defaultOptions: { queries: { refetchOnWindowFocus: false } },
 });
 
 /** Nezachycené odmítnutí s ApiError (`void patch(...)` apod.): toast a ticho v konzoli. */
