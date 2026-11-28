@@ -269,3 +269,40 @@ def test_model_and_diag_charts_do_not_download_the_record(lod, name):
     assert lod.evaluate(f"() => Object.values(window.__pidView.{key}.lodState().points).every((n) => n > 0 && n < 8000)")
     assert lod.evaluate(f"() => window.__pidView.{key}.lodState().exact") is False
     assert lod.locator(f"{root} [data-testid=vw-lodnote]").get_attribute("data-mode") == "env"
+
+
+def test_analyses_work_on_long_record(lod):
+    """Korelace (průměry po intervalech ze serveru), XY a srovnání úseků nad dlouhým záznamem."""
+    lod.locator('[data-tab="data"]').click()
+    lod.locator('[data-sub="trends"]').click()
+    lod.wait_for_selector(f"{TV} .pidv-panel canvas", timeout=30000)
+    _idle(lod)
+    _full(lod)
+    _idle(lod)
+    lod.locator(f"{TV} .pidv-antabs [data-an=corr]").click()
+    lod.locator(f"{TV} .pidv-anbody [data-m=vals]").click()
+    lod.locator(f"{TV} .pidv-anbody [data-k=run]").click()
+    lod.wait_for_selector(f"{TV} .pidv-anbody table tbody tr", timeout=30000)
+    first = lod.locator(f"{TV} .pidv-anbody table tbody tr").first.get_attribute("data-n")
+    assert first in ("TIC1.SP", "TIC1.MV") and lod.locator(f"{TV} [data-testid=vw-flash]").count() == 0
+    lod.locator(f"{TV} .pidv-antabs [data-an=xy]").click()
+    lod.wait_for_selector(f"{TV} .pidv-anbody canvas", timeout=30000)
+    assert lod.locator(f"{TV} .pidv-anbody").get_attribute("aria-busy") in (None, "false")
+    lod.locator(f"{TV} .pidv-antabs [data-an=cmp]").click()
+    lod.locator(f"{TV} .pidv-anbody [data-k=view]").click()                      # celý záznam jako úsek srovnání
+    lod.wait_for_selector(f"{TV} .pidv-anbody canvas", timeout=30000)
+    lod.locator(f"{TV} .pidv-antabs [data-an=cmp]").click()                      # zavřít analýzu
+
+
+def test_too_long_range_for_exact_data_is_reported(lod, server):
+    """Server vrací přesná data jen do limitu: delší úsek = signál s příznakem too_long a počtem vzorků (bez dat)."""
+    info = _call(server, lod, "GET", "/workspaces/{wid}/signals/lod/info?src=all")
+    items = [dict(id=s["id"], src="all", name=s["name"]) for s in info["sigs"]]
+    wid = lod.evaluate("sessionStorage.getItem('pid.wid')")
+    import urllib.request
+    req = urllib.request.Request(f"{server}/api/v1/workspaces/{wid}/signals/lod/window", method="POST", headers={
+        "X-PID-Token": _tf.TOKEN, "Content-Type": "application/json"}, data=json.dumps(
+        dict(items=items, t0=info["tmin"], a=0, b=info["T"], buckets=8, exact=True, max_points=5000)).encode())
+    raw = urllib.request.urlopen(req, timeout=60).read()
+    head = json.loads(raw[4:4 + int.from_bytes(raw[:4], "little")])
+    assert all(q["too_long"] and q["n"] == 0 and q["n_range"] == N for q in head["sigs"])

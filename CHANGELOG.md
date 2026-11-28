@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Long records in time-series charts:** Trends, Model › Identification and Diagnostics no longer download the whole record.
+  They load an overview of the whole record at screen resolution (min / max envelope per pixel – spikes, steps and saturation
+  stay visible) and, after zoom or pan, the detail of the visible window (exact samples when the window holds few of them).
+  A 3-day record with 60 signals opens with ~0.3 MB instead of 52 MB. The chart bar says whether the envelope or the exact data
+  is shown. Cursor values, the table, CSV export, the event list and the analyses (step response, correlation, XY, segment
+  comparison) always use all samples (computed on the server or from exact samples of the range, with a clear message when
+  the range is too long).
+
 ## 4.0.0 beta 6 – one time-series chart, consistent model tables
 
 - **One chart for time series:** Model › Identification and Diagnostics now use the same chart as Data › Trends
