@@ -31,4 +31,5 @@
 /* Nahrávání souboru (UploadProgress): text fáze a ukazatel průběhu (určitý u odesílání, neurčitý při zpracování na serveru) */
 .up-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; margin-top: 8px;
   border: 1px solid var(--pid-line); border-radius: var(--pid-radius); background: var(--pid-accent-bg); color: var(--pid-text); font-size: 13px; }
+.is-busy > .up-status { animation: none; opacity: 1; }      /* stav nahrávání v kartě se ztlumeným obsahem zůstává čitelný (kontrast) */
 .up-status progress { flex: 1 1 160px; min-width: 120px; height: 8px; accent-color: var(--pid-accent); }

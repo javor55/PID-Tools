@@ -18,6 +18,23 @@ server, page = _tf.server, _tf.page                      # fixtury serveru a pro
 
 UP = '[data-testid="upload-status"]'
 
+# kontrast textu stavu nahrávání proti nejbližšímu neprůhlednému pozadí a součin průhlednosti předků (změřeno v prohlížeči)
+CONTRAST_JS = """() => {
+  const el = document.querySelector('[data-testid=upload-text]');
+  const rgb = (c) => c.match(/[\\d.]+/g).map(Number);
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  let bg = null, op = 1;
+  for (let n = el; n; n = n.parentElement) {
+    const cs = getComputedStyle(n);
+    op *= Number(cs.opacity);
+    const b = rgb(cs.backgroundColor);
+    if (!bg && (b.length < 4 || b[3] === 1) && cs.backgroundColor !== 'rgba(0, 0, 0, 0)') bg = b;
+  }
+  const fg = rgb(getComputedStyle(el).color);
+  const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+  return [(a + 0.05) / (b + 0.05), op];
+}"""
+
 
 def _czech_csv(rows, cols, start="2026-03-02 00:00:00"):
     """Export v českém formátu: středník, desetinná čárka, dd.mm.rrrr HH:MM:SS (jako historian)."""
@@ -69,6 +86,9 @@ def test_progress_and_busy_state(sources_page):
         bar = pg.locator('[data-testid="upload-bar"]')
         assert bar.get_attribute("aria-label") == "File upload progress"
         assert bar.get_attribute("value") is not None
+        pg.wait_for_timeout(500)                              # po 300 ms se obsah zaneprázdněné karty ztlumí – stav musí zůstat čitelný
+        ratio, opacity = pg.evaluate(CONTRAST_JS)
+        assert opacity == 1 and ratio >= 4.5, (ratio, opacity)
         pg.wait_for_selector('[data-testid="src-row-s1"]')
         pg.wait_for_selector(UP, state="detached")
         assert pg.locator('[data-testid="src-files"]').get_attribute("aria-busy") is None

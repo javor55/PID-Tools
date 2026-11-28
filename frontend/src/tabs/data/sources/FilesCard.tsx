@@ -217,6 +217,7 @@ export function FilesCard({ data }: { data: Sources | undefined }) {
             {T("src_ui_demo")}</button>
         </span>
       </>}>
+      <UploadProgress />
       <div className="src-drop-wrap" onDragOver={(e) => { if (isFiles(e)) { e.preventDefault(); setOver(true); } }}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => { if (isFiles(e)) { e.preventDefault(); setOver(false); void upload(e.dataTransfer.files); } }}>
@@ -241,7 +242,6 @@ export function FilesCard({ data }: { data: Sources | undefined }) {
             <button type="button" className="btn small" onClick={() => void demo()} disabled={!wid} title={T("src_ui_demo_h")} data-testid="src-demo-empty">
               {T("src_ui_demo")}</button>
           </div>)}
-        <UploadProgress />
         {err && <div className="err small" role="alert" data-testid="src-err">{err}</div>}
         <ActiveData />
         <div className="src-dropnote small muted">{T("src_ui_drop")}</div>
