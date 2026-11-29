@@ -13,12 +13,14 @@ import numpy as np
 import pandas as pd
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from ..app.domain import registry as sreg
 from ..app import signalpack
 from ..app.domain import trend
 from ..app.domain.model import SourceRef, TimeGrid
 from .data import _err
+from .uploads import UploadId, UploadPhases
 
 
 class SourceKind(BaseModel):
@@ -148,7 +150,7 @@ def _sources_pack(p, cap):
     if not spans:
         raise HTTPException(409, "no data")
     refs = p.column_refs()
-    count = {}
+    count: dict[str, int] = {}
     for ref in refs:
         count[ref.column] = count.get(ref.column, 0) + 1
     groups, names = [], {}
@@ -220,8 +222,9 @@ def overview(p):
                    kinds=[SourceKind(**d) for d in sreg.SOURCES.describe()], time_grid=_grid(p.time_grid))
 
 
-def router(get_proj, max_upload):
+def router(get_proj, max_upload, phases: UploadPhases | None = None):
     r = APIRouter(prefix="/workspaces/{wid}", tags=["sources"])
+    phases = phases or UploadPhases()
 
     def source_of(p, sid):
         try:
@@ -241,8 +244,11 @@ def router(get_proj, max_upload):
                          kind: str | None = None, layout: str | None = None, time_fmt: str | None = None,
                          unit: str | None = None, c_time: str | None = None, c_tag: str | None = None,
                          c_val: str | None = None, row_dt: float | None = None, timezone: str | None = None,
-                         offset_s: float = 0.0, sampling_s: float | None = None):
-        """Nový zdroj ze souboru (tělo požadavku; druh podle přípony, nebo `kind`) s volbami čtení a časovými údaji."""
+                         offset_s: float = 0.0, sampling_s: float | None = None, upload: UploadId = None):
+        """
+        Nový zdroj ze souboru (tělo požadavku; druh podle přípony, nebo `kind`) s volbami čtení a časovými údaji.
+        Zpracování běží ve vlákně (server odpovídá i na jiné požadavky); s `upload=<id>` jde sledovat fázi přes `/uploads/{id}`.
+        """
         p = get_proj(wid)
         if kind is not None and kind not in sreg.SOURCES:
             raise HTTPException(422, f"unknown source kind: {kind}")
@@ -252,12 +258,18 @@ def router(get_proj, max_upload):
         if len(raw) > max_upload:
             raise HTTPException(413, "file too large")
         opts = dict(layout=layout, time_fmt=time_fmt, unit=unit, c_time=c_time, c_tag=c_tag, c_val=c_val, row_dt=row_dt)
-        try:
+        note = phases.reporter(upload)
+
+        def work():
             rt = p.add_source(name, raw=raw, kind=kind, options=opts, timezone=timezone, offset_s=offset_s,
-                              sampling_s=sampling_s)
+                              sampling_s=sampling_s, progress=note)
+            return source_info(p, rt, p.axis())
+        try:
+            return await run_in_threadpool(work)
         except (ValueError, KeyError, IndexError) as ex:
             _err(ex)
-        return source_info(p, rt, p.axis())
+        finally:
+            note("done")
 
     @r.get("/sources/{sid}", response_model=SourceInfo)
     def get_source(wid: str, sid: str):

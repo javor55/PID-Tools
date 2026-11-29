@@ -56,53 +56,103 @@ export function ensureSession(): Promise<Config | null> {
   return session;
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** Text chyby ze serveru z těla odpovědi: `detail` (řetězec, jinak JSON), bez čitelného těla `statusText`. */
+function detailText(body: () => unknown, statusText: string): string {
+  try {
+    const j = body() as { detail?: unknown } | null;
+    if (j?.detail === undefined) return statusText;
+    return typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+  } catch { return statusText; }
+}
+
+async function errorText(r: Response): Promise<string> {
+  let j: unknown;
+  try { j = await r.json(); } catch { return r.statusText; }
+  return detailText(() => j, r.statusText);
+}
+
+interface CallOpts { json?: unknown; raw?: ArrayBuffer | Blob; signal?: AbortSignal }
+
+/** Jediná cesta všech požadavků: relace, hlavičky, odeslání a jediné čtení chyby. */
+async function call(method: string, path: string, opts: CallOpts = {}): Promise<Response> {
   if (path !== "/config") await ensureSession();
-  const init: RequestInit = { method, headers: headers(body !== undefined ? { "Content-Type": "application/json" } : {}) };
-  if (body !== undefined) init.body = JSON.stringify(body);
-  const r = await fetch(base + path, init);
-  if (!r.ok) {
-    let msg = r.statusText;
-    try { const j = await r.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch { /* text */ }
-    throw new ApiError(r.status, msg);
+  const init: RequestInit = { method, signal: opts.signal };
+  if (opts.raw !== undefined) {
+    init.headers = headers({ "Content-Type": "application/octet-stream" });
+    init.body = opts.raw;
+  } else if (opts.json !== undefined) {
+    init.headers = headers({ "Content-Type": "application/json" });
+    init.body = JSON.stringify(opts.json);
+  } else {
+    init.headers = headers();
   }
+  const r = await fetch(base + path, init);
+  if (!r.ok) throw new ApiError(r.status, await errorText(r));
+  return r;
+}
+
+
+export async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const r = await call(method, path, { json: body, signal });
   if (r.status === 204) return undefined as T;
   const ct = r.headers.get("content-type") ?? "";
   return (ct.includes("json") ? r.json() : r.arrayBuffer()) as Promise<T>;
 }
 
-/** Požadavek s binárním tělem (soubor) – odpověď JSON. */
-export async function rawRequest<T>(method: string, path: string, body: ArrayBuffer): Promise<T> {
-  await ensureSession();
-  const r = await fetch(base + path, { method, headers: headers({ "Content-Type": "application/octet-stream" }), body });
-  if (!r.ok) {
-    let msg = r.statusText;
-    try { const j = await r.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch { /* text */ }
-    throw new ApiError(r.status, msg);
-  }
+/**
+ * POST bez čekání na odpověď, který přežije zavření stránky (`keepalive`). Relaci (`ensureSession`) nečeká – při zavírání
+ * na ni není čas. Chyby se tiše zahazují: stránka se zavírá, není komu je hlásit.
+ */
+export function postKeepalive(path: string): void {
+  try {
+    fetch(base + path, { method: "POST", headers: headers(), keepalive: true }).catch(() => undefined);
+  } catch { /* stránka se zavírá, chybu nemá kdo přijmout */ }
+}
+
+/** Požadavek s binárním tělem (soubor, nejlépe přímo `File`: bez kopie do paměti) – odpověď JSON. */
+export async function rawRequest<T>(method: string, path: string, body: ArrayBuffer | Blob, signal?: AbortSignal): Promise<T> {
+  const r = await call(method, path, { raw: body, signal });
   return r.json() as Promise<T>;
 }
 
-/** Binární odpověď (signály, průběhy); s tělem jako POST JSON. */
-export async function binary(path: string, body?: unknown): Promise<ArrayBuffer> {
+/**
+ * Nahrání souboru s průběhem odesílání. `fetch` průběh odesílání nezná, proto XMLHttpRequest (`upload.onprogress`);
+ * tělem je přímo `File` / `Blob` (prohlížeč ho čte po částech, hlavní vlákno se nezastaví kopií 100 MB do paměti).
+ * Relace, hlavičky a chyby (`ApiError` s textem serveru) jako u `rawRequest`; odpověď je JSON.
+ */
+export async function uploadRequest<T>(method: string, path: string, body: Blob,
+  opts: { signal?: AbortSignal; onProgress?: (sent: number, total: number) => void } = {}): Promise<T> {
   await ensureSession();
-  const r = await fetch(base + path, body === undefined ? { headers: headers() }
-    : { method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify(body) });
-  if (!r.ok) throw new ApiError(r.status, r.statusText);
+  return new Promise<T>((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    const fail = (e: unknown) => reject(e);
+    x.open(method, base + path);
+    for (const [k, v] of Object.entries(headers({ "Content-Type": "application/octet-stream" }))) x.setRequestHeader(k, v);
+    x.responseType = "text";
+    x.upload.onprogress = (e) => { if (e.lengthComputable) opts.onProgress?.(e.loaded, e.total); };
+    x.onload = () => {
+      if (x.status < 200 || x.status >= 300) return fail(new ApiError(x.status, detailText(() => JSON.parse(x.responseText), x.statusText)));
+      try {
+        const out = JSON.parse(x.responseText) as T;
+        resolve(out);
+      } catch (e) { fail(e); }
+    };
+    x.onerror = () => fail(new TypeError("Network request failed"));
+    x.onabort = () => fail(new DOMException("Upload aborted", "AbortError"));
+    opts.signal?.addEventListener("abort", () => x.abort(), { once: true });
+    x.send(body);
+  });
+}
+
+/** Binární odpověď (signály, průběhy); s tělem jako POST JSON. */
+export async function binary(path: string, body?: unknown, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const r = await call(body === undefined ? "GET" : "POST", path, { json: body, signal });
   return r.arrayBuffer();
 }
 
 /** Odpověď jako bajty bez ohledu na typ (soubor ke stažení: projekt, protokol); tělo JSON jen u POST. */
-export async function bytes(method: string, path: string, body?: unknown): Promise<ArrayBuffer> {
-  await ensureSession();
-  const init: RequestInit = { method, headers: headers(body !== undefined ? { "Content-Type": "application/json" } : {}) };
-  if (body !== undefined) init.body = JSON.stringify(body);
-  const r = await fetch(base + path, init);
-  if (!r.ok) {
-    let msg = r.statusText;
-    try { const j = await r.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch { /* text */ }
-    throw new ApiError(r.status, msg);
-  }
+export async function bytes(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const r = await call(method, path, { json: body, signal });
   return r.arrayBuffer();
 }
 
