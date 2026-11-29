@@ -157,10 +157,12 @@ def test_no_request_storm_after_upload(sources_page):
     for m, path in paths:
         if m == "GET" and not path.startswith("/uploads/"):
             gets[path] = gets.get(path, 0) + 1
-    for path in ("/sources", "/loops", "/loops/mappings", "/triage", "/undo", "/layout", "/guide/status"):
+    for path in ("/triage", "/undo", "/layout", "/guide/status"):
         assert gets.get(path, 0) <= 1, (path, gets)
+    for path in ("/sources", "/loops", "/loops/mappings"):    # dva pohledy čtou tutéž cestu pod různými klíči dotazu
+        assert gets.get(path, 0) <= 2, (path, gets)
     assert gets.get("/", 0) <= 2, gets             # prostor: zneplatnění + obnovení při připojení pohledů po načtení dat
-    assert sum(n for p, n in gets.items() if p != "/save-state") <= 13, gets
+    assert sum(n for p, n in gets.items() if p != "/save-state") <= 15, gets
     polls = len([1 for m, p in paths if p.startswith("/uploads/")])
     time.sleep(1.0)
     assert len([1 for _m, u in pg.requested if "/api/v1/uploads/" in u]) == polls          # dotazování na fázi skončilo

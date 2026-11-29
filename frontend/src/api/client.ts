@@ -73,12 +73,6 @@ async function errorText(r: Response): Promise<string> {
 
 interface CallOpts { json?: unknown; raw?: ArrayBuffer | Blob; signal?: AbortSignal }
 
-// Souběžná čtení téhož: dotazy různých pohledů často čtou tutéž cestu pod různými klíči (zdroje, smyčky, mapování).
-// Stejné GET bez změny dat mezi nimi sdílí jeden požadavek; změna (POST / PUT / PATCH / DELETE) zvýší `epoch`
-// při odeslání i po doběhnutí, takže čtení po změně nikdy nedostane odpověď z doby před ní.
-let epoch = 0;
-const inflight = new Map<string, Promise<Response>>();
-
 /** Jediná cesta všech požadavků: relace, hlavičky, odeslání a jediné čtení chyby. */
 async function call(method: string, path: string, opts: CallOpts = {}): Promise<Response> {
   if (path !== "/config") await ensureSession();
@@ -92,30 +86,14 @@ async function call(method: string, path: string, opts: CallOpts = {}): Promise<
   } else {
     init.headers = headers();
   }
-  const write = method !== "GET";
-  if (write) epoch++;
-  try {
-    const r = await fetch(base + path, init);
-    if (!r.ok) throw new ApiError(r.status, await errorText(r));
-    return r;
-  } finally {
-    if (write) epoch++;
-  }
+  const r = await fetch(base + path, init);
+  if (!r.ok) throw new ApiError(r.status, await errorText(r));
+  return r;
 }
 
-/** GET bez zrušitelného signálu: souběžné shodné čtení sdílí jeden požadavek (každý odběratel dostane vlastní kopii odpovědi). */
-function sharedGet(path: string): Promise<Response> {
-  const key = `${epoch}|${lang}|${token ?? ""}|${path}`;
-  let p = inflight.get(key);
-  if (!p) {
-    p = call("GET", path).finally(() => inflight.delete(key));
-    inflight.set(key, p);
-  }
-  return p.then((r) => r.clone());
-}
 
 export async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const r = method === "GET" && body === undefined && !signal ? await sharedGet(path) : await call(method, path, { json: body, signal });
+  const r = await call(method, path, { json: body, signal });
   if (r.status === 204) return undefined as T;
   const ct = r.headers.get("content-type") ?? "";
   return (ct.includes("json") ? r.json() : r.arrayBuffer()) as Promise<T>;
@@ -145,10 +123,9 @@ export async function rawRequest<T>(method: string, path: string, body: ArrayBuf
 export async function uploadRequest<T>(method: string, path: string, body: Blob,
   opts: { signal?: AbortSignal; onProgress?: (sent: number, total: number) => void } = {}): Promise<T> {
   await ensureSession();
-  epoch++;                                      // změna dat: čtení po ní nesmí sdílet odpověď z doby před ní (viz `sharedGet`)
   return new Promise<T>((resolve, reject) => {
     const x = new XMLHttpRequest();
-    const fail = (e: unknown) => { epoch++; reject(e); };
+    const fail = (e: unknown) => reject(e);
     x.open(method, base + path);
     for (const [k, v] of Object.entries(headers({ "Content-Type": "application/octet-stream" }))) x.setRequestHeader(k, v);
     x.responseType = "text";
@@ -157,7 +134,6 @@ export async function uploadRequest<T>(method: string, path: string, body: Blob,
       if (x.status < 200 || x.status >= 300) return fail(new ApiError(x.status, detailText(() => JSON.parse(x.responseText), x.statusText)));
       try {
         const out = JSON.parse(x.responseText) as T;
-        epoch++;
         resolve(out);
       } catch (e) { fail(e); }
     };

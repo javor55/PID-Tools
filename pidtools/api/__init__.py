@@ -131,10 +131,10 @@ def _routers(project, jobs, team, library, settings, userdata, store, phases):
     """Všechny routery API (jeden prostor = jedna cesta `/workspaces/{wid}/…`)."""
     max_upload = _opt(team, ["max_upload"], [data.MAX_UPLOAD])
     public = team is not None and team.public
-    return [data.router(project, *max_upload, phases),
+    return [data.router(project, max_upload[0], phases),
             projects.router(project, appsettings.remember(userdata), max_upload[0] if public else projects.MAX_PROJECT, phases),
             projects.pending_router(team is None), appsettings.router(project, settings, userdata, library, public, store),
-            sources.router(project, *max_upload, phases), mapping.router(project), model.router(project, jobs),
+            sources.router(project, max_upload[0], phases), mapping.router(project), model.router(project, jobs),
             tuning.router(project, jobs), tuning_profile.router(project), analysis.router(project), audit.router(project, jobs), apc.router(project, jobs),
             apc_more.router(project), apc_loops.router(project, jobs), opcua.router(project, jobs, not public), guide.router(project),
             triage.router(project, jobs), controllers.router(library, team is None),
