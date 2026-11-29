@@ -99,7 +99,7 @@ function ProjectBox() {
     catch (e) { setMsg({ err: true, text: e instanceof ApiError ? T(e.message) : String(e) }); }
   }
   async function open(f: File | undefined) {
-    if (f && wid) await openProject(wid, await f.arrayBuffer(), qc, T);
+    if (f && wid) await openProject(wid, f, qc, T);
   }
   return (
     <SideCard title={T("proj_title")} help={T("pj_intro")} testid="proj-card">

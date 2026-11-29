@@ -621,6 +621,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/uploads/{uid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Upload Status
+         * @description Fáze zpracování právě nahrávaného souboru (id si zvolí klient v parametru `upload` nahrávacího požadavku).
+         */
+        get: operations["upload_status_api_v1_uploads__uid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -1782,7 +1802,8 @@ export interface paths {
         put?: never;
         /**
          * Load File
-         * @description Soubor (CSV / Excel / text) jako tělo požadavku; formát podle přípony v `name`.
+         * @description Soubor (CSV / Excel / text) jako tělo požadavku; formát podle přípony v `name`. Zpracování běží ve vlákně (server
+         *     odpovídá i na jiné požadavky); s `upload=<id>` jde sledovat fázi přes `/uploads/{id}`.
          */
         post: operations["load_file_api_v1_workspaces__wid__data_file_post"];
         delete?: never;
@@ -2707,7 +2728,8 @@ export interface paths {
         get: operations["save_api_v1_workspaces__wid__project_get"];
         /**
          * Load
-         * @description Načtení projektu (i starší verze); projekt bez dat použije data, která jsou v prostoru načtená.
+         * @description Načtení projektu (i starší verze); projekt bez dat použije data, která jsou v prostoru načtená. Zpracování běží
+         *     ve vlákně (server odpovídá i na jiné požadavky); s `upload=<id>` jde sledovat fázi přes `/uploads/{id}`.
          */
         put: operations["load_api_v1_workspaces__wid__project_put"];
         post?: never;
@@ -3150,6 +3172,7 @@ export interface paths {
         /**
          * Add Source
          * @description Nový zdroj ze souboru (tělo požadavku; druh podle přípony, nebo `kind`) s volbami čtení a časovými údaji.
+         *     Zpracování běží ve vlákně (server odpovídá i na jiné požadavky); s `upload=<id>` jde sledovat fázi přes `/uploads/{id}`.
          */
         post: operations["add_source_api_v1_workspaces__wid__sources_post"];
         delete?: never;
@@ -8026,6 +8049,18 @@ export interface components {
             /** Undo */
             undo?: string | null;
         };
+        /**
+         * UploadStatus
+         * @description Fáze zpracování nahraného souboru; `waiting` = zatím neběží (nebo id server nezná), `done` = hotovo (i s chybou).
+         */
+        UploadStatus: {
+            /**
+             * Phase
+             * @default waiting
+             * @enum {string}
+             */
+            phase: "waiting" | "reading" | "time" | "loops" | "done";
+        };
         /** ValRow */
         ValRow: {
             /** Fit */
@@ -9681,6 +9716,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_status_api_v1_uploads__uid__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-pid-token"?: string | null;
+            };
+            path: {
+                uid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadStatus"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -11952,6 +12021,8 @@ export interface operations {
             query: {
                 /** @description file name (extension) */
                 name: string;
+                /** @description client-chosen id for polling GET /uploads/{id} */
+                upload?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -13835,7 +13906,10 @@ export interface operations {
     };
     load_api_v1_workspaces__wid__project_put: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description client-chosen id for polling GET /uploads/{id} */
+                upload?: string | null;
+            };
             header?: {
                 authorization?: string | null;
                 "x-pid-token"?: string | null;
@@ -14777,6 +14851,8 @@ export interface operations {
                 timezone?: string | null;
                 offset_s?: number;
                 sampling_s?: number | null;
+                /** @description client-chosen id for polling GET /uploads/{id} */
+                upload?: string | null;
             };
             header?: {
                 authorization?: string | null;

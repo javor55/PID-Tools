@@ -1,6 +1,7 @@
 """Načtení a příprava dat: CSV/Excel, dlouhý formát z historianu, čas, převzorkování a kontrola komprese."""
 import io
 import re
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -82,6 +83,62 @@ except ImportError:                                       # pragma: no cover
     _EXCEL_ENGINE = None
 
 
+_HEAD_CHARS = 200_000          # vzorek prvních znaků pro rozhodnutí o desetinné čárce
+_MAX_LINE = 100_000            # nejdelší řádek hlavičky
+
+
+def _utf8_valid(raw_bytes):
+    """Jsou bajty platné UTF-8? ASCII rychle (bez dekódování), jinak po dílech (bez kopie celého textu)."""
+    if raw_bytes.isascii():
+        return True
+    import codecs
+    dec, step = codecs.getincrementaldecoder("utf-8")(), 4 * 2 ** 20
+    try:
+        for i in range(0, len(raw_bytes), step):
+            dec.decode(raw_bytes[i:i + step])
+        dec.decode(b"", final=True)
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def _head_sample(raw_bytes):
+    """
+    Vzorek pro rozhodnutí o desetinné čárce, tentýž jako dříve nad celým textem: celý text, je-li kratší než
+    `_HEAD_CHARS` znaků, jinak vše do posledního konce řádku v prvních `_HEAD_CHARS` znacích. Dekóduje se jen začátek.
+    """
+    cut = 4 * _HEAD_CHARS + 4                         # nejvýš 4 bajty na znak
+    text = raw_bytes[:cut].decode("utf-8", errors="ignore")
+    if len(raw_bytes) <= cut and len(text) < _HEAD_CHARS:
+        return text
+    return text[:text.rfind("\n", 0, _HEAD_CHARS) + 1]
+
+
+def _first_line_chars(raw_bytes):
+    """Délka prvního řádku ve znacích (UTF-8 bajty; dlouhý řádek se dekóduje, krátký se jen změří)."""
+    i = raw_bytes.find(b"\n")
+    n = len(raw_bytes) if i < 0 else i
+    return n if n <= _MAX_LINE else len(raw_bytes[:n].decode("utf-8"))
+
+
+def _sniff_sep_bytes(raw_bytes):
+    """`_sniff_sep` nad bajty UTF-8: stačí začátek souboru (prvních 30 řádků), ne rozdělení celého."""
+    n = 65536
+    while True:
+        part = raw_bytes[:n].decode("utf-8", errors="ignore")
+        lines = part.splitlines()
+        if len(lines) > 30 or n >= len(raw_bytes):
+            return _sniff_sep("\n".join(lines[:30]))
+        n *= 4
+
+
+def _csv_frame(src, kw):
+    """Jeden průchod `pd.read_csv` nad textem (`str`), nebo nad bajty UTF-8 (rychlejší: bez dekódování celého souboru)."""
+    if isinstance(src, bytes):
+        return pd.read_csv(io.BytesIO(src), encoding="utf-8", **kw)
+    return pd.read_csv(io.StringIO(src), **kw)
+
+
 def read_table(name, raw_bytes):
     if name.lower().endswith(".xlsx"):
         _check_xlsx(raw_bytes)
@@ -93,31 +150,48 @@ def read_table(name, raw_bytes):
         except Exception:                                  # noqa: BLE001 – poškozený sešit: bez podrobností (cesty, trasování)
             raise ValueError("data_bad_xlsx") from None
         return _drop_empty(_check_size(df))
-    raw = decode_text(raw_bytes)
-    if raw.count("\n") > MAX_ROWS + 5 or len(raw.split("\n", 1)[0]) > 100_000:
+    if not isinstance(raw_bytes, bytes):
+        raw_bytes = bytes(raw_bytes)
+    if raw_bytes.startswith(b"\xef\xbb\xbf") and _utf8_valid(raw_bytes[3:]):
+        raw_bytes = raw_bytes[3:]
+        fast = True
+    else:
+        fast = not raw_bytes.startswith((b"\xff\xfe", b"\xfe\xff", b"\xef\xbb\xbf")) and _utf8_valid(raw_bytes)
+    if fast:
+        # platné UTF-8: čte se přímo z bajtů (dekódování 100 MB na text stojí desetiny sekundy navíc)
+        raw = src = raw_bytes
+        first_chars, n_lines = _first_line_chars(raw_bytes), raw_bytes.count(b"\n")
+        sep, head = _sniff_sep_bytes(raw_bytes), _head_sample(raw_bytes)
+    else:
+        raw = src = decode_text(raw_bytes)
+        if raw.startswith("\ufeff"):
+            raw = src = raw[1:]
+        first_chars, n_lines = len(raw.split("\n", 1)[0]), raw.count("\n")
+        sep = _sniff_sep(raw)
+        head = raw if len(raw) < _HEAD_CHARS else raw[:raw.rfind("\n", 0, _HEAD_CHARS) + 1]
+    if n_lines > MAX_ROWS + 5 or first_chars > _MAX_LINE:
         raise ValueError("data_too_big")
-    if raw.startswith("\ufeff"):
-        raw = raw[1:]
 
     def n_num(d):
         return sum(pd.api.types.is_numeric_dtype(d[c]) for c in d.columns)
-    sep = _sniff_sep(raw)
     kw = dict(sep=sep) if sep else dict(sep=None, engine="python")   # známý oddělovač → rychlý parser C
     # desetinná čárka, nebo tečka: rozhodne vzorek prvních řádků (velký soubor se pak čte jen jednou)
-    head = raw if len(raw) < 200_000 else raw[:raw.rfind("\n", 0, 200_000) + 1]
     try:
         h1 = pd.read_csv(io.StringIO(head), **kw)
     except Exception:
         kw = dict(sep=None, engine="python")
         h1 = pd.read_csv(io.StringIO(head), **kw)
-    try:
-        comma = n_num(pd.read_csv(io.StringIO(head), decimal=",", **kw)) > n_num(h1)
-    except Exception:
-        comma = False
-    df = pd.read_csv(io.StringIO(raw), decimal=",", **kw) if comma else pd.read_csv(io.StringIO(raw), **kw)
+    if "," not in head and sep != ",":
+        comma = False                                  # bez čárky ve vzorku desetinná čárka nic nezmění (druhé čtení se ušetří)
+    else:
+        try:
+            comma = n_num(pd.read_csv(io.StringIO(head), decimal=",", **kw)) > n_num(h1)
+        except Exception:
+            comma = False
+    df = _csv_frame(src, dict(kw, decimal=",") if comma else kw)
     _check_size(df)
     if df.shape[1] == 1:
-        inner = _unwrap_quoted_lines(raw)
+        inner = _unwrap_quoted_lines(raw if isinstance(raw, str) else raw.decode("utf-8"))
         if inner is not None:
             return read_table(name, inner.encode("utf-8"))
     return _drop_empty(df)
@@ -133,22 +207,32 @@ ROWS = "#row"          # „sloupec času“: bez času – co řádek, to vzore
 
 
 def _clean_time_text(col):
-    """Sjednocení zápisu: „1. 2. 2024“ → „1.2.2024“, desetinná čárka ve vteřinách, ISO „T“ a zóna „Z“."""
+    """
+    Sjednocení zápisu: „1. 2. 2024“ → „1.2.2024“, desetinná čárka ve vteřinách, ISO „T“ a zóna „Z“.
+    Náhrada se provede, jen když se její vzor v sloupci vůbec vyskytuje (levná kontrola nadmnožiny vzoru bez
+    regulárního výrazu s předhledem; výsledek je stejný jako při všech čtyřech náhradách, ale bez zbytečných průchodů).
+    """
     s = col.astype(str).str.strip()
-    s = s.str.replace(r"(\d)\.\s+(?=\d)", r"\1.", regex=True)
-    s = s.str.replace(r"(\d{1,2}:\d{2}:\d{2}),(\d+)", r"\1.\2", regex=True)
-    s = s.str.replace(r"^(\d{4}-\d{2}-\d{2})T", r"\1 ", regex=True).str.replace(r"Z$", "", regex=True)
+    if s.str.contains(r"\.\s", regex=True).any():
+        s = s.str.replace(r"(\d)\.\s+(?=\d)", r"\1.", regex=True)
+    if s.str.contains(",", regex=False).any():
+        s = s.str.replace(r"(\d{1,2}:\d{2}:\d{2}),(\d+)", r"\1.\2", regex=True)
+    if s.str.contains("T", regex=False).any():
+        s = s.str.replace(r"^(\d{4}-\d{2}-\d{2})T", r"\1 ", regex=True)
+    if s.str.contains("Z", regex=False).any():
+        s = s.str.replace(r"Z$", "", regex=True)
     return s
 
 
+@lru_cache(maxsize=None)
 def _formats(kind):
     """Kandidátní formáty strftime pro druh zápisu (datum + volitelně čas; „clock“ = jen čas)."""
     if kind == "clock":
-        return list(_TIME_FMTS)
+        return tuple(_TIME_FMTS)
     out = []
     for d in _DATE_FMTS[kind]:
         out += [f"{d} {t}" for t in _TIME_FMTS] + [d]
-    return out
+    return tuple(out)
 
 
 def _score(ts):
@@ -166,10 +250,21 @@ def _score(ts):
     return ok, mono, reg
 
 
+PERFECT = (1.0, 1.0, 0.0)      # nejlepší možné skóre `_score`: nic pozdějšího ho nepřekoná (porovnává se přísně „>“)
+
+
+def _sample_of(txt):
+    """Vzorek sloupce pro rozpoznání formátu: nejvýš 300 hodnot rovnoměrně po celém sloupci."""
+    return txt.iloc[:: max(1, len(txt) // 300)][:300]
+
+
 def detect_time_format(col):
     """
     Rozpozná zápis času ve sloupci → (druh, formát strftime nebo None).
     Druh: "num" (číslo), "dt" (už datum z Excelu), "iso", "cz", "us", "eu", "clock" (jen hodiny), None (není čas).
+    Rychlé cesty (výsledek je vždy stejný jako při úplném průchodu všemi formáty): číselný sloupec se nezkouší;
+    text, kde méně než 80 % hodnot obsahuje číslici, nemůže být čas; průchod končí na prvním formátu s nejlepším
+    možným skóre (vše převedeno, rostoucí a pravidelné).
     """
     if pd.api.types.is_datetime64_any_dtype(col):
         return "dt", None
@@ -178,26 +273,102 @@ def detect_time_format(col):
     s = col.dropna()
     if not len(s):
         return None, None
-    sample = _clean_time_text(s.iloc[:: max(1, len(s) // 300)][:300])      # rozpozná se na vzorku (rychle)
+    sample = _clean_time_text(_sample_of(s))                                  # rozpozná se na vzorku (rychle)
     if pd.to_numeric(sample.str.replace(",", ".", regex=False), errors="coerce").notna().mean() > 0.9:
         return "num", None
+    if sample.str.contains(r"\d", regex=True).mean() <= 0.8:                  # žádný formát nepřevede víc než 80 %
+        return None, None
     best = ((0.0, 0.0, 0.0), None, None)
     for kind in ("iso", "cz", "us", "eu", "mon", "clock"):
         for f in _formats(kind):
             sc = _score(pd.to_datetime(sample, format=f, errors="coerce"))
             if sc > best[0]:
                 best = (sc, kind, f)
+                if sc == PERFECT:
+                    return kind, f
     return (best[1], best[2]) if best[0][0] > 0.8 else (None, None)
 
 
-def parse_time(col, unit_mult=1.0, fmt="auto"):
+_FIXED_WIDTH = {"%Y": 4, "%m": 2, "%d": 2, "%H": 2, "%M": 2, "%S": 2}
+
+
+def _fixed_template(f):
+    """Formát jen z %Y %m %d %H %M %S a ASCII znaků → (délka, {pole: pozice začátku}, {pozice: znak}); jinak None."""
+    pos, fields, lits = 0, {}, {}
+    for tok in re.findall(r"%[A-Za-z]|[^%]", f):
+        if tok in _FIXED_WIDTH:
+            fields[tok[1]] = pos
+            pos += _FIXED_WIDTH[tok]
+        elif tok.startswith("%") or not tok.isascii():
+            return None
+        else:
+            lits[pos] = ord(tok)
+            pos += 1
+    return (pos, fields, lits) if {"Y", "m", "d"} <= set(fields) else None
+
+
+def _fast_datetime(txt, f):
+    """
+    `pd.to_datetime(txt, format=f, errors="coerce")` pro sloupec, kde mají všechny hodnoty přesně stejný tvar
+    (např. „02.03.2026 00:00:01“): číslice se čtou vektorově z bajtů, desetinásobně rychleji než strptime po hodnotách.
+    Vrátí None (a volající použije pandas), když se hodnota tvaru liší nebo je mimo rozsah (neplatné datum, 24:00, vteřina 60).
+    """
+    tpl = _fixed_template(f)
+    if tpl is None:
+        return None
+    n_chars, fields, lits = tpl
+    ok = txt.notna().to_numpy()
+    try:
+        raw = np.array(txt[ok].tolist(), dtype=f"S{n_chars + 1}")           # delší text se oříznutím prozradí nenulovým koncem
+    except (UnicodeEncodeError, ValueError):
+        return None
+    if not len(raw):
+        return None
+    a = raw.view(np.uint8).reshape(len(raw), n_chars + 1)
+    if a[:, n_chars].any():
+        return None
+    for i, ch in lits.items():
+        if not (a[:, i] == ch).all():
+            return None
+    num = {}
+    for k, i in fields.items():
+        w = _FIXED_WIDTH["%" + k]
+        d = a[:, i:i + w].astype(np.int64) - 48
+        if ((d < 0) | (d > 9)).any():
+            return None
+        num[k] = d @ (10 ** np.arange(w - 1, -1, -1))
+    y, m, d_ = num["Y"], num["m"], num["d"]
+    h, mi, sec = num.get("H", 0 * y), num.get("M", 0 * y), num.get("S", 0 * y)
+    month = ((y - 1970) * 12 + (m - 1)).astype("datetime64[M]")
+    dim = (month + np.timedelta64(1, "M")).astype("datetime64[D]") - month.astype("datetime64[D]")
+    if ((y < 1900) | (y > 2200) | (m < 1) | (m > 12) | (d_ < 1) | (d_ > dim.astype(np.int64)) | (h > 23) | (mi > 59)
+            | (sec > 59)).any():
+        return None
+    day = month.astype("datetime64[D]") + (d_ - 1).astype("timedelta64[D]")
+    t = day.astype("datetime64[s]") + (h * 3600 + mi * 60 + sec).astype("timedelta64[s]")
+    out = np.full(len(txt), np.datetime64("NaT", "us"), dtype="datetime64[us]")
+    out[ok] = t.astype("datetime64[us]")
+    return pd.Series(out, index=txt.index)
+
+
+def _to_datetime(txt, f):
+    """Text → čas podle formátu `f` (neplatné hodnoty NaT); rychlá cesta pro pevný tvar, jinak pandas."""
+    if len(txt) > 2000:                         # u malých sloupců se vektorová cesta nevyplatí
+        ts = _fast_datetime(txt, f)
+        if ts is not None:
+            return ts
+    return pd.to_datetime(txt, format=f, errors="coerce")
+
+
+def parse_time(col, unit_mult=1.0, fmt="auto", detected=None):
     """
     Sloupec času → (sekundy jako pole float, počátek: pd.Timestamp nebo None).
     Sekundy jsou absolutní (u data od epochy), aby šly sloučit časy různých sloupců; čísla se násobí unit_mult.
-    fmt: "auto" nebo vynucený druh zápisu z TIME_FORMATS.
+    fmt: "auto" nebo vynucený druh zápisu z TIME_FORMATS. detected: už rozpoznané (druh, formát) téhož sloupce
+    (viz `detect_column`), aby se rozpoznání neopakovalo.
     """
     if fmt == "auto":
-        kind, f = detect_time_format(col)
+        kind, f = detected if detected is not None else detect_time_format(col)
     elif fmt == "num" or pd.api.types.is_datetime64_any_dtype(col):
         kind, f = ("num" if fmt == "num" else "dt"), None
     else:
@@ -220,7 +391,7 @@ def parse_time(col, unit_mult=1.0, fmt="auto"):
     elif kind is None:
         raise ValueError(T("err_time"))
     else:
-        ts = pd.to_datetime(_clean_time_text(col).where(filled), format=f, errors="coerce")
+        ts = _to_datetime(_clean_time_text(col).where(filled), f)
     if ts[filled].isna().mean() > 0.5:
         raise ValueError(T("err_time"))
     if ts.nunique() < 2:                 # čas se nemění (export s jedním časem pro všechny řádky) → nepoužitelný
@@ -260,12 +431,26 @@ def time_columns(df):
     return out
 
 
+def detect_column(df, c):
+    """
+    `detect_time_format(df[c])` s pamětí v tabulce: rozpoznání zápisu času stojí desetiny sekundy a rozvržení, signály
+    i časové sloupce se ptají na tytéž sloupce opakovaně. Paměť platí pro tutéž tabulku (stejné sloupce a rozměr).
+    """
+    key = (tuple(map(str, df.columns)), df.shape)
+    memo = df.attrs.get("_pid_time_fmt")
+    if not memo or memo[0] != key:
+        memo = df.attrs["_pid_time_fmt"] = (key, {})
+    if c not in memo[1]:
+        memo[1][c] = detect_time_format(df[c])
+    return memo[1][c]
+
+
 def _time_columns(df):
     out = []
     for c in df.columns:
         toks = _tokens(c)
         named = any(w in toks for w in _TIME_WORDS) or any(str(c).lower().startswith(w) for w in _TIME_WORDS[:6])
-        kind, _ = detect_time_format(df[c])
+        kind, _ = detect_column(df, c)
         if kind in ("dt", "iso", "cz", "us", "eu", "mon", "clock"):
             out.append(c)
         elif named and kind == "num":  # číselný čas jen s „časovým“ názvem a (skoro) rostoucí
@@ -291,7 +476,8 @@ def pair_time_columns(df, tcols):
 
 def pairs_to_wide(df, pairs, unit_mult=1.0, fmt="auto"):
     """Veličiny s vlastními časy → jedna tabulka: sjednocené časy (sloupec „t“, absolutní s) a hodnoty (NaN mezi)."""
-    parsed = {tc: parse_time(df[tc], unit_mult, fmt) for tc in set(pairs.values())}
+    parsed = {tc: parse_time(df[tc], unit_mult, fmt, detect_column(df, tc) if fmt == "auto" else None)
+              for tc in set(pairs.values())}
     names = {c: pair_name(c, tc) for c, tc in pairs.items()}
     parts = [pd.DataFrame({"t": parsed[tc][0], "tag": names[c], "v": to_num(df[c])}) for c, tc in pairs.items()]
     long = pd.concat(parts, ignore_index=True).dropna(subset=["t", "v"])

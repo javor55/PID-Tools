@@ -2,6 +2,7 @@
 // (["ws", wid, …]) – záložky Model, Ladění … pracují se smyčkami, které se změnou mohly přeskládat.
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, rawRequest, request } from "../../../api/client";
+import { uploadTracked } from "../../../upload";
 import type { components } from "../../../api/schema";
 import { useUi } from "../../../store";
 import type { LoopMapping, SourceInfo } from "./geometry";
@@ -73,13 +74,12 @@ export function useAct() {
   };
 }
 
-/** Nahrání souboru jako nový zdroj (`POST /sources`, tělo = bajty souboru). */
+/** Nahrání souboru jako nový zdroj (`POST /sources`, tělo = soubor; průběh v `useUploads`, viz UploadProgress). */
 export function useAddSource() {
   const wid = useUi((s) => s.wid);
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (f: File) => rawRequest<SourceInfo>("POST", `/workspaces/${wid}/sources?name=${encodeURIComponent(f.name)}`,
-      await f.arrayBuffer()),
+    mutationFn: (f: File) => uploadTracked<SourceInfo>("POST", `/workspaces/${wid}/sources?name=${encodeURIComponent(f.name)}`, f),
     onSettled: () => qc.invalidateQueries({ queryKey: ["ws", wid] }),
   });
 }

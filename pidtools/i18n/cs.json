@@ -2997,5 +2997,10 @@
  "vw_lod_env": "Obálka · ~{n} vzorků",
  "vw_lod_busy": "Načítám detail",
  "vw_lod_hint": "Dlouhý záznam: graf ukazuje obálku min / max na pixel; hodnoty kurzorů, tabulky, exporty a analýzy používají všechny vzorky. Přiblížením uvidíte přesná data.",
- "vw_lod_long": "Úsek má {n} vzorků (limit {limit}) – vyberte kratší úsek."
+ "vw_lod_long": "Úsek má {n} vzorků (limit {limit}) – vyberte kratší úsek.",
+ "src_ui_up_uploading": "Nahrávám {name}: {pct} %",
+ "src_ui_up_reading": "Server čte soubor {name}",
+ "src_ui_up_time": "Rozpoznávám časovou osu souboru {name}",
+ "src_ui_up_loops": "Připravuji smyčky ze souboru {name}",
+ "src_ui_up_label": "Průběh nahrávání souboru"
 }

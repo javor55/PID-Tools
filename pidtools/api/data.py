@@ -8,6 +8,7 @@ from typing import Annotated, Any, Literal
 import numpy as np
 from fastapi import APIRouter, Body, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
 from ..app import project as prj
 from ..app import undo
@@ -15,6 +16,7 @@ from ..app import signalpack
 from ..app.dataio import ROWS, TIME_FORMATS, read_table
 from ..app.dataset import UNITS, guess_col
 from ..app.workspace import DEFAULTS
+from .uploads import UploadId, UploadPhases
 
 MAX_UPLOAD = 200 * 2 ** 20          # největší nahraný soubor [B]
 
@@ -415,8 +417,16 @@ def settings_out(ws) -> LoopSettings:
     return LoopSettings(**ok)
 
 
-def router(get_proj, max_upload=MAX_UPLOAD):
+def _load_file(p, wid, name, raw, note):
+    """Soubor → data smyčky projektu (běží ve vlákně): čtení tabulky, rozvržení a čas, mřížka; `note(fáze)` hlásí průběh."""
+    note("reading")
+    p.load_frame(read_table(name, raw), name, progress=note)
+    return info(wid, p.state)
+
+
+def router(get_proj, max_upload=MAX_UPLOAD, phases: UploadPhases | None = None):
     r = APIRouter(prefix="/workspaces/{wid}", tags=["data"])
+    phases = phases or UploadPhases()
 
     def get_ws(wid):
         return get_proj(wid).state
@@ -437,21 +447,26 @@ def router(get_proj, max_upload=MAX_UPLOAD):
             openapi_extra={"requestBody": {"required": True, "content": {"application/octet-stream": {
                 "schema": {"type": "string", "format": "binary"}}}}})
     async def load_file(wid: str, request: Request,
-                        name: Annotated[str, Query(description="file name (extension)")]):
-        """Soubor (CSV / Excel / text) jako tělo požadavku; formát podle přípony v `name`."""
+                        name: Annotated[str, Query(description="file name (extension)")], upload: UploadId = None):
+        """
+        Soubor (CSV / Excel / text) jako tělo požadavku; formát podle přípony v `name`. Zpracování běží ve vlákně (server
+        odpovídá i na jiné požadavky); s `upload=<id>` jde sledovat fázi přes `/uploads/{id}`.
+        """
         p = get_proj(wid)
         if int(request.headers.get("content-length") or 0) > max_upload:      # velké tělo se ani nečte
             raise HTTPException(413, "file too large")
         raw = await request.body()
         if len(raw) > max_upload:
             raise HTTPException(413, "file too large")
-        if not raw.strip():
+        if not raw[:65536].strip() and not raw.strip():                   # prázdný soubor (velký se celý nekopíruje)
             raise HTTPException(400, "empty file")
+        note = phases.reporter(upload)
         try:
-            p.load_frame(read_table(name, raw), name)
+            return await run_in_threadpool(_load_file, p, wid, name, raw, note)
         except (ValueError, KeyError, IndexError, csv.Error) as ex:      # csv.Error: nelze určit oddělovač
             _err(ex)
-        return info(wid, p.state)
+        finally:
+            note("done")
 
     @r.get("/layout", response_model=LayoutInfo)
     def get_layout(wid: str):

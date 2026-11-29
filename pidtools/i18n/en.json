@@ -2997,5 +2997,10 @@
  "vw_lod_env": "Envelope · ~{n} samples",
  "vw_lod_busy": "Loading detail",
  "vw_lod_hint": "Long record: the chart shows the min / max envelope per pixel; cursor values, tables, exports and analyses use all samples. Zoom in to see the exact data.",
- "vw_lod_long": "The range holds {n} samples (limit {limit}) – select a shorter range."
+ "vw_lod_long": "The range holds {n} samples (limit {limit}) – select a shorter range.",
+ "src_ui_up_uploading": "Uploading {name}: {pct} %",
+ "src_ui_up_reading": "Reading {name} on the server",
+ "src_ui_up_time": "Detecting the time axis of {name}",
+ "src_ui_up_loops": "Preparing loops from {name}",
+ "src_ui_up_label": "File upload progress"
 }

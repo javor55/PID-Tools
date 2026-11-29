@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import type { components } from "../api/schema";
 import { PrimaryAction, SideCard } from "../components/Ui";
+import { UploadProgress } from "../components/UploadProgress";
 import { uploadFile, useSettings, useWs, useWsQuery } from "../data";
 import { useT } from "../i18n";
 import { useUi } from "../store";
@@ -78,6 +79,7 @@ export function DataMain() {
             {T("ui_data_drop_pick")}
             <input type="file" accept={ACCEPT} hidden data-testid="load-file-main" onChange={(e) => void load(e.target.files?.[0])} />
           </label>
+          <UploadProgress />
           {err && <div className="err small" role="alert">{err}</div>}
         </div>
       </div>

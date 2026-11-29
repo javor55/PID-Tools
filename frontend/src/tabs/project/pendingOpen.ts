@@ -14,7 +14,7 @@ interface ProjMsg { err: boolean; text: string }
 export const useProjMsg = create<{ msg: ProjMsg | null; set: (m: ProjMsg | null) => void }>((set) => ({ msg: null, set: (msg) => set({ msg }) }));
 
 /** Nahraje projekt (bajty souboru) do prostoru a zneplatní jeho dotazy. */
-export async function openProject(wid: string, raw: ArrayBuffer, qc: QueryClient, T: (k: string) => string) {
+export async function openProject(wid: string, raw: ArrayBuffer | Blob, qc: QueryClient, T: (k: string) => string) {
   useProjMsg.getState().set(null);
   try {
     await rawRequest("PUT", `/workspaces/${wid}/project`, raw);
