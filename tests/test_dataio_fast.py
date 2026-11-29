@@ -216,3 +216,30 @@ def test_read_table_head_sample_matches_whole_text_logic():
         old = text if len(text) < 200_000 else text[:text.rfind("\n", 0, 200_000) + 1]
         assert dio._head_sample(raw) == old
         assert dio._sniff_sep_bytes(raw) == dio._sniff_sep(text)
+
+
+# ---- souběžné čtení velkého CSV po částech (dio._csv_parallel)
+def _big_csv(rows=4000, text_at=None, quote=False):
+    t0 = pd.Timestamp("2026-01-01")
+    lines = ["Čas;A;B"]
+    for i in range(rows):
+        a = "x" if i == text_at else f"{i * 0.5:.1f}"
+        b = f'"{i}"' if quote and i == rows // 2 else str(i % 7)
+        lines.append(f"{(t0 + pd.Timedelta(seconds=i)).strftime('%d.%m.%Y %H:%M:%S')};{a};{b}")
+    return ("\n".join(lines) + "\n").encode()
+
+
+@pytest.mark.parametrize("kind", ["plain", "text_in_last_part", "quoted"])
+def test_parallel_csv_same_as_single(monkeypatch, kind):
+    raw = _big_csv(text_at=3900 if kind == "text_in_last_part" else None, quote=kind == "quoted")
+    single = dio.read_table("x.csv", raw)
+    calls = []
+    real = dio._csv_parallel
+    monkeypatch.setattr(dio, "_PAR_MIN", 1)
+    monkeypatch.setattr(dio.os, "cpu_count", lambda: 4)
+    monkeypatch.setattr(dio, "_csv_parallel", lambda src, kw: calls.append(r := real(src, kw)) or r)
+    par = dio.read_table("x.csv", raw)
+    assert par.equals(single)
+    assert list(par.dtypes) == list(single.dtypes)
+    used = bool(calls) and calls[-1] is not None
+    assert used == (kind == "plain")          # text jen v jedné části / uvozovky → jeden průchod

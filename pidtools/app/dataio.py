@@ -1,6 +1,8 @@
 """Načtení a příprava dat: CSV/Excel, dlouhý formát z historianu, čas, převzorkování a kontrola komprese."""
 import io
+import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 
 import numpy as np
@@ -132,11 +134,43 @@ def _sniff_sep_bytes(raw_bytes):
         n *= 4
 
 
+_PAR_MIN = 8 << 20       # od této velikosti (bajty) se CSV čte po částech souběžně
+
+
 def _csv_frame(src, kw):
     """Jeden průchod `pd.read_csv` nad textem (`str`), nebo nad bajty UTF-8 (rychlejší: bez dekódování celého souboru)."""
     if isinstance(src, bytes):
-        return pd.read_csv(io.BytesIO(src), encoding="utf-8", **kw)
+        df = _csv_parallel(src, kw)
+        return df if df is not None else pd.read_csv(io.BytesIO(src), encoding="utf-8", **kw)
     return pd.read_csv(io.StringIO(src), **kw)
+
+
+def _csv_parallel(src, kw):
+    """
+    Velké CSV po částech ve vláknech (parser C uvolňuje GIL: 100 MB za ~polovinu času). Každá část dostane řádek hlavičky.
+    Jen bez uvozovek (pole přes víc řádků by se rozdělila) a se známým oddělovačem; liší-li se v částech sloupce nebo typy
+    (např. text jen v jedné části), vrátí None a soubor se přečte jedním průchodem – výsledek je vždy stejný jako při něm.
+    """
+    k = min(4, os.cpu_count() or 1)
+    if k < 2 or len(src) < _PAR_MIN or kw.get("engine") == "python" or b'"' in src or b"\r" in src[:65536].replace(b"\r\n", b""):
+        return None
+    nl = src.find(b"\n") + 1
+    if nl <= 0:
+        return None
+    head, body, parts, s = src[:nl], src[nl:], [], 0
+    for i in range(1, k):
+        e = body.find(b"\n", len(body) * i // k) + 1
+        if e <= s:
+            return None
+        parts.append(body[s:e])
+        s = e
+    parts.append(body[s:])
+    with ThreadPoolExecutor(k) as ex:
+        dfs = list(ex.map(lambda b: pd.read_csv(io.BytesIO(head + b), encoding="utf-8", **kw), parts))
+    ref = dfs[0]
+    if any(list(d.columns) != list(ref.columns) or list(d.dtypes) != list(ref.dtypes) for d in dfs[1:]):
+        return None
+    return pd.concat(dfs, ignore_index=True)
 
 
 def read_table(name, raw_bytes):

@@ -13,6 +13,7 @@ vztažené k `t0` (počátek osy z popisu zdroje, `GET /signals/lod/info`), tj. 
   POST /signals/lod/bins    průměry po intervalech (vstup korelace); binárně Float64
 """
 import hashlib
+from collections import OrderedDict
 from typing import Annotated, Literal
 
 import numpy as np
@@ -167,6 +168,27 @@ class _Cache:
         return self.val
 
 
+class _Lru:
+    """Malá mezipaměť výsledků podle klíče (nejvýš `cap` posledních)."""
+    def __init__(self, cap=8):
+        self.cap, self.d = cap, OrderedDict()
+
+    def get(self, key, make):
+        if key in self.d:
+            self.d.move_to_end(key)
+            return self.d[key]
+        val = self.d[key] = make()
+        while len(self.d) > self.cap:
+            self.d.popitem(last=False)
+        return val
+
+
+def _fingerprint(ser):
+    """Otisk očištěných řad (délka, krajní časy, součet hodnot, klíč osy): stejná data = stejný otisk."""
+    return tuple((k, len(t), float(t[0]) if len(t) else None, float(t[-1]) if len(t) else None,
+                  float(v.sum(dtype=np.float64)), ax) for k, (t, v, ax) in ser.items())
+
+
 class Resolver:
     """Signály zdrojů projektu pro požadavky na úrovně detailu."""
     def __init__(self, get_proj):
@@ -236,6 +258,7 @@ def router(get_proj):
     r = APIRouter(prefix="/workspaces/{wid}", tags=["signals"])
     rs = Resolver(get_proj)
     resolve, series = rs.resolve, rs.series
+    found = _Lru()          # události: výpočet stojí stovky ms a prohlížeč je žádá při každém otevření grafu
 
     @r.get("/signals/lod/info", response_model=LodInfo)
     def info(wid: str, src: Annotated[Src, Query()]):
@@ -298,11 +321,13 @@ def router(get_proj):
         """Události v záznamu (jako seznam událostí prohlížeče) nebo skoky jednoho signálu, z plných dat."""
         ser = series(wid, body.items, body.t0, axes=True)
         sigs = [dict(name=it.id, role=it.role, t=ser[it.id][0], v=ser[it.id][1], axis=ser[it.id][2]) for it in body.items]
-        if body.mode == "steps":
-            ev = signal_events.steps_of(sigs[0], "step", body.frac) if sigs else []
-        else:
-            ev = signal_events.events(sigs)
-        return LodEvents(events=[LodEvent(**e) for e in ev])
+
+        def make():
+            if body.mode == "steps":
+                return signal_events.steps_of(sigs[0], "step", body.frac) if sigs else []
+            return signal_events.events(sigs)
+        key = (wid, body.mode, body.frac, tuple(it.role for it in body.items), _fingerprint(ser))
+        return LodEvents(events=[LodEvent(**e) for e in found.get(key, make)])
 
     @r.post("/signals/lod/bins", response_class=Response,
             responses={200: {"content": {"application/octet-stream": {}},
