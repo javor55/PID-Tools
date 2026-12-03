@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Model: the segment chart shows **SP** (dashed) in the PV panel, so the setpoint changes that excite a loop in AUTO
+  are visible next to the PV response.
+- Model: **Set 1** (Gain, TI, TD of the controller from the record) can be entered directly in the identification
+  panel – also before any model exists (Tuning opens only with a model); next to it the estimate from the record.
+  Model and Tuning share the values.
 - CSV loading: large files are parsed only once (the decimal comma is detected on the first lines) – about 5× faster
   for 1 million rows.
 - Development: the CZ / EN texts are in `pidtools/i18n/cs.json` and `en.json` (one source, also for the future TS UI).

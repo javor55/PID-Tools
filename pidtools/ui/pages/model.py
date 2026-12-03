@@ -77,8 +77,31 @@ def _set1_check(ctx, ts_id, pv_id, mv_id, d_id, Ts, sel_mask):
                        icon=":material/rule:")
         else:
             st.caption("✅ " + T("idm_set1_ok", f=f"{chk['fit_pv']:.0f}"))
+
+
+_SET1 = (("gain", "Gain", 1.0, None, "h_gain"), ("ti", "TI [s]", 100.0, 0.0, "h_ti"), ("td", "TD [s]", 0.0, 0.0, "h_td"))
+
+
+def _set1_put(k):
+    """Callback: pole Set 1 v Modelu → společný stav set1_* (ten čte identifikace i záložka Ladění)."""
+    ss[f"set1_{k}"] = float(ss[f"m_set1_{k}"])
+
+
+def _set1_inputs(sp_id, pv_id, mv_id, Ts):
+    """
+    Set 1 = regulátor, se kterým smyčka v záznamu běžela: ruční zadání (i bez modelu – Ladění ho bez modelu nenabízí)
+    a odhad ze záznamu. Pole mají vlastní klíče m_set1_* (Ladění kreslí set1_* ve stejném běhu) a hodnotu předávají
+    do set1_* v callbacku.
+    """
+    st.markdown(f"**{T('set_1')}**", help=T("h_set_1"))
+    cols = st.columns(3)
+    for c, (k, lbl, d, mn, hk) in zip(cols, _SET1):
+        ss[f"m_set1_{k}"] = float(ss.get(f"set1_{k}", d))
+        kw = {} if mn is None else dict(min_value=mn)
+        c.number_input(lbl, key=f"m_set1_{k}", format="%.5g", help=T(hk), on_change=_set1_put, args=(k,), **kw)
     st.button(T("idm_est_btn"), key="g_idm_est", icon=":material/auto_fix_high:", help=T("h_idm_est"),
-              width="stretch", on_click=_estimate_set1, args=(sp_id, pv_id, mv_id, Ts))
+              width="stretch", on_click=_estimate_set1,
+              args=(sp_id, pv_id, mv_id, Ts))
     msg = ss.pop("idm_est_msg", None)
     if msg:
         (st.info if msg[0] == "info" else st.warning)(msg[1])
@@ -270,6 +293,8 @@ def _md_ident(s):
             if not ex_ok:
                 st.warning(T("idm_low_exc"), icon=":material/warning:")
             _set1_check(ctx, ts_id, pv_id, mv_id, d_id, Ts, sel_mask)
+        if ctx.has_sp and (closed or a_frac >= lm.AUTO_MIN):
+            _set1_inputs(ctx.sp[sel_mask], pv_id, mv_id, Ts)
     with ws.ident:
         if "chosen" not in ss:
             ss["chosen"] = list(MODELS)
