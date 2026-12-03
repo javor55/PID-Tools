@@ -1,5 +1,5 @@
 """
-Grafy záložky Model s úseky pro identifikaci (společná komponenta grafu průběhů, pidtools.ui.trend): PV s modelem, MV a měřené poruchy, každý vstup
+Grafy záložky Model s úseky pro identifikaci (společná komponenta grafu průběhů, pidtools.ui.trend): PV s modelem a SP, MV a měřené poruchy, každý vstup
 s táhly svých úseků (režim „Podle vstupů“), nebo jeden společný úsek s táhly pod PV (režim „Společný úsek“).
 Vyřazené části jsou šrafované. Změny úseků se vrací do session state (wins|soubor, rng_id|…), přepnutí režimu
 do „win_mode“.
@@ -46,18 +46,21 @@ def render(ctx, model=None, fits=None, rng_key=None):
     from .charts import visible
     if not visible():                       # jiná záložka – nic nepočítat ani neposílat
         return
+    from .theme import C_SP
     t = ctx.t
     pv_e = ctx.EP(ctx.pv)
-    series = [pv_e, ctx.EM(ctx.mv)] + [np.asarray(d, float) for d in ctx.dists]
+    sp_e = ctx.EP(ctx.sp) if ctx.has_sp else None        # SP do panelu PV (buzení smyčky v AUTO je vidět spolu s odezvou)
+    series = [pv_e, ctx.EM(ctx.mv)] + [np.asarray(d, float) for d in ctx.dists] + ([sp_e] if sp_e is not None else [])
     idx = trend.decimate(t, series)
-    lo, hi = trend.rng(pv_e)
+    lo, hi = trend.rng(np.r_[pv_e, sp_e] if sp_e is not None else pv_e)
     near = 0.15 * (hi - lo)                              # mez měření PV v grafu, je-li blízko dat
     if 0 <= lo - ctx.pv_lo < near:
         lo = float(ctx.pv_lo) - 0.02 * (hi - lo)
     if 0 <= ctx.pv_hi - hi < near:
         hi = float(ctx.pv_hi) + 0.02 * (hi - lo)
     pv_row = dict(id="PV", kind="pv", title=f"PV · {ctx.c_pv}" + (f" [{ctx.u_pv}]" if ctx.u_pv else ""), color="#1f5fa8",
-                  y=trend.js(pv_e, idx), lo=lo, hi=hi, h=220)
+                  y=trend.js(pv_e, idx), lo=lo, hi=hi, h=220,
+                  lines=[[trend.js(sp_e, idx), C_SP, "5 4", 1.3, "SP"]] if sp_e is not None else [])
     if model is not None:
         pv_row["model"] = {k: (trend.js(ctx.EP(v), idx) if v is not None else None) for k, v in model.items()
                            if k != "full_h"}
