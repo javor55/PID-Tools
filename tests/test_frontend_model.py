@@ -119,7 +119,7 @@ def test_closed_loop_panel(page, server, ready):
     g.fill("1.25")
     g.press("Enter")
     page.wait_for_function("() => Math.abs(+document.querySelector('[data-testid=\"rec-Gain\"]').value - 1.25) < 1e-9")
-    assert _call(server, page, "GET", "/api/v1/workspaces/{wid}/settings")["set1_gain"] == 1.25
+    _tf._until(lambda: _call(server, page, "GET", "/api/v1/workspaces/{wid}/settings")["set1_gain"] == 1.25)       # pole ukazuje číslo hned, uložené je po odpovědi
     page.locator('[data-testid="set1-estimate"]').click()
     page.wait_for_selector('[data-testid="set1-msg"]', timeout=30000)
     # odhad ze záznamu přepíše Sadu 1 a karta se obnoví

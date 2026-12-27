@@ -104,7 +104,7 @@ function Coverage({ data }: { data: Sources }) {
     setErr(null);
     try {
       await edit<Sources>(["ws", wid, "sources"], (s) => ({ ...s, time_grid: { ...s.time_grid, ...b } }),
-        (s) => request("PUT", `/workspaces/${wid}/time-grid`, s.time_grid));
+        async (s) => { await request("PUT", `/workspaces/${wid}/time-grid`, s.time_grid); });   // odpověď je jen mřížka
     } catch (e) { setErr(errText(e)); }
   };
   const manual = g.period != null;

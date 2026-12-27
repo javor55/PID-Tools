@@ -231,7 +231,7 @@ function Exclusion({ info }: { info: WindowsInfo }) {
   const rows = info.excl as ExclLimit[];
   // úseky se neposílají (server je nechá být) a meze se skládají nad posledním uloženým stavem
   const save = (change: (w: WindowsInfo) => WindowsInfo) => void edit<WindowsInfo>(key, change,
-    (w) => request("PUT", `/workspaces/${wid}/windows`,
+    (w) => request<WindowsInfo>("PUT", `/workspaces/${wid}/windows`,
       { excl: Object.fromEntries((w.excl as ExclLimit[]).map(([n, on, lo, hi]) => [n, [on, lo, hi]])), tol: w.tol })).catch(toastError);
   const set = (n: string, i: 0 | 1 | 2, v: boolean | number) => save((w) => ({ ...w,
     excl: (w.excl as ExclLimit[]).map((r) => (r[0] === n ? r.map((x, k) => (k === i + 1 ? v : x)) : r)) }));
@@ -285,7 +285,7 @@ function RecordSetBox({ onChange }: { onChange: () => Promise<void> }) {
     setErr(null);
     try {
       await edit<RecordSet>(rkey, (s) => ({ ...s, set: { ...s.set, placeholder: false, values: { ...s.set.values, [key]: x } } }),
-        (s) => request("PUT", `/workspaces/${wid}/tuning/record-set`, { values: s.set.values }));
+        (s) => request<RecordSet>("PUT", `/workspaces/${wid}/tuning/record-set`, { values: s.set.values }));
     } catch (e) { setErr(String((e as Error).message)); }
     await onChange();
   };

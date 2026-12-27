@@ -97,7 +97,7 @@ function useEditScenario() {
   const st = useSettings().data ?? {};
   const edit = useObjectEdit();
   const put = (change: (s: Scenario) => Scenario, body: (s: Scenario) => ScenarioSet) =>
-    void edit<Scenario>(scenarioKey(wid, st), change, (s) => request("PUT", `/workspaces/${wid}/scenario`, body(s))).catch(toastError);
+    void edit<Scenario>(scenarioKey(wid, st), change, (s) => request<Scenario>("PUT", `/workspaces/${wid}/scenario`, body(s))).catch(toastError);
   const rows = (f: (rows: Row[]) => unknown[][]) =>            // úprava událostí = vlastní scénář
     put((s) => ({ ...s, kind: "custom", rows: f(s.rows as Row[]) }), (s) => ({ rows: s.rows, T_end: s.T_end }));
   return {

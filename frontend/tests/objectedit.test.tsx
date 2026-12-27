@@ -46,6 +46,16 @@ describe("useObjectEdit", () => {
     expect(now()).toEqual({ a: 1, b: 3 });
   });
 
+  it("další změna vychází z odpovědi serveru, když ji server posílá celou", async () => {
+    const { edit, now } = setup();
+    const s2 = vi.fn<Send>(() => Promise.resolve());
+    const e1 = edit<Obj>(KEY, (x) => ({ ...x, a: 2 }), (x) => Promise.resolve({ ...x, b: 10 }));     // server dopočítal b
+    const e2 = edit<Obj>(KEY, (x) => ({ ...x, b: x.b + 1 }), s2);
+    await Promise.all([e1, e2]);
+    expect(s2).toHaveBeenCalledWith({ a: 2, b: 11 });
+    expect(now()).toEqual({ a: 2, b: 11 });
+  });
+
   it("rozběhnuté čtení se starým stavem změnu nepřepíše a dotazy se obnoví až po poslední změně", async () => {
     const { qc, edit, now } = setup();
     const read = defer();

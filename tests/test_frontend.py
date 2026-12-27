@@ -421,12 +421,14 @@ def test_tuning_scenario_compare_frequency(page, server):
     page.wait_for_selector('[data-testid="scen-kind"]')
     page.select_option('[data-testid="scen-kind"]', "in")
     page.wait_for_function("() => document.querySelector('[data-testid=\"scen-kind\"]').value === 'in'")
-    assert _api(server, "/api/v1/workspaces/{wid}/scenario", page)["kind"] == "in"
+    # změna je v rozhraní vidět hned, na server dorazí po ní (TICKET-039) → na uloženou hodnotu počkat
+    _until(lambda: _api(server, "/api/v1/workspaces/{wid}/scenario", page)["kind"] == "in")
+    page.wait_for_load_state("networkidle")
     n = page.locator('[data-testid="scen-row"]').count()
     page.locator('[data-testid="scen-add"]').click()
     page.wait_for_function(f"() => document.querySelectorAll('[data-testid=\"scen-row\"]').length === {n + 1}")
-    sc = _api(server, "/api/v1/workspaces/{wid}/scenario", page)
-    assert sc["kind"] == "custom" and len(sc["rows"]) == n + 1 and sc["rows"][-1][1] == "IN"
+    sc = _until(lambda: (lambda x: x if x["kind"] == "custom" else None)(_api(server, "/api/v1/workspaces/{wid}/scenario", page)))
+    assert len(sc["rows"]) == n + 1 and sc["rows"][-1][1] == "IN"
     page.locator(f'[data-testid="scen-{n}-3"]').fill("2.5")
     page.locator(f'[data-testid="scen-{n}-3"]').press("Enter")
     page.wait_for_timeout(600)

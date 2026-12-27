@@ -81,7 +81,7 @@ export function usePatchMapping() {
   const edit = useObjectEdit();
   return (i: number, p: MappingPatch) => edit<LoopMapping[]>(["ws", wid, "mappings"],
     (all) => all.map((m, k) => (k === i ? applyPatch(m, p) : m)),
-    () => request("PATCH", `/workspaces/${wid}/loops/${i}/mapping`, p));
+    async () => { await request("PATCH", `/workspaces/${wid}/loops/${i}/mapping`, p); });      // odpověď je jen jedna smyčka
 }
 
 /** Nahrání souboru jako nový zdroj (`POST /sources`, tělo = soubor; průběh v `useUploads`, viz UploadProgress). */

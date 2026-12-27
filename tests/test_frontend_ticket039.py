@@ -142,6 +142,18 @@ def test_scenario_quick_changes(page, ws):
     page.wait_for_timeout(2 * DELAY)
     s = _call(ws, page, "GET", B + "/scenario")
     assert s["rows"][0][3:5] == [7, 33] and s["kind"] == "custom"
+    # předvolba a hned přidaná událost: k událostem nové předvolby (dopočítá je server), ne té předchozí
+    _call(ws, page, "PUT", B + "/scenario", {"kind": "in"})
+    want = _call(ws, page, "GET", B + "/scenario")["rows"]
+    _call(ws, page, "PUT", B + "/scenario", {"kind": "sp"})
+    assert _call(ws, page, "GET", B + "/scenario")["rows"] != want
+    page.reload(wait_until="networkidle")
+    page.locator('[data-testid="scen-kind"]').wait_for(timeout=30000)
+    page.evaluate(SLOW, DELAY)
+    page.select_option('[data-testid="scen-kind"]', "in")
+    page.locator('[data-testid="scen-add"]').click()
+    s = _until(lambda: (lambda x: x if x["kind"] == "custom" else None)(_call(ws, page, "GET", B + "/scenario")))
+    assert s["rows"][:-1] == want and s["rows"][-1][1] == "IN"
     page.evaluate("() => { window.fetch = window.__f; }")
 
 

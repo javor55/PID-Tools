@@ -47,12 +47,13 @@ const editLines = new Map<string, EditLine>();
  * Změna části objektu, který rozhraní drží jako výsledek jednoho dotazu (mapování smyček, scénář, vyřazení dat …).
  * Změny téhož dotazu jdou na server po jedné a každá vychází z posledního potvrzeného stavu, ne ze staré načtené kopie –
  * rychlá druhá změna tak nevrátí první. V rozhraní jsou vidět hned; odmítnutá změna zmizí a chyba se vyhodí volajícímu.
- * `send` dostane celý objekt se změnou; server, který umí přijmout jen změnu (PATCH), ho nepotřebuje.
+ * `send` dostane celý objekt se změnou; server, který umí přijmout jen změnu (PATCH), ho nepotřebuje. Vrátí-li `send` nový
+ * stav objektu ze serveru, další změna vychází z něj (server může se změnou dopočítat i jiná pole, např. události předvolby).
  */
 export function useObjectEdit() {
   const wid = useUi((s) => s.wid);
   const qc = useQueryClient();
-  return async <T>(key: QueryKey, change: (cur: T) => T, send: (next: T) => Promise<unknown>) => {
+  return async <T>(key: QueryKey, change: (cur: T) => T, send: (next: T) => Promise<T | void>) => {
     await qc.cancelQueries({ queryKey: key, exact: true });      // rozběhnuté čtení by změnu v rozhraní přepsalo starým stavem
     const id = hashKey(key);
     let line = editLines.get(id);
@@ -69,8 +70,7 @@ export function useObjectEdit() {
     const job = ln.tail.then(async () => {
       const next = op(ln.base);
       try {
-        await send(next as T);
-        ln.base = next;
+        ln.base = (await send(next as T)) ?? next;
       } finally {
         ln.ops.splice(ln.ops.indexOf(op), 1);
         show();
