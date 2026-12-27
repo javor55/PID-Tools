@@ -84,6 +84,20 @@ def test_parallel_form_equals_ideal():
     assert par.Td == pytest.approx(4.0) and par.Ti == pytest.approx(30.0)
 
 
+def test_parallel_form_negative_gain_keeps_integral():
+    """Záporné zesílení (Kp < 0, Ki < 0): I složka zůstane; Ki = 0 nebo opačné znaménko = bez integrace (TICKET-024)."""
+    ideal = Controller(_prof(), dict(BASE, Gain=-1.2), 1.0)
+    p = _prof(form="parallel")
+    p["params"] = [x for x in p["params"] if x["key"] not in ("Gain", "TI", "TD")] + [
+        {"key": "Kp", "role": "Kp", "required": True}, {"key": "Ki", "role": "Ki", "required": True, "nullable": True},
+        {"key": "Kd", "role": "Kd", "required": True}]
+    par = Controller(p, dict(BASE, Kp=-1.2, Ki=-1.2 / 30.0, Kd=-1.2 * 4.0), 1.0)
+    assert par.use_i and par.Ti == pytest.approx(30.0) and par.Td == pytest.approx(4.0)
+    assert np.allclose(_drive(ideal), _drive(par), atol=1e-9)
+    for ki in (0.0, None, 0.04):
+        assert not Controller(p, dict(BASE, Kp=-1.2, Ki=ki, Kd=0.0), 1.0).use_i
+
+
 def test_series_form_converts_to_ideal():
     Kc, Ti, Td = 1.2, 30.0, 4.0
     ser = Controller(_prof(form="series"), dict(BASE, Gain=Kc, TI=Ti, TD=Td), 1.0)

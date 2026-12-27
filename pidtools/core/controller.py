@@ -83,7 +83,7 @@ def _form_parallel(kp, ki, kd):
     """Paralelní: u = Kp·e + Ki·∫e + Kd·de/dt → Kc = Kp, Ti = Kp / Ki, Td = Kd / Kp."""
     if kp == 0:
         raise ValueError("parallel form: Kp = 0 cannot be converted to the ideal form")
-    return kp, (kp / ki if ki and ki > 0 else None), kd / kp
+    return kp, (kp / ki if ki and kp * ki > 0 else None), kd / kp      # záporné zesílení má i záporné Ki
 
 
 _form_parallel.roles = ("Kp", "Ki", "Kd")

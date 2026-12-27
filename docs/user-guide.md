@@ -95,7 +95,7 @@ The tab has four parts:
 4. **Diagnostics** – *All loops* ranks the loops and says what to do first (tune, valve, gain scheduling, more data);
    *Loop detail* shows on a selected operating segment:
    - **loop performance**: standard deviation and IAE of the control error, MV travel and reversals, time at a limit,
-     Harris index (how far the loop is from the theoretical minimum variance);
+     Harris index (near 1 = control at the limit set by the dead time, below 0.5 = room for improvement);
    - **oscillation** (period, regularity) and **valve stiction** (MV–PV cross-correlation, phase plot);
    - **valve hysteresis** from the valve position (if available);
    - **nonlinearity**: the local gain for each MV step – if they differ by more than 1.5×, one parameter set does

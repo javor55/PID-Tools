@@ -19,8 +19,10 @@ from .dataset import to_grid
 from .diagnostics import valve
 from .guess import ROLE_WORDS, guess_roles, loop_tag, tokens
 
-SEVERITY = {"osc": 3, "stic": 3, "sat": 2, "sat_hi": 3, "harris": 1, "harris_hi": 2, "travel": 1, "frozen": 1,
+SEVERITY = {"osc": 3, "stic": 3, "sat": 2, "sat_hi": 3, "harris": 1, "harris_lo": 2, "travel": 1, "frozen": 1,
             "noise": 1}
+HARRIS_MIN = 0.5           # pod touto hodnotou je prostor ke zlepšení (výchozí práh triáže `tune.harris_min`)
+HARRIS_LO = 0.4            # výrazně nízký index = pod tímto podílem prahu (0,2 při výchozím)
 
 
 @dataclass
@@ -106,10 +108,11 @@ def delay_estimate(mv, pv, h, max_lag):
     return float(k * h)
 
 
-def analyse_loop(sig, d, Ts_user=None, window=None):
+def analyse_loop(sig, d, Ts_user=None, window=None, harris_min=HARRIS_MIN):
     """
     Jedna smyčka: dict(name, ok, err, Ts, t, pv, mv, sp (inženýrské jednotky), kpis…, problems [(klíč, závažnost)],
-    score). window = (od, do) [s] nebo None.
+    score). window = (od, do) [s] nebo None. harris_min = práh Harrisova indexu (blízko 1 = regulace na hranici možností,
+    nízká hodnota = prostor ke zlepšení).
     """
     out = dict(name=d.name, ok=False, err=None, problems=[], score=0)
     try:
@@ -160,10 +163,8 @@ def analyse_loop(sig, d, Ts_user=None, window=None):
         probs.append("sat_hi")
     elif at_lim > 5:
         probs.append("sat")
-    if harris is not None and np.isfinite(harris) and harris > 0.8:
-        probs.append("harris_hi")
-    elif harris is not None and np.isfinite(harris) and harris > 0.5:
-        probs.append("harris")
+    if harris is not None and np.isfinite(harris) and harris < harris_min:
+        probs.append("harris_lo" if harris < HARRIS_LO * harris_min else "harris")
     if rev_h > 120:
         probs.append("travel")
     if frozen > 90:
@@ -173,13 +174,13 @@ def analyse_loop(sig, d, Ts_user=None, window=None):
     return out
 
 
-def analyse(sig, loops, Ts_user=None, window=None, progress=None):
+def analyse(sig, loops, Ts_user=None, window=None, progress=None, harris_min=HARRIS_MIN):
     """Všechny smyčky, seřazené od nejhorší (skóre, pak odchylka v % rozsahu)."""
     res = []
     for i, d in enumerate(loops):
         if progress:
             progress(i, d.name)
-        res.append(analyse_loop(sig, d, Ts_user, window))
+        res.append(analyse_loop(sig, d, Ts_user, window, harris_min))
     return sorted(res, key=lambda r: (-r["score"], -(r["kpis"]["std_e_pct"] if r["ok"] else -1)))
 
 

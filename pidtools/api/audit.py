@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from .. import i18n
 from ..app import audit
-from ..app import batch
+from ..app import batch, triage
 from ..app import tuning as tun
 from ..app import tuning_export as tex
 from ..app.signalpack import minmax_idx
@@ -180,9 +180,14 @@ def _loop_def(ls, name):
                          integ=bool(ls.model and ls.model[0].startswith("I")))
 
 
-def _health(ls):
+def _harris_min(p):
+    """Práh Harrisova indexu projektu – stejný jako v triáži, aby si obě tabulky neodporovaly."""
+    return triage.user_thresholds(p.loops[0].get("tri_thr"))["tune"]["harris_min"]
+
+
+def _health(ls, harris_min):
     """Stav smyčky projektu: analýza celého záznamu jejími sloupci (jako v přehledu smyček)."""
-    r = audit.analyse_loop(ls.sig, _loop_def(ls, ls.c_pv), ls.ts_user)
+    r = audit.analyse_loop(ls.sig, _loop_def(ls, ls.c_pv), ls.ts_user, harris_min=harris_min)
     return LoopHealth(ok=bool(r["ok"]), err=r["err"], score=int(r["score"]), kpis=_plain(r.get("kpis")),
                   problems=[AuditProblem(key=k, severity=int(v)) for k, v in r["problems"]])
 
@@ -228,14 +233,14 @@ def _change(ls):
 
 
 def overview(p):
-    names = p.names()
+    names, hmin = p.names(), _harris_min(p)
     rows = []
     for i, ls in enumerate(p.loops):
         rows.append(LoopRow(
             index=i, name=str(names[i]), active=i == p.active, pv=ls.c_pv, mv=ls.c_mv,
             sp=ls.c_sp if ls.c_sp not in ("", "—") else None, pos=ls.c_pos if ls.c_pos not in ("", "—") else None,
             model=ls.model[0] if ls.model else None, params=_plain(list(ls.model[1])) if ls.model else [],
-            set1=_set(ls, 1), set2=_set(ls, 2), health=_health(ls), fit=_fit(ls), ms=_ms(ls),
+            set1=_set(ls, 1), set2=_set(ls, 2), health=_health(ls, hmin), fit=_fit(ls), ms=_ms(ls),
             set1_defined=_set1_real(ls), set2_defined=bool(ls.get("set2_defined")), change_pct=_change(ls), stage=batch.stage(ls)))
     return LoopsOverview(active=p.active, loops=rows)
 
@@ -270,7 +275,7 @@ def router(get_proj, jobs):
         if body.project:                      # smyčky projektu, každá nad vlastními daty (úpravy jen ve Zdrojích a smyčkách)
             p = get_proj(wid)
             names = p.names()
-            res = [audit.analyse_loop(ls.sig, _loop_def(ls, names[i]), ls.ts_user, win)
+            res = [audit.analyse_loop(ls.sig, _loop_def(ls, names[i]), ls.ts_user, win, _harris_min(p))
                    for i, ls in enumerate(p.loops) if ls.has_data and ls.c_pv and ls.c_mv]
             res.sort(key=lambda r: (-r["score"], -(r["kpis"]["std_e_pct"] if r["ok"] else -1)))
             return Audit(results=[_result(x) for x in res],
@@ -286,7 +291,7 @@ def router(get_proj, jobs):
         if not defs:
             raise HTTPException(422, "no loops")
         ws.set(audit_loops=audit.to_records(defs))
-        res = audit.analyse(ws.sig, defs, ws.ts_user, win)
+        res = audit.analyse(ws.sig, defs, ws.ts_user, win, harris_min=_harris_min(get_proj(wid)))
         return Audit(results=[_result(x) for x in res],
                      common=[AuditCommon(**g) for g in _plain(audit.common_oscillations(res))])
 

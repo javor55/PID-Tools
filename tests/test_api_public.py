@@ -1,4 +1,5 @@
 """Veřejný režim webu (PIDTOOLS_AUTH=public): anonymní relace v cookie, izolace, limity, vypnuté funkce, nic na disk."""
+import logging
 import os
 import time
 
@@ -9,7 +10,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from pidtools.api import create_app  # noqa: E402
 from pidtools.api.deploy import DeployConfig  # noqa: E402
-from pidtools.api.public import COOKIE, RateLimiter, SessionLimitError, Sessions, client_ip  # noqa: E402
+from pidtools.api.public import COOKIE, RateLimiter, SessionLimitError, Sessions, client_ip, fingerprint  # noqa: E402
 
 V1 = "/api/v1"
 CSV = b"t,y,u\n" + b"".join(f"{i},{i % 7},{i % 3}\n".encode() for i in range(200))
@@ -183,6 +184,24 @@ def test_limit_jobs_per_session_and_global_cap():
         assert busy.status_code == 503 and busy.headers["retry-after"]            # celkový strop serveru
         a.post(f"{V1}/jobs/{first.json()['id']}/cancel")
         assert b.post(f"{V1}/workspaces/{wb}/identify").status_code == 200
+
+
+def test_logs_never_contain_session_id(caplog):
+    """ID relace (hodnota cookie) není v logu nikde; úlohy i požadavky mají stejný otisk (TICKET-023)."""
+    caplog.set_level(logging.DEBUG)
+    app, a, _ = pair()
+    wid = mk(a, demo=True)
+    sid = a.cookies[COOKIE]
+    jid = a.post(f"{V1}/workspaces/{wid}/identify", json={}).json()["id"]
+    a.post(f"{V1}/jobs/{jid}/cancel")
+    end = time.time() + 20
+    while time.time() < end and not any(f"job end id={jid}" in r.getMessage() for r in caplog.records):
+        time.sleep(0.05)
+    lines = [r.getMessage() for r in caplog.records if r.name.startswith("pidtools")]
+    assert not [ln for ln in lines if sid in ln]
+    for what in ("job submit", "job end"):
+        assert any(ln.startswith(f"{what} id={jid} user={fingerprint(sid)} ") for ln in lines), what
+    assert any(f"user={fingerprint(sid)} method=POST" in ln for ln in lines)          # stejný otisk v přístupovém logu
 
 
 def test_job_submit_rate_limit():

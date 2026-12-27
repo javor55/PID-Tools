@@ -29,7 +29,7 @@ def native_to_ideal(form, a, b, c):
     if form == "ideal":
         return a, _inf(b), c
     if form == "parallel":
-        return a, (a / b if b and b > 0 else INF), (c / a if a else 0.0)
+        return a, (a / b if b and a * b > 0 else INF), (c / a if a else 0.0)      # záporné Kp má i záporné Ki
     if form == "series":
         ti = _inf(b)
         return (a, ti, c) if not math.isfinite(ti) else (a * (1 + c / ti), ti + c, ti * c / (ti + c) if ti + c else 0.0)

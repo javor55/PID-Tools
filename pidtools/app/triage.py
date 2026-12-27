@@ -9,6 +9,8 @@ Kontext nese podřazenou smyčku kaskády a zdroj společné oscilace.
 """
 from dataclasses import dataclass
 
+import json
+
 import numpy as np
 
 from . import audit
@@ -141,6 +143,15 @@ def merge_thresholds(user):
             if t is not None and isinstance(v, (int, float)) and not isinstance(v, bool) and np.isfinite(v):
                 out[rid][k] = float(min(max(v, t.lo), t.hi))
     return out
+
+
+def user_thresholds(raw):
+    """Prahy projektu (nastavení `tri_thr`, text JSON) doplněné výchozími; nečitelný text = výchozí."""
+    try:
+        user = json.loads(raw or "{}")
+    except (TypeError, ValueError):
+        user = {}
+    return merge_thresholds(user if isinstance(user, dict) else {})
 
 
 def evaluate(m, thr, ctx=None):

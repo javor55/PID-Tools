@@ -28,7 +28,7 @@
   FORMS.register("ideal", form(function (a, b, c) { return [a, b, c]; }, ["Kc", "Ti", "Td"]));
   FORMS.register("parallel", form(function (kp, ki, kd) {
     if (kp === 0) throw new Error("parallel form: Kp = 0 cannot be converted to the ideal form");
-    return [kp, (ki && ki > 0) ? kp / ki : null, kd / kp];
+    return [kp, (ki && kp * ki > 0) ? kp / ki : null, kd / kp];      // záporné zesílení má i záporné Ki
   }, ["Kp", "Ki", "Kd"]));
   FORMS.register("series", form(function (kc, ti, td) {
     if (ti === null || ti === undefined || !(ti > 0) || !isFinite(ti)) return [kc, ti, td];

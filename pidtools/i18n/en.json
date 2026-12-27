@@ -1134,7 +1134,7 @@
  "dk_ov_limit": "Limit of loop B (its units)",
  "dk_help_go": "go",
  "tg_name_diag": "Diagnostics",
- "tg_diag_what": "**Purpose:** assess how the loop runs on operating data before and after retuning – without a test.\n\n**Steps**\n1. Select the operating segment in the chart (and optionally a second one to compare, e.g. before / after retuning).\n2. Check the **loop performance**: standard deviation and IAE of the control error, MV travel and reversals per hour, time at a limit, Harris index (1 = far from minimum variance, near 0 = close).\n3. **Oscillation and valve:** a regular oscillation with a triangular MV and a square-ish PV (low cross-correlation ratio) points to valve stiction – fix the valve before retuning.\n4. **Nonlinearity:** local gains for each MV step; if they differ by more than 1.5×, consider gain scheduling.",
+ "tg_diag_what": "**Purpose:** assess how the loop runs on operating data before and after retuning – without a test.\n\n**Steps**\n1. Select the operating segment in the chart (and optionally a second one to compare, e.g. before / after retuning).\n2. Check the **loop performance**: standard deviation and IAE of the control error, MV travel and reversals per hour, time at a limit, Harris index (near 1 = control at its limit, below 0.5 = room for improvement).\n3. **Oscillation and valve:** a regular oscillation with a triangular MV and a square-ish PV (low cross-correlation ratio) points to valve stiction – fix the valve before retuning.\n4. **Nonlinearity:** local gains for each MV step; if they differ by more than 1.5×, consider gain scheduling.",
  "tg_diag_tips": "- Compare segments with similar load and setpoint – otherwise the indicators differ for other reasons.\n- An integrating process (level) is assessed via the PV derivative – tick *Integrating process*.\n- Oscillation caused by stiction does not go away by tuning – lower Gain only makes it slower.",
  "dk_chb_measure": "Measure",
  "dk_ch_measure": "Measuring cursors – drag the two lines, shows Δt and the change of each curve",
@@ -1217,13 +1217,12 @@
  "au_whole": "Whole record",
  "au_sec_window": "Analysed period",
  "au_sec_help": "How to read the overview",
- "au_help": "Loops are sorted by the severity of the problems found: **oscillation** and **suspected stiction** (3), MV **saturated** more than 20 % of the time (3) or 5 % (2), high **Harris index** (> 0.8: 2, > 0.5: 1 – the loop is far from the best achievable variance), many **valve reversals** (> 120 / h, wear) and **frozen MV** (> 90 % of the time without a change – probably manual mode). Loops oscillating with the same period are grouped – the oscillation usually starts in one loop (suspected stiction, or the largest amplitude) and spreads through the process. Deviation and IAE are in PV units, MV in % (NormMV 0–100); PV range is taken from the data.",
+ "au_help": "Loops are sorted by the severity of the problems found: **oscillation** and **suspected stiction** (3), MV **saturated** more than 20 % of the time (3) or 5 % (2), low **Harris index** (below the triage threshold, 0.5 by default: 1, below 40 % of it: 2 – the loop is far from the best achievable variance; near 1 = at the limit), many **valve reversals** (> 120 / h, wear) and **frozen MV** (> 90 % of the time without a change – probably manual mode). Loops oscillating with the same period are grouped – the oscillation usually starts in one loop (suspected stiction, or the largest amplitude) and spreads through the process. Deviation and IAE are in PV units, MV in % (NormMV 0–100); PV range is taken from the data.",
  "au_p_osc": "oscillation",
  "au_p_stic": "suspected stiction",
  "au_p_sat": "MV at limit > 5 %",
  "au_p_sat_hi": "MV at limit > 20 %",
- "au_p_harris": "Harris > 0.5",
- "au_p_harris_hi": "Harris > 0.8",
+ "au_p_harris": "low Harris",
  "au_p_travel": "many valve reversals",
  "au_p_frozen": "MV frozen (manual?)",
  "au_ok": "no problem found",
@@ -3002,5 +3001,6 @@
  "src_ui_up_reading": "Reading {name} on the server",
  "src_ui_up_time": "Detecting the time axis of {name}",
  "src_ui_up_loops": "Preparing loops from {name}",
- "src_ui_up_label": "File upload progress"
+ "src_ui_up_label": "File upload progress",
+ "au_p_harris_lo": "very low Harris"
 }

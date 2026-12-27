@@ -95,7 +95,7 @@ Záložka má čtyři části:
 4. **Diagnostika** – *Všechny smyčky* seřadí smyčky a řekne, co udělat první (ladit, ventil, gain scheduling, víc dat);
    *Detail smyčky* ukáže na zvoleném úseku provozu:
    - **výkon smyčky**: směrodatná odchylka a IAE regulační odchylky, pohyb a reverzace MV, čas na limitu,
-     Harrisův index (jak daleko je smyčka od teoretického minima rozptylu);
+     Harrisův index (blízko 1 = regulace na hranici možností, pod 0,5 = prostor ke zlepšení);
    - **oscilace** (perioda, pravidelnost) a **stikce ventilu** (vzájemná korelace MV–PV, fázový graf);
    - **hystereze ventilu** z polohy ventilu (je-li k dispozici);
    - **nelinearita**: lokální zesílení pro každý skok MV – když se liší víc než 1,5×, jedna sada parametrů
