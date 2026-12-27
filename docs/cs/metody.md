@@ -64,11 +64,9 @@ s naměřenou PV. Dopravní zpoždění se prohledává po krocích a pak upřes
 
 **Známá omezení** (prosinec 2026, tickety v [audit-2026-12.md](audit-2026-12.md)):
 
-- **Dlouhé záznamy:** ve společném úseku s 2 500 až 17 500 vzorky se fituje jen každý k-tý vzorek a dopravní zpoždění vyjde
-  větší, nejvýš asi o 4 vzorky, i když FIT zůstane vysoký (proces T 8 s, θ 3 s po 1 s: ze 4 hodin 4,6 s). Navržený Gain je pak
-  opatrnější. Vyberte jen část se skoky MV, nebo použijte úseky *Podle vstupů*. Nad 17 500 vzorků se nalezené modely dopočítají
-  na všech vzorcích a tato chyba není. Vnitřní smyčka kaskády a pracovní body gain schedulingu se zatím nedopočítávají
-  (z celého dne po 1 s vyjde zpoždění 26 s místo 10 s) – použijte tam kratší záznam.
+- **Dlouhé záznamy v kaskádě a gain schedulingu:** vnitřní smyčka a pracovní body se u záznamu nad 2 500 vzorků fitují jen na
+  každém k-tém vzorku a dopravní zpoždění vyjde větší (z celého dne po 1 s 26 s místo 10 s, ze 4 hodin 12 s). Použijte tam kratší
+  záznam. Identifikace v záložce Model tuto chybu nemá: nalezené modely se dopočítají na všech vzorcích.
 - **Hrubé vzorkování:** zpoždění vychází asi o jeden vzorek větší.
 - **Test stikce:** korelace MV–PV je podnět, ne důkaz – ověřte ho malými kroky ventilu v ručním režimu.
 

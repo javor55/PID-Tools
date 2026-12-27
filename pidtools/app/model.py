@@ -27,11 +27,6 @@ class IdSettings:
     id_stic: bool = False
 
 
-# Upřesnění na všech vzorcích od tohoto kroku zředění (8 = nad 17 500 vzorků). Správně by byla 2 (nad 2 500 vzorků), to ale
-# změní zlaté případy demo_common, synth_closed a tic001_saved – čeká na schválení vlastníka (TICKET-026).
-REFINE_K = 8
-
-
 def decimation(n, target=2500):
     """Krok decimace pro fit (nejvýš ~target vzorků; shoda se počítá na plných datech)."""
     return int(np.ceil(n / target))
@@ -170,7 +165,7 @@ def identify(code, ts, pv, mv, Ts, d, s, fixed=None, stic_fixed=None, fn=core.id
     Identifikace jednoho modelu podle nastavení s (fn = core.identify nebo jeho varianta s cache). d_full – poruchy
     v celém záznamu: porucha, která se v úseku prakticky nemění, dostane nulový účinek (jinak by její parametry
     vyšly libovolné); její index je ve výsledku v „dv_flat“. dkinds – typ přenosu každé poruchy (DIST_CHOICES).
-    Dlouhý záznam: hledání na zředěných datech (`decimation`), konečné parametry ze všech vzorků (`REFINE_K`).
+    Dlouhý záznam: hledání na zředěných datech (`decimation`), konečné parametry ze všech vzorků.
     """
     flat = core.flat_inputs(d, d_full) if d_full is not None else []
     fx = {k: 0.0 for j in flat for k in (f"d{j}_0", f"d{j}_1", f"d{j}_2", f"d{j}_3")}
@@ -186,7 +181,7 @@ def identify(code, ts, pv, mv, Ts, d, s, fixed=None, stic_fixed=None, fn=core.id
                                 strength=float(s.dist_strength), sign=SIGN[s.gain_sign], k=k, dstruct=structs)
     metrics = _dv_metrics(code, ts, pv, mv, d, Ts)
     r = fit_dists(fit, code, dist_structs(code, dkinds, len(d)), metrics)
-    if k >= REFINE_K:
+    if k > 1:
         r = refine_dists(refine, r, metrics)
     return dict(r, dv_flat=flat) if flat else r
 

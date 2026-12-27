@@ -1,12 +1,10 @@
 """
-Dlouhé záznamy: konečné parametry modelu ze všech vzorků, ne ze zředěných dat (TICKET-026). Zapnuté je od 17 500 vzorků
-(`REFINE_K`); kratší záznamy čekají na schválení změny zlatých případů, výpočet je tu ověřený i pro ně (`refine_all`).
+Dlouhé záznamy: model se hledá na zředěných datech (nad 2 500 vzorků), konečné parametry jsou ze všech vzorků (TICKET-026).
 """
 import numpy as np
 import pytest
 
 from pidtools import core
-from pidtools.app import model as mdl
 from pidtools.app.model import IdSettings, decimation, identify, identify_all
 
 H = 1.0
@@ -29,27 +27,12 @@ def record(code, p, n, pds=(), seed=3, noise=0.1, moves=12):
     return t, y + rng.normal(0, noise, n), u, dists
 
 
-@pytest.fixture
-def refine_all(monkeypatch):
-    monkeypatch.setattr(mdl, "REFINE_K", 2)
-
-
 PROCS = [[1.0, 8.0, 3.0], [1.2, 40.0, 10.0], [1.2, 300.0, 60.0]]
 
 
-@pytest.mark.parametrize("n", [2400, 18000, 86400])
+@pytest.mark.parametrize("n", [2400, 3600, 7200, 14400, 18000, 86400])
 @pytest.mark.parametrize("p", PROCS)
 def test_delay_does_not_depend_on_record_length(p, n):
-    _check_delay(p, n)
-
-
-@pytest.mark.parametrize("n", [3600, 14400])
-@pytest.mark.parametrize("p", PROCS)
-def test_delay_of_medium_records_with_full_refinement(p, n, refine_all):
-    _check_delay(p, n)
-
-
-def _check_delay(p, n):
     t, y, u, _ = record("P1D", p, n)
     r = identify("P1D", t, y, u, H, [], IdSettings(chosen=("P1D",)))
     assert abs(r["p"][-1] - p[-1]) <= 1.5 * H                    # dřív u dne dat o 11 až 19 s víc

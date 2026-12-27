@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- **Dead time from long records:** models found on a record above 17 500 samples are refined on all samples. Before, the dead
-  time came out several times larger (14 s instead of 3 s from a one-day record at 1 s) and the proposed Gain too small.
+- **Dead time from long records:** models found on a record above 2 500 samples are refined on all samples. Before, the dead
+  time came out larger (14 s instead of 3 s from a one-day record at 1 s, 4 s from 4 hours) and the proposed Gain too small.
+  Results for such records change; identify them again to get the new values.
 - **Parallel controller form with a negative gain** keeps its integral action (custom profiles and the *ISA parallel PID*
   preset; PIDConL and the other Siemens presets were not affected).
 - **Loop overview:** a low Harris index is now reported as a problem, not a high one – the same rule and threshold as in
