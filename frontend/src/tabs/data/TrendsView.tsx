@@ -2,22 +2,24 @@
 // prohlížeč viewer.js (panely, Pan / Zoom X / Zoom Y, zpět / vpřed, přehled, události, tabulka, CSV / PNG, vypočtené
 // signály, nezávislé časové kurzory A / B a hodnotové Y₁ / Y₂ s odečtem). Seznam signálů prohlížeče je v pravém panelu
 // (skupiny podle smyček nebo souborů); rozvržení panelů a vyznačení úseku A–B pro Model / Diagnostiku dělá stránka.
-// Data: binární balík `/signals/all` (bez převzorkování, nad limitem min / max po skupinách).
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+// Data: úrovně detailu (api/lod.ts) – celý záznam se nestahuje, prohlížeč má přehled celého záznamu a detail výřezu.
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { binary, request } from "../../api/client";
-import { unframe } from "../../api/signals";
+import { request } from "../../api/client";
+import { type LodSigSpec, makeLodApi, sigInfo, useLodInfo } from "../../api/lod";
 import { Card } from "../../components/Card";
+import { toastError } from "../../components/Toasts";
 import { LabelHelp, Seg, SideCard } from "../../components/Ui";
 import { decOf, useTexts, useT } from "../../i18n";
 import { useUi } from "../../store";
 import "../../styles/trends.css";
-import mountViewer from "../../../../pidtools/ui/static/viewer.js";
-import PIDViewAn from "../../../../pidtools/ui/static/viewer_an.js";
-import "../../../../pidtools/ui/static/viewer.css";
+import mountViewer from "../../legacy/viewer.js";
+import PIDViewAn from "../../legacy/viewer_an.js";
+import "../../legacy/viewer.css";
 import { useDiagWin } from "../DiagTab";
 import { useActiveLoop, useTrendCatalog, useTrendSources } from "./trends/hooks";
 import { layoutPanels, type LayoutMode, type SigInfo, treeGroups } from "./trends/model";
+import { readable, usePalette } from "../../lib/palette";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 
@@ -58,23 +60,22 @@ export function TrendsMain() {
   const setTab = useUi((s) => s.setTab);
   const setDiag = useUi((s) => s.setDiag);
   const dark = useUi((s) => s.theme) === "dark" || document.documentElement.dataset.theme === "dark";
+  const pal = usePalette();
+  const cardBg = pal.card;
   const win = useDiagWin();
   const cat = useTrendCatalog();
   const src = useTrendSources().data;
   const ui = useTrendsUi(useShallow((s) => ({ by: s.by, onlyActive: s.onlyActive, host: s.host })));
   const activeTag = useActiveTag(cat.sigs);
   const box = useRef<HTMLDivElement>(null);
+  const destroy = useRef<(() => void) | null>(null);   // odpojení viewer.js; volá se jen při odchodu stránky
   const [msg, setMsg] = useState<{ ok: boolean; text: string; to?: "model" | "diag" } | null>(null);
   const [layout, setLayout] = useState<LayoutMode | "custom">("loop");
-  // balík signálů: klíč podle zdrojů (ne pod ["ws", wid], aby ho nenačítala znovu každá změna nastavení)
+  // popis zdroje signálů: klíč podle zdrojů (ne pod ["ws", wid], aby ho nenačítala znovu každá změna nastavení)
   const ver = JSON.stringify((src?.sources ?? []).map((s) => [s.id, s.columns?.length, s.start, s.end, s.offset_s, s.timezone, s.loaded]));
-  const pack = useQuery({
-    queryKey: ["allsignals", wid, ver], enabled: !!wid && !!src && (src.sources ?? []).some((s) => s.loaded !== false),
-    staleTime: Infinity, gcTime: 60_000,
-    queryFn: async () => unframe(await binary(`/workspaces/${wid}/signals/all`)),
-  });
-  const meta = pack.data?.meta as (NonNullable<typeof pack.data>["meta"] & { refs?: Record<string, string>; origin?: string | null }) | undefined;
-  const names = useMemo(() => Object.fromEntries(Object.entries(meta?.refs ?? {}).map(([n, r]) => [r, n])), [meta]);
+  const pack = useLodInfo("all", ["allsignals", wid, ver], !!wid && !!src && (src.sources ?? []).some((s) => s.loaded !== false));
+  const meta = pack.data;
+  const names = useMemo(() => Object.fromEntries((meta?.sigs ?? []).map((q) => [q.name, q.id])), [meta]);   // odkaz zdroj:sloupec → název v grafu
   const groups = useMemo(() => viewerGroups(cat.sigs, names, ui.by, ui.onlyActive ? activeTag : null, T("trd_ui_no_loop")),
     [cat.sigs, names, ui.by, ui.onlyActive, activeTag, T]);
 
@@ -87,30 +88,35 @@ export function TrendsMain() {
 
   // prohlížeč: mount při novém balíku / jazyku / vzhledu; seznam signálů do pravého panelu
   useEffect(() => {
-    if (!box.current || !pack.data || !meta || !texts) return;
-    const { blob } = pack.data;
+    if (!box.current || !pack.data || !meta || !texts || !wid) return;
     const info = new Map(cat.sigs.map((s) => [names[s.ref], s]));
     const sigs = meta.sigs.map((s) => {
-      const i = info.get(s.name);
-      return { ...s, role: i?.role ?? "", color: i?.color ?? "#64748b", unit: i?.unit ?? "", axis: i?.quantity ?? null };
+      const i = info.get(s.id);
+      // barvy ze serveru jsou pro světlé pozadí – v tmavém vzhledu zesvětlit, pokud mají malý kontrast
+      const color = i?.color ?? pal.dist[3];
+      return { name: s.id, lod: sigInfo(s), role: i?.role ?? "", color: dark ? readable(color, cardBg) : color, unit: i?.unit ?? "", axis: i?.quantity ?? null };
     });
-    window.__pidViewData = { [meta.hash]: { buf: blob, sigs: {} } };
+    const specs: LodSigSpec[] = meta.sigs.map((s, k) => ({ name: s.id, src: "all", apiName: s.name, role: sigs[k].role }));
     const o = meta.origin ? Date.parse(meta.origin.replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(meta.origin) ? "" : "Z")) : NaN;
     const clock = Number.isFinite(o) ? o + meta.tmin * 1000 : null;
     const txt = Object.fromEntries(Object.entries(texts).filter(([k]) => k.startsWith("vw_")).map(([k, v]) => [k.slice(3), v]));
     const sig = `${meta.hash}|${lang}|${dark}|${JSON.stringify(sigs.map((s) => [s.name, s.role, s.color]))}`;
     const fresh = !(window as unknown as { __pidViewState?: Record<string, unknown> }).__pidViewState?.[`trends|${meta.hash}`];
-    mountViewer({
+    destroy.current = mountViewer({
       data: {
-        key: KEY, view_key: `trends|${meta.hash}`, sigs, times: meta.times, T: meta.T, decim: meta.decim, hash: meta.hash,
+        key: KEY, view_key: `trends|${meta.hash}`, sigs, times: [], T: meta.T, decim: 1, hash: meta.hash,
         clock, tunit: "auto", dec: decOf(lang), dark, txt, fname: "trends", layout: null, b64: null, url: null, groups, sig,
+        lod: makeLodApi(qc, wid, specs, meta.tmin, meta.T, meta.hash, toastError),
       },
       parentElement: box.current, listHost: useTrendsUi.getState().host ?? undefined,
       setStateValue: () => undefined,
     });
     if (fresh) setTimeout(() => api()?.setPanels?.(presetPanels("loop")), 0);      // výchozí: panel na smyčku
     useTrendsUi.getState().set({ names });
-  }, [pack.data, meta, texts, lang, dark, ui.host]);       // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pack.data, meta, texts, lang, dark, pal, ui.host, wid]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ne v úklidu efektu výše (ten běží při změně balíku / hostitele a modul by ztratil zoom): odpojit až s komponentou
+  useEffect(() => () => { destroy.current?.(); destroy.current = null; }, []);
 
   useEffect(() => { api()?.setGroups?.(groups); }, [groups]);
 

@@ -96,6 +96,17 @@ def test_parallel_values():
     assert (m["Kp"], m["Ki"], m["Kd"]) == (2.0, 0.1, 6.0)
 
 
+@pytest.mark.parametrize("kc", [2.0, -2.0])
+@pytest.mark.parametrize("form", ["ideal", "parallel", "series"])
+def test_form_roundtrip_both_signs(form, kc):
+    """Ideální → nativní tvar → ideální je přesné i pro záporné zesílení, s integrací i bez ní."""
+    from pidtools.controllers.mapping import ideal_to_native, native_to_ideal
+    native, warn = ideal_to_native(form, kc, 100.0, 10.0)
+    assert not warn and native_to_ideal(form, *native) == pytest.approx((kc, 100.0, 10.0), rel=1e-12)
+    native, _ = ideal_to_native(form, kc, math.inf, 0.0)
+    assert native_to_ideal(form, *native) == (kc, math.inf, 0.0)
+
+
 def test_unrepresentable_features_warn():
     prof = controllers.load_preset("siemens_cont_c")             # bez váhy b, D vždy z odchylky, pevný filtr Tf
     m = controllers.canonical_to_profile(prof, dict(Kc=1.0, Ti=10.0, Td=2.0, b=0.5, c=0.0, N=8.0))

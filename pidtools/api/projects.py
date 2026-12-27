@@ -6,9 +6,12 @@ import json
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from ..app import project as prj
-from .data import WorkspaceInfo, info
+from .data import WorkspaceInfo, _err, info
+from .mapping import MappingPatch, patch_spec
+from .uploads import UploadId, UploadPhases
 
 MAX_PROJECT = 300 * 2 ** 20
 
@@ -32,6 +35,7 @@ class NewLoop(BaseModel):
     mv: str | None = None
     sp: str | None = None
     pos: str | None = None
+    mapping: MappingPatch | None = None       # změny odhadnutých rolí nové smyčky (založení a přiřazení v jednom kroku)
 
 
 class Active(BaseModel):
@@ -74,8 +78,9 @@ def pending_router(enabled=True):
     return r
 
 
-def router(get_proj, remember=None, max_project=MAX_PROJECT):
+def router(get_proj, remember=None, max_project=MAX_PROJECT, phases: UploadPhases | None = None):
     r = APIRouter(prefix="/workspaces/{wid}", tags=["project"])
+    phases = phases or UploadPhases()
 
     @r.get("/project", response_class=Response,
            responses={200: {"content": {"application/json": {}}, "description": "project file (app.project)"}})
@@ -92,22 +97,35 @@ def router(get_proj, remember=None, max_project=MAX_PROJECT):
     @r.put("/project", response_model=WorkspaceInfo,
            openapi_extra={"requestBody": {"required": True, "content": {"application/json": {
                "schema": {"type": "object"}}}}})
-    async def load(wid: str, request: Request):
-        """Načtení projektu (i starší verze); projekt bez dat použije data, která jsou v prostoru načtená."""
+    async def load(wid: str, request: Request, upload: UploadId = None):
+        """
+        Načtení projektu (i starší verze); projekt bez dat použije data, která jsou v prostoru načtená. Zpracování běží
+        ve vlákně (server odpovídá i na jiné požadavky); s `upload=<id>` jde sledovat fázi přes `/uploads/{id}`.
+        """
         p = get_proj(wid)
         if int(request.headers.get("content-length") or 0) > max_project:
             raise HTTPException(413, "project too large")
         raw = await request.body()
         if len(raw) > max_project:
             raise HTTPException(413, "project too large")
+        note = phases.reporter(upload)
+
+        def work():
+            note("reading")
+            try:
+                proj = prj.load_project(raw.decode("utf-8"))
+                note("loops")
+                p.apply_project(proj)
+            except (ValueError, KeyError, TypeError, json.JSONDecodeError, RecursionError) as ex:
+                raise HTTPException(400, f"invalid project: {ex}") from ex
+            p.mark_loaded()
+            if remember:
+                remember(p, raw)
+            return info(wid, p.state)
         try:
-            p.apply_project(prj.load_project(raw.decode("utf-8")))
-        except (ValueError, KeyError, TypeError, json.JSONDecodeError, RecursionError) as ex:
-            raise HTTPException(400, f"invalid project: {ex}") from ex
-        p.mark_loaded()
-        if remember:
-            remember(p, raw)
-        return info(wid, p.state)
+            return await run_in_threadpool(work)
+        finally:
+            note("done")
 
     @r.get("/loops", response_model=Loops)
     def loops(wid: str):
@@ -126,9 +144,17 @@ def router(get_proj, remember=None, max_project=MAX_PROJECT):
                 raise HTTPException(422, f"unknown signal: {', '.join(bad)}")
             p.add_loop_with(body.name or body.pv, body.pv, body.mv, body.sp, body.pos)
         else:
-            ls = p.add_loop()
+            was, ls = p.active, p.add_loop()
             if body.name:
                 ls.set(loop_tag=body.name)
+            if body.mapping is not None:
+                n = len(p.loops) - 1
+                try:
+                    p.set_loop_spec(n, patch_spec(p.loop_spec(n), body.mapping))
+                except (ValueError, KeyError, IndexError) as ex:      # smyčka se nezaloží ani zpola
+                    p.remove_loop(n)
+                    p.active = was
+                    _err(ex)
         return _loops(p)
 
     @r.put("/loops/active", response_model=Loops)

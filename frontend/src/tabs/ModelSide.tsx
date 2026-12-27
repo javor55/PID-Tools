@@ -7,8 +7,9 @@ import { binary, request } from "../api/client";
 import type { components } from "../api/schema";
 import { series, unframe } from "../api/signals";
 import { paramLabel, SetInput } from "../components/SetInput";
+import { toastError } from "../components/Toasts";
 import { Help, PrimaryAction, SideCard, Seg } from "../components/Ui";
-import { type LoopMode, usePatchSettings, useSettings, useWs, useWsQuery } from "../data";
+import { type LoopMode, useObjectEdit, usePatchSettings, useSettings, useWs, useWsKey, useWsQuery } from "../data";
 import { useDec, useT } from "../i18n";
 import { dur } from "../lib/format";
 import { useJobRunner } from "../jobs";
@@ -72,6 +73,7 @@ function ParamRow({ label, edKey, fxKey, value, unit, help, signed }: { label: s
 const unitOf = (T: (k: string) => string, n: string) => n === "K" ? "%/%" : n === "Ki" ? "%/(%·s)" : n === "Kd" ? T("ms_unit_kd") : "s";
 
 interface CardProps {
+  open: boolean;                 // počáteční stav karty (v podzáložkách Validace a Rezidua sbalená)
   k: number;                     // pořadí přenosu (1 = MV)
   name: string;                  // MV / název poruchy
   col: string;                   // sloupec v datech
@@ -85,7 +87,7 @@ interface CardProps {
   modelFits: Record<string, number>;
 }
 
-function TransferCard({ k, name, col, j, model, r, win, fit, src, color, modelFits }: CardProps) {
+function TransferCard({ open, k, name, col, j, model, r, win, fit, src, color, modelFits }: CardProps) {
   const T = useT();
   const wid = useUi((s) => s.wid);
   const qc = useQueryClient();
@@ -181,7 +183,7 @@ function TransferCard({ k, name, col, j, model, r, win, fit, src, color, modelFi
   const suffix = first ? "" : `-d${j}`;
   return (
     <div className={"mcard " + (isMv ? "mcard-mv" : "mcard-dv")} style={{ "--mc": color } as React.CSSProperties}>
-      <SideCard testid={isMv ? "params" : `params-d${j}`} title={title}
+      <SideCard testid={isMv ? "params" : `params-d${j}`} title={title} defaultOpen={open}
         aside={fit !== null ? <span className="mfit mono" data-testid={`fit-${j}`}>FIT {fit.toFixed(0)} %</span> : null}>
         <div className="msrc">{src}</div>
         {r?.dists[j]?.flat && <div className="warn small">{T("ms_dv_flat")}</div>}
@@ -217,31 +219,33 @@ function TransferCard({ k, name, col, j, model, r, win, fit, src, color, modelFi
   );
 }
 
-/** Vyřazení dat: meze PV / MV / poruch a tolerance (PUT /windows – úseky se posílají beze změny). */
+/** Řádek vyřazení dat: signál, zapnuto, dolní a horní mez, rozsah. */
+type ExclLimit = [string, boolean, number, number, number];
+
+/** Vyřazení dat: meze PV / MV / poruch a tolerance (PUT /windows). */
 function Exclusion({ info }: { info: WindowsInfo }) {
   const T = useT();
   const wid = useUi((s) => s.wid);
-  const qc = useQueryClient();
-  const rows = info.excl as [string, boolean, number, number, number][];
-  const save = async (next: Record<string, [boolean, number, number]>, tol?: number) => {
-    await request("PUT", `/workspaces/${wid}/windows`, { wins: info.wins, excl: next, tol: tol ?? info.tol });
-    await qc.invalidateQueries({ queryKey: ["ws", wid] });
-  };
-  const all = () => Object.fromEntries(rows.map(([n, on, lo, hi]) => [n, [on, lo, hi] as [boolean, number, number]]));
-  const set = (n: string, i: 0 | 1 | 2, v: boolean | number) => {
-    const a = all(); const e = [...a[n]] as [boolean, number, number]; (e as (boolean | number)[])[i] = v; a[n] = e; void save(a);
-  };
+  const key = useWsKey("windows");
+  const edit = useObjectEdit();
+  const rows = info.excl as ExclLimit[];
+  // úseky se neposílají (server je nechá být) a meze se skládají nad posledním uloženým stavem
+  const save = (change: (w: WindowsInfo) => WindowsInfo) => void edit<WindowsInfo>(key, change,
+    (w) => request<WindowsInfo>("PUT", `/workspaces/${wid}/windows`,
+      { excl: Object.fromEntries((w.excl as ExclLimit[]).map(([n, on, lo, hi]) => [n, [on, lo, hi]])), tol: w.tol })).catch(toastError);
+  const set = (n: string, i: 0 | 1 | 2, v: boolean | number) => save((w) => ({ ...w,
+    excl: (w.excl as ExclLimit[]).map((r) => (r[0] === n ? r.map((x, k) => (k === i + 1 ? v : x)) : r)) }));
   return (
     <SideCard title={T("excl_title")} testid="side-excl" defaultOpen={false}>
       <div className="small muted">{T("excl_intro")}</div>
       <div className="mexcl">
         <span /><span className="mp-head">Min</span><span className="mp-head">Max</span><span className="mp-head">{T("excl_on")}</span>
         {rows.map(([n, on, lo, hi]) => (
-          <ExclRow key={n + lo + hi} n={n} on={on} lo={lo} hi={hi} set={set} />
+          <ExclRow key={n} n={n} on={on} lo={lo} hi={hi} set={set} />
         ))}
       </div>
       <Num label={T("excl_tol")} help={T("h_excl_tol")} value={info.tol} step={0.1} testid="excl-tol"
-        onCommit={(v) => void save(all(), v)} />
+        onCommit={(v) => save((w) => ({ ...w, tol: v }))} />
     </SideCard>
   );
 }
@@ -272,13 +276,16 @@ function RecordSetBox({ onChange }: { onChange: () => Promise<void> }) {
   const T = useT();
   const wid = useUi((s) => s.wid);
   const rs = useWsQuery<RecordSet>("record-set", "/tuning/record-set");
+  const rkey = useWsKey("record-set");
+  const edit = useObjectEdit();
   const [err, setErr] = useState<string | null>(null);
   const r = rs.data;
   if (!r) return null;
   const write = async (key: string, x: number) => {
     setErr(null);
     try {
-      await request("PUT", `/workspaces/${wid}/tuning/record-set`, { values: { ...r.set.values, [key]: x } });
+      await edit<RecordSet>(rkey, (s) => ({ ...s, set: { ...s.set, placeholder: false, values: { ...s.set.values, [key]: x } } }),
+        (s) => request<RecordSet>("PUT", `/workspaces/${wid}/tuning/record-set`, { values: s.set.values }));
     } catch (e) { setErr(String((e as Error).message)); }
     await onChange();
   };
@@ -407,6 +414,9 @@ export function ModelSide() {
   const lp = useWsQuery<LoopInfo>("modelloop", "/model/loop");
   const windows = useWsQuery<WindowsInfo>("windows", "/windows");
   const model = useWsQuery<ModelState>("model", "/model").data;
+  // Identifikační karty se v podzáložkách Validace a Rezidua sbalí (key vynutí nový počáteční stav bez znovunačtení)
+  const ident = useUi((s) => s.modelSub) === "ident";
+  const idKey = ident ? "-open" : "-closed";
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   if (!ws?.has_data) return null;
@@ -455,7 +465,7 @@ export function ModelSide() {
         {err && <div className="err small" role="alert">{err}</div>}
       </div>
 
-      <SideCard title={T("idm")} help={T("h_idm")} testid="side-idm">
+      <SideCard key={"side-idm" + idKey} title={T("idm")} help={T("h_idm")} testid="side-idm" defaultOpen={ident}>
         <select value={idMode} onChange={(e) => void patch({ id_mode: e.target.value })} data-testid="id-mode" aria-label={T("idm")} title={T("h_idm")}>
           {["auto", "open", "cl"].map((m) => <option key={m} value={m}>{T("idm_" + m)}</option>)}
         </select>
@@ -482,7 +492,7 @@ export function ModelSide() {
         )}
       </SideCard>
 
-      <SideCard title={T("ms_struct")} testid="side-struct">
+      <SideCard key={"side-struct" + idKey} title={T("ms_struct")} testid="side-struct" defaultOpen={ident}>
         <p className="mformula">PV = G₁(s)·MV{dists.map((d, j) => ` + G${"₂₃₄₅₆₇₈₉"[j]}(s)·${d}`).join("")}</p>
         <div className="mlabel"><span>{T("ms_proc")}</span><Help text={T("h_ms_proc")} /></div>
         <Seg value={procType} options={["auto", "self", "integ"] as const} label={T("ms_proc")} stretch testid="proc-type"
@@ -492,12 +502,12 @@ export function ModelSide() {
       </SideCard>
 
       {transfers.map((x, i) => (
-        <TransferCard key={x.name} k={i + 1} name={x.name} col={x.col} j={x.j} model={model}
+        <TransferCard key={x.name + idKey} open={ident} k={i + 1} name={x.name} col={x.col} j={x.j} model={model}
           r={sel} win={win} fit={fitOfInput(x.name)} src={srcOf(x.name)} modelFits={modelFits}
           color={x.j < 0 ? MV_STYLE[0] : DIST_STYLE[x.j % 4][0]} />
       ))}
 
-      <SideCard title={T("models")} help={T("h_models")} testid="side-models">
+      <SideCard key={"side-models" + idKey} title={T("models")} help={T("h_models")} testid="side-models" defaultOpen={ident}>
         <div className="checks-grid">
           {MODELS.map((c) => (
             <label key={c} className="small" title={T("h_models")}>

@@ -90,6 +90,48 @@ def test_good_loop_ok_with_evidence():
     assert v[0]["verdict"] == "ok" and v[0]["evidence"]
 
 
+def _pi_loop(kc, ti, n=8000, delay=5, seed=1):
+    """Regulační odchylka PI smyčky (K = 1, T = 20 s, h = 1 s) s pomalou poruchou – rychlé i velmi líné ladění."""
+    r = np.random.default_rng(seed)
+    a, x, integ, nz = np.exp(-1 / 20.0), 0.0, 0.0, 0.0
+    pv, mv, u = np.zeros(n), np.zeros(n), np.zeros(n)
+    for k in range(n):
+        nz = 0.95 * nz + r.normal(0, 0.3)
+        x = a * x + (1 - a) * (u[k - delay] if k >= delay else 0.0)
+        pv[k] = 50 + x + nz
+        integ += kc * (50 - pv[k]) / ti
+        u[k] = kc * (50 - pv[k]) + integ
+        mv[k] = 50 + u[k]
+    return pv, mv
+
+
+def test_harris_same_conclusion_in_overview_and_triage():
+    """Nízký Harrisův index = prostor ke zlepšení: přehled i triáž hodnotí stejně a dobře laděnou smyčku nehlásí (TICKET-025)."""
+    n, cols, defs = 8000, {}, []
+    for name, pars in (("DOBRA", (1.6, 20.0)), ("LINA", (0.05, 200.0))):
+        pv, mv = _pi_loop(*pars)
+        cols.update({f"{name}.PV": pv, f"{name}.MV": mv, f"{name}.SP": np.full(n, 50.0)})
+        defs.append(audit.LoopDef(name=name, pv=f"{name}.PV", mv=f"{name}.MV", sp=f"{name}.SP", extra={"theta": 5.0}))
+    sig = Sig(np.arange(n) * 1.0, cols)
+    res = {r["name"]: r for r in audit.analyse(sig, defs)}
+    thr = triage.default_thresholds()
+    keys = lambda r: {k for k, _ in r["problems"]} & {"harris", "harris_lo"}          # noqa: E731
+    assert res["DOBRA"]["kpis"]["harris"] > 0.7 and not keys(res["DOBRA"])
+    assert res["LINA"]["kpis"]["harris"] < 0.5 and keys(res["LINA"]) == {"harris"}
+    for name, r in res.items():
+        verdict = triage.evaluate(base_metrics(harris=r["kpis"]["harris"]), thr)[0]
+        assert (verdict == "tune") == bool(keys(r)), name
+    # práh je společný s triáží: přísnější práh hlásí i dobrou smyčku, výrazně nízká hodnota má vyšší závažnost
+    assert keys(audit.analyse_loop(sig, defs[0], harris_min=0.9)) == {"harris"}
+    assert dict(audit.analyse_loop(sig, defs[1], harris_min=1.4)["problems"])["harris_lo"] == 2
+
+
+def test_user_thresholds_from_project_text():
+    assert triage.user_thresholds(None) == triage.user_thresholds("{nesmysl") == triage.default_thresholds()
+    assert triage.user_thresholds('{"tune": {"harris_min": 0.3}}')["tune"]["harris_min"] == 0.3
+    assert triage.user_thresholds("[1, 2]") == triage.default_thresholds()
+
+
 def test_stiction_loop():
     ms, (v, _) = run([("S", "stic")])
     assert ms[0]["osc"]

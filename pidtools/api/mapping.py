@@ -3,6 +3,8 @@ API – mapování smyček na zdroje (plán v2, E3): role PV / SP / MV / poloha 
 NormPV / NormMV, tag, popis a vazba kaskády; návrh smyček podle názvů tagů a import mapování z CSV.
 Smyčky se číslují od 0 jako u `/loops`.
 """
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -33,12 +35,36 @@ class LoopMapping(BaseModel):
     tag: str = ""
     description: str = ""
     roles: RolesBody = RolesBody()
-    norm_pv: list[float] | None = Field(None, min_length=2, max_length=2)
-    norm_mv: list[float] | None = Field(None, min_length=2, max_length=2)
+    norm_pv: list[float] | None = Field(default=None, min_length=2, max_length=2)
+    norm_mv: list[float] | None = Field(default=None, min_length=2, max_length=2)
     cascade_to: int | None = None
     index: int | None = None                  # jen v odpovědi: pořadí smyčky
     sources: list[str] = []                   # jen v odpovědi: zdroje, ze kterých jsou data smyčky
     has_data: bool = True                     # jen v odpovědi
+
+
+class RolesPatch(BaseModel):
+    """Měněné role: neuvedená role zůstane, `null` = nepřiřazeno. Poruchy se přidávají a odebírají po jedné."""
+    pv: Ref | None = None
+    sp: Ref | None = None
+    mv: Ref | None = None
+    pos: Ref | None = None
+    mode: Ref | None = None
+    dv_add: Ref | None = None
+    dv_remove: Ref | None = None
+
+
+class MappingPatch(BaseModel):
+    """
+    Změna mapování smyčky: jen uvedená pole. Server je složí s platným stavem, takže dvě rychlé změny po sobě se
+    nepřepíšou starou kopií z prohlížeče.
+    """
+    tag: str = ""
+    description: str = ""
+    roles: RolesPatch = RolesPatch()
+    norm_pv: list[float] | None = Field(default=None, min_length=2, max_length=2)
+    norm_mv: list[float] | None = Field(default=None, min_length=2, max_length=2)
+    cascade_to: int | None = None
 
 
 class SuggestBody(BaseModel):
@@ -79,8 +105,30 @@ def to_spec(m: LoopMapping):
     return LoopSpec(tag=m.tag, description=m.description,
                     roles=Roles(pv=_unref(r.pv), sp=_unref(r.sp), mv=_unref(r.mv), pos=_unref(r.pos),
                                 mode=_unref(r.mode), dv=[_unref(x) for x in r.dv]),
-                    norm_pv=tuple(m.norm_pv) if m.norm_pv else None, norm_mv=tuple(m.norm_mv) if m.norm_mv else None,
+                    norm_pv=(m.norm_pv[0], m.norm_pv[1]) if m.norm_pv else None,
+                    norm_mv=(m.norm_mv[0], m.norm_mv[1]) if m.norm_mv else None,
                     cascade_to=m.cascade_to)
+
+
+def patch_spec(s: LoopSpec, m: MappingPatch):
+    """Popis smyčky se změnami z `m` (jen pole uvedená v požadavku)."""
+    sent, r = m.model_fields_set, m.roles
+    for k in ("tag", "description", "cascade_to"):
+        if k in sent:
+            setattr(s, k, getattr(m, k))
+    for k in ("norm_pv", "norm_mv"):
+        if k in sent:
+            v = getattr(m, k)
+            setattr(s, k, (v[0], v[1]) if v else None)
+    for k in ("pv", "sp", "mv", "pos", "mode"):
+        if k in r.model_fields_set:
+            setattr(s.roles, k, _unref(getattr(r, k)))
+    rem, add = _unref(r.dv_remove), _unref(r.dv_add)
+    if rem is not None:
+        s.roles.dv = [x for x in s.roles.dv if x != rem]
+    if add is not None and add not in s.roles.dv:
+        s.roles.dv = [*s.roles.dv, add]
+    return s
 
 
 def mapping_of(p, i):
@@ -150,6 +198,18 @@ def router(get_proj):
             _err(ex)
         return mapping_of(p, index)
 
+    @r.patch("/loops/{index}/mapping", response_model=LoopMapping)
+    def patch_mapping(wid: str, index: int, body: MappingPatch):
+        """Změní jen uvedená pole mapování smyčky (role, tag, popis, rozsahy, kaskáda); při chybě zůstane smyčka beze změny."""
+        p = get_proj(wid)
+        loop_of(p, index)
+        p.sync()
+        try:
+            p.set_loop_spec(index, patch_spec(p.loop_spec(index), body))
+        except (ValueError, KeyError, IndexError) as ex:
+            _err(ex)
+        return mapping_of(p, index)
+
     @r.post("/loops/suggest", response_model=Suggestions)
     def suggest(wid: str, body: SuggestBody):
         """
@@ -159,7 +219,7 @@ def router(get_proj):
         p = get_proj(wid)
         p.sync()
         found, unused = sg.suggest(p.column_refs(set(body.source_ids) if body.source_ids is not None else None))
-        applied = []
+        applied: list[Any] = []
         try:
             applied = add_found(p, found) if body.apply else []
         except (ValueError, KeyError, IndexError) as ex:

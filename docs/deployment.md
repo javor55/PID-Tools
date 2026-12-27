@@ -7,11 +7,14 @@
 PID Tools runs as a web app (FastAPI API + React UI, `python -m pidtools.api` or the container `Dockerfile.web`) or as
 a desktop application (a window for engineering stations). Both use the same computations and project files.
 
+> **Step-by-step deployment guide** (Czech): [cs/navod-nasazeni.md](cs/navod-nasazeni.md) – public web, team web and desktop
+> from the finished code to the check after deployment, updates and rollback. This page is the reference.
+
 | Option | For whom | Data |
 |---|---|---|
 | **Public Streamlit instance** (old app, branch `streamlit`) | quick trial, demo and non-sensitive data | leave for a third-party server |
 | **Locally on a PC** | an individual engineer | stay on the own PC |
-| **Offline PC / engineering station** (portable package via USB, desktop application) | PCs without internet, PCS 7 engineering stations | stay on the PC |
+| **Offline PC / engineering station** (installer of the desktop application via USB) | PCs without internet, PCS 7 engineering stations | stay on the PC |
 | **Internal server / local web** (`python -m pidtools.api`) | a team / company | stay in the company network |
 | **Team web (new UI)** – one container, sign-in via Cloudflare Access | a team / company | stay on your server |
 | **Public mode** – the same container without sign-in, nothing stored on the server | public demo / trial | processed in memory for the session only |
@@ -28,42 +31,36 @@ it.
 
 ## Locally on a PC
 
-Install [Python 3.11](https://www.python.org/downloads/), then:
+Install [Python 3.11](https://www.python.org/downloads/) and [Node.js](https://nodejs.org/) 22.12 or newer, then in the
+folder with the repository:
 ```bash
 python -m venv .venv && source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-api.txt
 npm --prefix frontend ci && npm --prefix frontend run build   # writes pidtools/api/ui
-python -m pidtools.api                                     # prints the URL with a token; --port, --host
+python -m pidtools.api                                     # prints: token <random>; --port, --host, --token
 ```
+Open `http://127.0.0.1:8765/#token=<the printed token>` in the browser.
+
 In a company network with a proxy, configure the proxy for pip (`pip config set global.proxy http://proxy:port`)
 or have the libraries installed by your IT.
 
 ## Offline PC (USB)
 
-For a PC without internet there is a **Windows (x64)** download. It contains everything it needs (Python,
-libraries, the application); no internet and no admin rights are needed. Download them on a PC with internet from
-the repository's GitHub **Releases** or from the latest run of the *Offline package (Windows)* workflow (*Actions*
-tab › run › *Artifacts*; an artifact is a ZIP that contains the package files).
-
-**Desktop application** (window, no browser, no network port) – a classic Windows application with its icon:
+For a PC without internet there is a **Windows (x64)** installer of the desktop application (Tauri window with the
+bundled API; no browser needed, the API listens only on 127.0.0.1 of that PC). It contains everything it needs; no admin
+rights are needed. Download it
+on a PC with internet from the repository's GitHub **Releases** or from the latest run of the *Desktop (Windows)*
+workflow (*Actions* tab › run › *Artifacts*).
 
 - `PID-Tools-<version>-setup.exe` – installer for the current user (no admin rights): installs to
-  `%LOCALAPPDATA%\Programs\PID Tools`, adds PID Tools to the Start menu (optionally to the desktop) and to
-  *Settings › Apps* for uninstalling. Start **PID Tools** from the Start menu.
-- `PID-Tools-<version>-desktop-win64-portable.zip` – the same without installing: unzip (e.g. to a USB stick or
-  `C:\Tools`) and run **`PID Tools.exe`**. A data file or a project can be dropped on the exe to open it.
+  `%LOCALAPPDATA%\Programs\PID Tools`, adds PID Tools to the Start menu and to *Settings › Apps* for uninstalling.
+  Start **PID Tools** from the Start menu. A data file or a project (`.pidproj`) opens by double-click.
+- `PID-Tools-<version>-setup-offline.exe` – the same with the WebView2 runtime embedded (closed networks).
+- `PID-Tools-<version>-x64.msi` – MSI for administrators (silent: `msiexec /i … /qn`).
 
-Windows 10 or 11 (x64). To remove the portable versions delete the folder; to update replace it (or run a newer
-installer). Project files are interchangeable between the desktop and the web app.
-
-**Building the packages yourself** (Windows PC with internet and Python 3.11):
-```bash
-pip install -r requirements.txt -r requirements-desktop.txt pyinstaller
-python tools/build_desktop.py   # -> dist/PID Tools/PID Tools.exe, portable ZIP, installer (needs Inno Setup 6)
-```
-The workflow `.github/workflows/offline-package.yml` does the same on GitHub: it builds the desktop on Windows, tests it
-(the exe runs a self-test with `--smoke`) and publishes it as an artifact; for a version tag (`v*`) it attaches it
-to a release. The Tauri desktop with the bundled API (`desktop/`) is built by `desktop.yml` / `sidecar.yml`.
+Windows 10 or 11 (x64). To update run a newer installer. Project files are interchangeable between the desktop and
+the web app. The packages are built by `release.yml` (on a version tag) and `desktop.yml` / `sidecar.yml` (see
+`desktop/README.md`).
 
 ## Internal server
 
@@ -77,7 +74,7 @@ team.
 
 ## Team web (new UI, container)
 
-The new web (FastAPI API + the built React UI) runs as **one container** and, has
+The new web (FastAPI API + the built React UI) runs as **one container** with
 user sign-in: every workspace and job belongs to the user who created it. The desktop and local use of the API
 (`python -m pidtools.api`, token) is unchanged – everything below is opt-in through environment variables.
 
@@ -100,8 +97,14 @@ docker run -d --name pid-tools-web --restart unless-stopped -p 127.0.0.1:8080:80
   `pidtools` (uid 10001) and listens on `$PORT` (default 8080) with proxy headers enabled. The old Streamlit image
   (`Dockerfile`) was removed with the Streamlit app (branch `streamlit`).
 - Health check: `GET /health` (no sign-in) returns `{"status":"ok","version":…}`; the image has a `HEALTHCHECK`.
+- **Persistent storage:** app settings and **recovery copies of the projects (incl. data)** are written per user to
+  `PIDTOOLS_CONFIG_DIR` / `PIDTOOLS_DATA_DIR`, in the image under `/tmp` – they are lost with the container (the controller
+  library is read-only in team mode). To keep them add
+  `-v pidtools-data:/home/pidtools -e PIDTOOLS_CONFIG_DIR=/home/pidtools/config -e PIDTOOLS_DATA_DIR=/home/pidtools/data`
+  (another mount point is not writable for the container user). The volume then holds plant data – protect it accordingly.
 - **One process only** (workspaces and jobs are in memory): do not run several replicas behind a load balancer and
-  do not use several uvicorn workers. A restart drops the workspaces – users save their work as a project file.
+  do not use several uvicorn workers. A restart drops the workspaces – users save their work as a project file
+  (the recovery copy is offered only with persistent storage).
 - Sizing: a job is a separate process (identification, optimization) that loads one CPU core; 2–4 cores and 4 GB
   RAM suit a small team with `PIDTOOLS_MAX_JOBS=2`.
 - Without the container: `pip install -r requirements-api.txt`, build the UI (`cd frontend && npx -y npm@11.21.0 ci
@@ -163,6 +166,7 @@ case. Prefer the Cloudflare mode when you can.
 | `PIDTOOLS_MAX_JOBS` | 2 | jobs running at the same time (processes); the rest wait in the queue |
 | `PIDTOOLS_MAX_UPLOAD_MB` | 100 | largest uploaded file; bigger → **413** (from `Content-Length`, before the body is read; a proxy in front may have its own lower limit) |
 | `PIDTOOLS_WORKSPACE_TTL` | 3600 | idle expiry of a workspace in seconds (every request to it renews it) |
+| `PIDTOOLS_CONFIG_DIR`, `PIDTOOLS_DATA_DIR` | `/tmp/pidtools/…` in the image | app settings; recovery copies and recent projects |
 | `PIDTOOLS_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
 | `PIDTOOLS_CORS` | – | comma-separated origins for CORS (not needed: the UI is served by the same container) |
 | `PIDTOOLS_FORWARDED_ALLOW_IPS` | `*` | proxies whose `X-Forwarded-*` headers uvicorn trusts (scheme / client address only; sign-in does not use them) |
@@ -216,6 +220,7 @@ and `.env.example` (all variables, incl. the public-mode limits listed in this d
 `deploy` runs the workflow *Web image* (multi-arch build, smoke test, Trivy scan) and publishes
 `ghcr.io/javor55/pid-tools:deploy`; a systemd timer on the VM picks it up within 5 minutes. The `Audit` workflow runs
 `pip-audit` and `npm audit` on PRs and weekly.
+
 ## Public mode (no sign-in)
 
 `PIDTOOLS_AUTH=public` runs the same container for **anyone on the internet without a login** - meant for a demo / trial
@@ -246,7 +251,7 @@ replaced. Writes with an `Origin` header that differs from `Host` get **403** (C
 | `PIDTOOLS_MAX_WORKSPACES_USER` | 3 | workspaces per session (a new one frees the least recently used one) |
 | `PIDTOOLS_MAX_WORKSPACES` | 100 | workspaces in total |
 | `PIDTOOLS_MAX_JOBS_USER` | 2 | queued + running jobs per session; more gives **429** |
-| `PIDTOOLS_MAX_JOBS` | number of CPUs | jobs running at once (processes) |
+| `PIDTOOLS_MAX_JOBS` | number of CPUs of the host | jobs running at once (processes); a container CPU limit is not taken into account – set the same number |
 | `PIDTOOLS_MAX_QUEUE` | 4 | jobs waiting beyond the running ones, server-wide; when running + waiting is full: **503** `pub_busy` with `Retry-After` |
 | `PIDTOOLS_RATE_LIMIT` | 300 | API requests per minute and client IP (token bucket, burst = 1/6 of it; `/health` is exempt); over: **429** |
 | `PIDTOOLS_RATE_UPLOAD` | 10 | uploads of 256 kB or more and job submissions per minute and client IP (burst = half) |
@@ -296,9 +301,12 @@ the API carry `Cache-Control: no-store`.
 
 ## Data and privacy
 
-- Uploaded data are processed only in the server memory for the duration of the session (and in the computation
-  cache); the application writes nothing to disk and calls no external services.
-- The web app does not store work in progress – the user saves it as a project (`.pidproj` file, JSON content).
+- Uploaded data are processed in the memory of the server and are not sent to any external service.
+- **Recovery copy:** locally, on the desktop and in the team mode the app saves unsaved work every minute (*Settings ›
+  General*) as a project **including the data** to the user data folder (Windows `%LOCALAPPDATA%\pidtools`, Linux
+  `~/.local/share/pidtools`, or `PIDTOOLS_DATA_DIR`), together with copies of recent projects. In **public mode nothing is
+  written to disk**.
+- Work is saved permanently only as a project (`.pidproj` file, JSON content).
 - The project (`.pidproj`, JSON content) and the protocol (HTML) are downloaded to the user's computer. A protocol with charts
   "from the internet" loads the chart library from a CDN when opened; the default (embedded) works offline.
 
@@ -314,8 +322,10 @@ the protocol footer; changes are listed in the [CHANGELOG](../CHANGELOG.md).
 ## Development and tests
 
 ```bash
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -r requirements-api.txt -r requirements-dev.txt
+npm --prefix frontend ci && npm --prefix frontend run build
+python -m playwright install chromium                      # once, browser tests
 python -m pytest
 ```
-The tests cover the computation core, data loading, the API, the React UI (Playwright), the desktop and the agreement of
+The tests cover the computation core, data loading, the API, the React UI (Playwright) and the agreement of
 the in-browser live simulation with the Python computation (requires Node.js; skipped without it).

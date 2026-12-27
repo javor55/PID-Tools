@@ -238,9 +238,9 @@ def make_auth(cfg, verifier=None):
 class TeamJobs(JobManager):
     """Úlohy s vlastníkem: limit čekajících + běžících na uživatele a log začátku a konce úlohy."""
 
-    def __init__(self, max_parallel=2, max_per_user=2, max_total=0, gate=None, **kw):
+    def __init__(self, max_parallel=2, max_per_user=2, max_total=0, gate=None, public=False, **kw):
         self.max_per_user = int(max_per_user)
-        self.scrub = bool(max_total)                        # veřejný režim: v chybě úlohy bez cest k souborům
+        self.scrub = bool(public)                           # veřejný režim: v chybě úlohy bez cest k souborům, v logu otisk relace
         self.max_total = int(max_total)                     # čekajících + běžících celkem (0 = bez limitu)
         self.gate = gate                                    # veřejný režim: povolení spuštění po IP (limit četnosti)
         self._owners = {}                                   # id úlohy → uživatel
@@ -260,7 +260,7 @@ class TeamJobs(JobManager):
             self._owners[jid] = user
             for k in [k for k in self._owners if k not in self._jobs]:      # zapomenuté úlohy
                 del self._owners[k]
-        job_log.info("job submit id=%s user=%s fn=%s", jid, user or "-", getattr(fn, "__name__", "?"))
+        job_log.info("job submit id=%s user=%s fn=%s", jid, self._log_user(user), getattr(fn, "__name__", "?"))
         return jid
 
     def owner(self, jid):
@@ -289,8 +289,17 @@ class TeamJobs(JobManager):
                 pass
             self._owners.pop(jid, None)
 
+    def _log_user(self, user):
+        """Uživatel do logu. Ve veřejném režimu je „uživatel“ tajné ID relace (hodnota cookie) → jen otisk jako v přístupovém logu."""
+        if not user:
+            return "-"
+        if not self.scrub:
+            return user
+        from .public import fingerprint
+        return fingerprint(user)
+
     def _who(self, job):
-        return self._owners.get(job.id) or USER.get() or "-"
+        return self._log_user(self._owners.get(job.id) or USER.get())
 
     def _start(self, job):
         super()._start(job)
@@ -307,7 +316,8 @@ def make_jobs(team, max_jobs):
     """Správce úloh: v týmovém režimu s vlastníky a limity; ve veřejném i s celkovým limitem (běžící + fronta)."""
     if team is None:
         return JobManager(max_parallel=max_jobs)
-    return TeamJobs(max_jobs, team.max_jobs_user, max_total=max_jobs + team.max_queue if team.public else 0)
+    return TeamJobs(max_jobs, team.max_jobs_user, max_total=max_jobs + team.max_queue if team.public else 0,
+                    public=team.public)
 
 
 def visible(jobs, jid):
@@ -378,7 +388,7 @@ def configure_logging(level="INFO", stream=None):
     if not any(getattr(h, "_pidtools", False) for h in lg.handlers):
         h = logging.StreamHandler(stream or sys.stderr)
         h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
-        h._pidtools = True
+        h._pidtools = True  # type: ignore[attr-defined]  # příznak na handleru, aby se nepřidal podruhé
         lg.addHandler(h)
 
 

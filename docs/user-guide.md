@@ -1,11 +1,11 @@
 # User guide
 
-This guide goes through the application tab by tab. In addition, every tab has its own **guide** (📖 at the top of
-the tab) with the procedure, the choice of methods and a checklist based on the state of your project. Terms are
-explained in the **Glossary** under *Help*.
+This guide goes through the application tab by tab. In addition, every tab has its own **guide**
+(the **?** button at the top right or F1) with the procedure, the choice of methods and a checklist based on the state of
+your project. The small **?** next to a field explains that field.
 
 - [Before you start](#before-you-start) · [Top bar](#top-bar) · [1 · Data](#1--data) · [2 · Model](#2--model) ·
-  [3 · PIDConL tuning](#3--pidconl-tuning) · [4 · Live simulation](#4--live-simulation) · [5 · APC](#5--apc) ·
+  [3 · PIDConL tuning](#3--pidconl-tuning) · [4 · APC](#4--apc) · [5 · Live simulation](#5--live-simulation) ·
   [6 · Project & report](#6--project--report) · [FAQ](#faq)
 
 ---
@@ -37,39 +37,40 @@ Separator, decimal comma and encoding (UTF-8, UTF-16, windows-1250) are detected
 
 ## Top bar
 
-- **Project** – loop label (tag) and loading of a saved project (`.pidproj`; older `.json` projects open too).
-- **Help** – how to proceed, glossary and *About* (version, disclaimer, data handling).
-- **Settings** – language (English / Czech) and chart height. Light / dark theme in the ⋮ menu › Settings.
-- **Data bar** – data source (**File**, **Demo**, **Project**), data summary (samples, period, ranges) and the
-  loop switcher.
-- **Another loop** – adds a loop to the project. Loops share the file; each has its own columns, model, tuning and
-  APC settings. Loops from one export can be combined into a cascade, decoupling or override.
+- **Loop switcher** and **+ Loop** – loops of the project; each has its own columns, model, tuning and APC settings. Loops can
+  be combined into a cascade, decoupling or override.
+- **Save** (Ctrl+S) – downloads the project (`.pidproj`); next to it the time of the last save, **undo / redo** (Ctrl+Z / Ctrl+Y).
+- **New** – a new empty project. A saved project is opened on the start page or in *Project & report*.
+- **Settings** – language (English / Czech), light / dark theme, font size, charts and units, defaults of new loops,
+  controller library, journal and report header, OPC UA connections.
+- The row below the tabs shows what you are working on and the recommended **next step**; **!** on a tab marks something
+  to complete there.
 
 ---
 
 ## 1 · Data
 
-1. **Columns and units** – check the layout, time format and the pre-filled **PV, MV, SP** columns. Optionally add
-   **measured disturbances** and the **valve position** (position feedback – for valve diagnostics). Enter the PV
-   and MV units. *The controller range NormPV / NormMV is set in the Tuning tab.*
-2. **Preview of loaded data** – the table after resampling, statistics and the original file with detected types.
-3. **Record viewer** – every signal of the file as recorded (no resampling), for analysing a CSV on its own
-   (web; the desktop app follows):
-   - **panels**: PV + SP, MV and disturbances to start with; the list on the left shows every signal – tick it to show
+The tab has four parts:
+
+1. **Sources & loops** – add one or more files (button or drop them on the *Files* card), check the time and assign columns to
+   the loops: **PV, MV, SP**, optionally **measured disturbances (DV)**, **valve position**, mode and the PV / MV range.
+   Click a column on the right or drag it into the loop. If the automatic reading fails, use *Manual read settings*.
+2. **Trends** – every signal as recorded, for analysing the record on its own:
+   - **panels**: PV + SP, MV and disturbances to start with; the list on the right shows every signal – tick it to show
      it, pick its panel (or a new one), colour and unit (*⋯*). The **Y scale** of every signal is set with the button
      next to it (*auto*) or by clicking its Y axis: auto from the view, auto from the whole record, or fixed min / max. In a panel every signal has its own
      Y axis, or tick **shared Y axis**. Panels can be moved up / down and resized by dragging their bottom edge;
    - **zoom X and Y independently**: wheel = time, **Shift + wheel** = Y of the panel, wheel over a Y axis = that axis
-     only; drag = pan time (**Shift** = pan Y), drag a Y axis = pan that axis; **Zoom ⬚ / X / Y** = select with the
-     mouse; double-click = full time and automatic Y; **Back / Forward** (Backspace) step through the zoom history;
+     only; drag = pan time (**Shift** = pan Y), drag a Y axis = pan that axis; the first menu of the chart bar (**Pan ▾**) switches the
+     mouse to **Zoom ⬚ / X / Y**; double-click = full time and automatic Y; **↶ / ↷** (Backspace) step through the zoom history;
      the strip under the time axis is an overview of the whole record (drag the frame);
-   - **Auto Y** follows the view or the whole record; **Curve** as a line or steps (held values); zoomed in close the
+   - **View ▾**: **Auto Y** follows the view or the whole record; **Trace** as a line or steps (held values); zoomed in close the
      samples are drawn as points;
-   - **cursors** like on an oscilloscope: C1 / C2 (drag, click moves the nearest, ← / → = one sample) with the times,
-     Δt, 1/Δt and for every signal the values, Δ, Δ/Δt and min / max / mean / σ between the cursors;
-     **horizontal cursors** H1 / H2 for the chosen signal (click its name) with ΔH;
-   - **table** of the values in the view (a click on a row puts C1 there), **CSV** of the view or of the span between
-     the cursors;
+   - **Cursors ▾**: time cursors **A / B** (drag; click moves A, Shift+click moves B, ← / → = one sample) with the times, Δt, 1/Δt
+     and for every signal the values, Δ, Δ/Δt and min / max / mean / σ between them; value cursors **Y₁ / Y₂** for the
+     chosen signal (Alt+click) with ΔY;
+   - **table** of the values in the view (*View ▾*); **Export ▾**: CSV of the view or between the cursors, PNG;
+   - long records are drawn as an envelope (min / max) and in exact samples after zooming in; the chart bar says which;
    - **calculated signals** (*+ ƒ Calculated signal* in the list): a formula over other signals, e.g. `SP - PV`,
      `lag(TT101, 30)` or `avg([FT 1], 60)` – operators, `abs`, `min`, `max`, `clip`, `if`, filter `lag`, moving
      average `avg`, derivative `der`, `diff`, integral `integ`, `delay`, time `t`. A calculated signal works like any
@@ -77,7 +78,7 @@ Separator, decimal comma and encoding (UTF-8, UTF-16, windows-1250) are detected
    - **Analysis** under the chart:
      - **Events** – found automatically and marked in the chart: MV, SP and disturbance steps, state changes (signals
        with a few values, e.g. mode), MV at 0 / 100 %, a live signal that stops changing, data gaps; a click on a row
-       or ◀ ⚑ / ⚑ ▶ in the toolbar jumps to the event;
+       or *Previous / Next event* in the first menu of the chart bar jumps to the event;
      - **Step response** between the cursors (*Find next step* places them): gain K, dead time θ and time constant T
        (two-point method), rise time, overshoot, settling time; for an integrating process the integrating gain;
      - **Correlation** of a target (PV) with every other signal over the view or between the cursors: the strongest
@@ -89,9 +90,12 @@ Separator, decimal comma and encoding (UTF-8, UTF-16, windows-1250) are detected
        optionally as Δ from the start value;
    - the layout (panels, colours, scales, cursors, calculated signals, analysis settings) is saved with the project.
    *The identification segment is selected in the Model tab.*
-4. **Operating diagnostics** (bottom of the tab) – on a selected operating segment:
+3. **Data quality** – is the record suitable for identification: verdict, checks with advice, statistics, units and ranges,
+   suggested segments and a table of the data.
+4. **Diagnostics** – *All loops* ranks the loops and says what to do first (tune, valve, gain scheduling, more data);
+   *Loop detail* shows on a selected operating segment:
    - **loop performance**: standard deviation and IAE of the control error, MV travel and reversals, time at a limit,
-     Harris index (how far the loop is from the theoretical minimum variance);
+     Harris index (near 1 = control at the limit set by the dead time, below 0.5 = room for improvement);
    - **oscillation** (period, regularity) and **valve stiction** (MV–PV cross-correlation, phase plot);
    - **valve hysteresis** from the valve position (if available);
    - **nonlinearity**: the local gain for each MV step – if they differ by more than 1.5×, one parameter set does
@@ -102,8 +106,10 @@ Separator, decimal comma and encoding (UTF-8, UTF-16, windows-1250) are detected
 
 ## 2 · Model
 
+Parts: **Identification**, **Validation**, **Residuals & uncertainty**.
+
 1. **Identification segment** – a common segment, or segments per input (the MV and every disturbance have their
-   own); drag the handles in the chart or type the numbers (web and desktop work the same). Below it the **data quality for identification**: number,
+   own); drag the handles in the chart or type the numbers (web and desktop work the same). The **data quality for identification** (Data › Data quality) checks: number,
    direction and spacing of steps, settling after the last step, signal-to-noise ratio, historian compression,
    sampling, MV at or beyond a limit, SP ramps. Each warning says what to do about it.
    **Identification data** (above *Identify*): *Automatic from the record* (default) recognises when the MV is moved by
@@ -111,6 +117,10 @@ Separator, decimal comma and encoding (UTF-8, UTF-16, windows-1250) are detected
    AUTO in the segment. When AUTO prevails and the SP changes, closed-loop identification is used; otherwise MV → PV.
    An MV → PV model from data with the loop in AUTO is biased (typically the dead time is missing and the tuning comes
    out absurdly aggressive) – the app warns and offers *Narrow to the manual span* or *Identify in closed loop*.
+   **Combination (segments per input):** every MV segment has a switch *Manual* / *AUTO* (default from the record). One
+   model is then fitted to all segments at once – manual segments as MV → PV, AUTO segments by comparison with a simulation
+   of the loop with the controller of *Set 1* (Gain, TI, TD and the NormPV / NormMV ranges must match the record; the app
+   warns when that simulation fits below 50 %).
 2. **Models** – choose which structures to try (default: all; the best fit is offered). Integrating models are for
    processes that do not settle (level). A slow process with almost no dead time is flagged as a probable
    identification error; the Tuning tab also warns when the loop gain K·Gain is very high or the proposal differs
@@ -147,7 +157,7 @@ is needed. A change of the controller range only rescales the model.
 3. **Method** – SIMC, iSIMC, Lambda, AMIGO, averaging, optimization (see [Methods](methods.md)).
 4. **Parameter sets** – **Set 1** = current faceplate parameters (reference), **Set 2** = new proposal (button
    *Write to Set 2*). Robustness table: Ms, GM, PM, MV noise, optionally the worst Ms over the model uncertainty.
-5. **Compare all methods** (expander) – all methods side by side with Ms and IAE; a selection can be written to
+5. **Compare all methods** (view *All methods*) – all methods side by side with Ms and IAE; a selection can be written to
    a set.
 6. **Scenario simulation** – **SP from → to** (start and target setpoint in PV units) and the simulation length,
    by default **automatic** from the closed-loop settling time (4×, so the loop settles between the events; event
@@ -162,21 +172,7 @@ Feedforward is configured in APC; the Tuning tab only shows its status, and it a
 
 ---
 
-## 4 · Live simulation
-
-The loop runs directly in the browser – changes take effect immediately.
-
-- **Auto / Manual**, SP changes, manual MV, speed 1–500×;
-- **comparison of sets** (Set 1 vs. Set 2 at once), writing modified parameters back to the sets;
-- **disturbances**: step, ramp, sine, random, pulse – at the process input or output;
-- **measurement**: PV noise and filter;
-- **process change** (K, T, θ, stiction) – how the loop copes with model error;
-- indicators since the last event (IAE, max. deviation, overshoot, settling time, MV travel), window length,
-  events in the chart, CSV / PNG export.
-
----
-
-## 5 · APC
+## 4 · APC
 
 At the top there are **recommendations** based on the models and the couplings between the loops of the project.
 Every structure has a guide (*when to use and when not, examples, checklist, implementation in PCS 7*), a simulation
@@ -193,10 +189,26 @@ of the benefit and values for the APL templates – see [Implementation in PCS 7
 
 ---
 
+## 5 · Live simulation
+
+The loop runs directly in the browser – changes take effect immediately.
+
+- **Auto / Manual**, SP changes, manual MV, speed 1 / 10 / 50 / 200×;
+- **comparison of sets** (Set 1 vs. Set 2 at once), writing modified parameters back to the sets;
+- **disturbances**: step, ramp, sine, random, pulse – at the process input or output;
+- **measurement**: PV noise and filter;
+- **process change** (K, T, θ, stiction) – how the loop copes with model error;
+- indicators since the last event (IAE, max. deviation, overshoot, settling time, MV travel), window length,
+  events in the chart, CSV / PNG export.
+
+---
+
 ## 6 · Project & report
 
-- **Save project** – saves all loops, models, tuning and APC settings, optionally the data (`.pidproj` file, JSON content). Load it in
-  the top bar under *Project*.
+- **Save project** – saves all loops, models, tuning and APC settings, optionally the data (`.pidproj` file, JSON content). Open it
+  here or on the start page; older `.json` projects open too.
+- **Tuning journal** – snapshots of a loop with status and notes, comparison and return to an earlier state.
+- **Loops** – overview of all loops with batch identification, tuning and export.
 - **Tuning protocol (report)** – plant, author, status, comment, choice of sections (model, tuning, response, APC,
   sign-off); charts embedded (works offline) or loaded from the internet (smaller file). Downloaded as HTML; to PDF
   via *Print › Save as PDF*.
@@ -214,7 +226,7 @@ determines how Gain is scaled.
 **Why is Set 1 "unstable"?** Set 1 is meant to be the current faceplate setting. As long as it contains the default
 placeholder values, the app reminds you to enter them.
 
-**I have several loops in one export.** Add them with *Another loop*; each selects its own columns.
+**I have several loops in one export.** Add them with *+ Loop*; each selects its own columns.
 
 **Is the controller tuned differently when I use feedforward?** No. Feedforward does not change the stability of
 the loop – the controller is tuned as usual and the feedforward is designed afterwards.

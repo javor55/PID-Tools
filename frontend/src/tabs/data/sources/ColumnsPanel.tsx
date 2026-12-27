@@ -2,13 +2,11 @@
 // přetáhnout do buňky role v tabulce smyček, nebo na něj kliknout: nabídka „Přiřadit do smyčky … [PV] [SP] [MV] [DV]
 // [Poloha] [Režim]“ (výchozí aktivní smyčka) a „+ Nová smyčka“, která smyčku založí pojmenovanou podle tagu sloupce.
 import { useState } from "react";
-import { request } from "../../../api/client";
-import { useUi } from "../../../store";
 import { SideCard } from "../../../components/Ui";
 import { useT } from "../../../i18n";
-import { errText, type Sources, useAct, useActiveLoop, useMappings, useSparks } from "./api";
+import { errText, type Sources, useAct, useActiveLoop, useMappings, usePatchMapping, useSparks } from "./api";
 import {
-  COL_MIME, type LoopMapping, loopName, mappingBody, type Ref, refKey, type Role, sameRef, sparkPath, usageOf, withRole,
+  COL_MIME, type LoopMapping, loopName, type Ref, refKey, type Role, rolePatch, sameRef, sparkPath, usageOf,
 } from "./geometry";
 
 export const PICK_ROLES: Role[] = ["pv", "sp", "mv", "dv", "pos", "mode"];
@@ -30,7 +28,7 @@ export function roleIn(m: LoopMapping | undefined, r: Ref): Role | null {
 function Assign({ col, maps, active, onClose }: { col: Ref; maps: LoopMapping[]; active: number; onClose: () => void }) {
   const T = useT();
   const act = useAct();
-  const wid = useUi((s) => s.wid);
+  const patch = usePatchMapping();
   const [loop, setLoop] = useState(active);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,20 +42,13 @@ function Assign({ col, maps, active, onClose }: { col: Ref; maps: LoopMapping[];
   const assign = (role: Role) => run(async () => {
     if (!m || role === cur) return;
     // jiná role: sloupec se z dosavadní role přesune (DV se jen přidá k ostatním)
-    let next = m;
-    if (cur && cur !== "dv") next = withRole(next, cur, null);
-    if (cur === "dv" && role !== "dv") next = { ...next, roles: { ...next.roles, dv: (next.roles.dv ?? []).filter((d) => !sameRef(d, col)) } };
-    await act("PUT", `/loops/${loop}/mapping`, mappingBody(withRole(next, role, col)));
+    const from = !cur ? {} : cur === "dv" ? { dv_remove: col } : { [cur]: null };
+    await patch(loop, { roles: { ...from, ...rolePatch(role, col).roles } });
   });
   const create = (role: Role) => run(async () => {
-    // nová smyčka: server ji založí s odhadnutými rolemi (smyčka potřebuje PV i MV); zvolená role se přepíše tímto
-    // sloupcem a tag se odvodí z jeho názvu – zbylé role se pak doplní v kartě smyčky
-    await act("POST", "/loops", {});
-    const all = await request<LoopMapping[]>("GET", `/workspaces/${wid}/loops/mappings`);
-    const n = all.length - 1;
-    const base = { ...all[n], tag: tagOf(col.column), description: "" };
-    await act("PUT", `/loops/${n}/mapping`, mappingBody(withRole(base, role, col)));
-    await act("PUT", "/loops/active", { index: n });
+    // nová smyčka: server ji založí s odhadnutými rolemi (smyčka potřebuje PV i MV), v témž kroku zvolenou roli přepíše
+    // tímto sloupcem a tag odvodí z jeho názvu; smyčka je pak aktivní a zbylé role se doplní v její kartě
+    await act("POST", "/loops", { mapping: { tag: tagOf(col.column), ...rolePatch(role, col) } });
   });
   const isNew = loop === -1;
   return (

@@ -2,9 +2,11 @@
 // (["ws", wid, …]) – záložky Model, Ladění … pracují se smyčkami, které se změnou mohly přeskládat.
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, rawRequest, request } from "../../../api/client";
+import { uploadTracked } from "../../../upload";
 import type { components } from "../../../api/schema";
+import { useObjectEdit } from "../../../data";
 import { useUi } from "../../../store";
-import type { LoopMapping, SourceInfo } from "./geometry";
+import { applyPatch, type LoopMapping, type MappingPatch, type SourceInfo } from "./geometry";
 
 export type Sources = components["schemas"]["Sources"];
 export type TimeGrid = components["schemas"]["TimeGridBody"];
@@ -73,13 +75,21 @@ export function useAct() {
   };
 }
 
-/** Nahrání souboru jako nový zdroj (`POST /sources`, tělo = bajty souboru). */
+/** Změna mapování smyčky `i`: na server jde jen to, co uživatel změnil, a v kartě je změna vidět hned. */
+export function usePatchMapping() {
+  const wid = useUi((s) => s.wid);
+  const edit = useObjectEdit();
+  return (i: number, p: MappingPatch) => edit<LoopMapping[]>(["ws", wid, "mappings"],
+    (all) => all.map((m, k) => (k === i ? applyPatch(m, p) : m)),
+    async () => { await request("PATCH", `/workspaces/${wid}/loops/${i}/mapping`, p); });      // odpověď je jen jedna smyčka
+}
+
+/** Nahrání souboru jako nový zdroj (`POST /sources`, tělo = soubor; průběh v `useUploads`, viz UploadProgress). */
 export function useAddSource() {
   const wid = useUi((s) => s.wid);
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (f: File) => rawRequest<SourceInfo>("POST", `/workspaces/${wid}/sources?name=${encodeURIComponent(f.name)}`,
-      await f.arrayBuffer()),
+    mutationFn: (f: File) => uploadTracked<SourceInfo>("POST", `/workspaces/${wid}/sources?name=${encodeURIComponent(f.name)}`, f),
     onSettled: () => qc.invalidateQueries({ queryKey: ["ws", wid] }),
   });
 }

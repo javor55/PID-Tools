@@ -70,15 +70,8 @@ class ThresholdsReq(BaseModel):
     values: dict[str, dict[str, float]]
 
 
-def _user_thr(proj):
-    try:
-        return json.loads(proj.loops[0].get("tri_thr") or "{}")
-    except (TypeError, ValueError):
-        return {}
-
-
 def _thr_out(proj):
-    vals = triage.merge_thresholds(_user_thr(proj))
+    vals = triage.user_thresholds(proj.loops[0].get("tri_thr"))
     sch = [ThresholdInfo(rule=r.id, label=r.label, name=k, name_label=t.label, value=vals[r.id][k],
                          default=t.default, lo=t.lo, hi=t.hi, unit=t.unit)
            for r in triage.RULES for k, t in r.thresholds.items()]
@@ -97,7 +90,7 @@ def _out(res):
         rows.append(TriageLoop(index=r["index"], tag=r["tag"], verdict=r["verdict"], label=T(triage.BY_ID[r["verdict"]].label),
                                severity=r["severity"], evidence=ev, metrics=_plain(r["metrics"]), err=r.get("err"),
                                slave=r.get("slave")))
-    counts = {}
+    counts: dict[str, int] = {}
     for r in rows:
         counts[r.verdict] = counts.get(r.verdict, 0) + 1
     return TriageResult(ready=True, loops=rows, common=[TriageCommon(**_plain(c)) for c in res["common"]],
@@ -159,7 +152,7 @@ def router(get_proj, jobs):
         proj = get_proj(wid)
         if not proj.state.has_data:
             raise HTTPException(409, "no data")
-        inputs, links, thr = _inputs(proj), _links(proj), _user_thr(proj)
+        inputs, links, thr = _inputs(proj), _links(proj), triage.user_thresholds(proj.loops[0].get("tri_thr"))
 
         def done(res):
             try:

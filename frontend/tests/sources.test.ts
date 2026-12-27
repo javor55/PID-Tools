@@ -1,8 +1,8 @@
 // Čisté funkce obrazovky Zdroje a smyčky: geometrie časových pruhů, stav mapování, změny rolí, minigraf, formáty.
 import { describe, expect, it } from "vitest";
 import {
-  fmtClock, fmtDur, fmtPeriod, fmtRange, hoursToSec, type LoopMapping, mappingBody, mappingStatus, niceStep, parseKey, refKey,
-  refLabel, secToHours, sparkPath, ticks, timeline, usageOf, withoutDv, withRole,
+  fmtClock, fmtDur, fmtPeriod, fmtRange, hoursToSec, type LoopMapping, mappingStatus, niceStep, parseKey, refKey,
+  refLabel, secToHours, sparkPath, ticks, timeline, rolePatch, usageOf, applyPatch,
 } from "../src/tabs/data/sources/geometry";
 
 const ref = (source: string, column: string) => ({ source, column });
@@ -88,26 +88,26 @@ describe("mappingStatus", () => {
 
 describe("role", () => {
   const a = ref("s1", "TIC101.PV"), b = ref("s2", "FIC205.PV");
-  it("withRole nahradí roli a nemění původní objekt", () => {
+  it("změna role obsahuje jen tu roli a nemění původní objekt", () => {
     const m = loop({ pv: a });
-    const n = withRole(m, "sp", b);
-    expect(n.roles.sp).toEqual(b);
+    expect(rolePatch("sp", b)).toEqual({ roles: { sp: b } });
+    const n = applyPatch(m, rolePatch("sp", b));
+    expect(n.roles).toMatchObject({ pv: a, sp: b });
     expect(m.roles.sp).toBeUndefined();
-    expect(withRole(n, "sp", null).roles.sp).toBeNull();
+    expect(applyPatch(n, rolePatch("sp", null)).roles.sp).toBeNull();
   });
-  it("DV se přidává bez duplicit a odebírá podle pořadí", () => {
-    let m = withRole(loop(), "dv", a);
-    m = withRole(m, "dv", a);
-    m = withRole(m, "dv", b);
+  it("DV se přidává bez duplicit a odebírá po jedné", () => {
+    let m = applyPatch(loop(), rolePatch("dv", a));
+    m = applyPatch(m, rolePatch("dv", a));
+    m = applyPatch(m, rolePatch("dv", b));
     expect(m.roles.dv).toEqual([a, b]);
-    expect(withRole(m, "dv", null)).toBe(m);
-    expect(withoutDv(m, 0).roles.dv).toEqual([b]);
+    expect(applyPatch(m, rolePatch("dv", null)).roles.dv).toEqual([a, b]);
+    expect(applyPatch(m, { roles: { dv_remove: a } }).roles.dv).toEqual([b]);
   });
-  it("tělo PUT neobsahuje pole jen z odpovědi", () => {
-    const body = mappingBody(loop({ pv: a }, { index: 3, norm_pv: [0, 150] }));
-    expect(Object.keys(body).sort()).toEqual(["cascade_to", "description", "norm_mv", "norm_pv", "roles", "tag"]);
-    expect(body.norm_pv).toEqual([0, 150]);
-    expect(body.norm_mv).toBeNull();
+  it("změna popisu nebo rozsahu nechá role být", () => {
+    const m = applyPatch(loop({ pv: a }, { norm_mv: [0, 100] }), { tag: "X1", norm_pv: [0, 150] });
+    expect(m).toMatchObject({ tag: "X1", norm_pv: [0, 150], norm_mv: [0, 100] });
+    expect(m.roles.pv).toEqual(a);
   });
   it("klíč sloupce se dá zpět rozebrat (i s dvojtečkou v názvu)", () => {
     const r = ref("s1", "A:B/C");

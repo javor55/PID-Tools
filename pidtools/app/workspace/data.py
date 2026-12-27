@@ -2,6 +2,8 @@
 Data smyčky: načtení souboru, výběr sloupců, převzorkování, úsek identifikace (společný i podle vstupů),
 vyřazení dat podle mezí, kvalita dat a náhled (M4a).
 """
+from typing import Any
+
 import numpy as np
 import pandas as pd
 
@@ -12,18 +14,22 @@ from .. import windows as wn
 from ..dataio import read_table
 from ..guess import guess_roles
 from ..loop import range_for
+from .base import WsBase
 
 
-class DataMixin:
+class DataMixin(WsBase):
     """Část pracovního prostoru – metody pracují se stavem Workspace (self)."""
 
     # ---- data
-    def load_frame(self, df, name, layout=None, sig=None, **opts):
+    def load_frame(self, df, name, layout=None, sig=None, progress=None, **opts):
         """
         Nová tabulka: rozložení, signály, odhad sloupců, celý záznam jako úsek identifikace. `opts` = volby čtení
         tabulky zdroje (time_fmt, unit, c_time, c_tag, c_val, row_dt); bez nich se sloupce času odhadnou.
         `sig` = signály téže tabulky už přečtené se stejnými volbami (zdroj, jiná smyčka) – tabulka se znovu neparsuje.
+        `progress(fáze)`: „time“ (rozvržení a čas), „loops“ (mřížka smyčky).
         """
+        note = progress or (lambda _phase: None)
+        note("time")
         self.df, self.fname = df, name
         self.layout = layout or ds.default_layout(df)
         self.time_fmt, self.unit = opts.get("time_fmt") or self.time_fmt, opts.get("unit") or self.unit
@@ -37,6 +43,7 @@ class DataMixin:
         self.c_d, self.c_pos = [], g["pos"] or "—"
         self.fit = None
         self.wins, self.excl = {}, {}
+        note("loops")
         self.update_grid(reset_range=True)
 
     def load_file(self, path):
@@ -229,9 +236,12 @@ class DataMixin:
 
     def preview(self):
         """Náhled: (převzorkovaná tabulka, statistika, typy sloupců původního souboru)."""
-        from ..dataio import TIME_FORMATS, detect_time_format, time_columns, to_num
+        from ..dataio import TIME_FORMATS, detect_column, time_columns, to_num
         g = self.grid
-        out = {"t [s]": g.t}
+        df = self.df
+        if df is None:
+            raise ValueError("preview: tabulka není načtena")
+        out: dict[str, Any] = {"t [s]": g.t}
         if self.sig.origin is not None:
             out["datetime"] = self.sig.origin + pd.to_timedelta(g.t + g.T0, unit="s")
         out[f"PV · {self.c_pv}"] = g.pv_e
@@ -243,12 +253,12 @@ class DataMixin:
         res = pd.DataFrame(out)
         num_ = res.drop(columns=["datetime"], errors="ignore")
         stats = pd.DataFrame({"min": num_.min(), "max": num_.max(), "mean": num_.mean(), "NaN": num_.isna().sum()})
-        tcols = time_columns(self.df)
+        tcols = time_columns(df)
         kinds = {}
-        for c in self.df.columns:
+        for c in df.columns:
             if c in tcols:
-                k = detect_time_format(self.df[c])[0]
+                k = detect_column(df, c)[0]
                 kinds[c] = ("time", k if k in TIME_FORMATS else str(k))
             else:
-                kinds[c] = ("num" if np.isfinite(to_num(self.df[c])).mean() > 0.5 else "text", "")
+                kinds[c] = ("num" if np.isfinite(to_num(df[c])).mean() > 0.5 else "text", "")
         return res, stats, kinds

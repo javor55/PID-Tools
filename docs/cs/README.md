@@ -12,7 +12,8 @@ a implementační kroky odpovídají bloku **PIDConL** a šablonám knihovny **A
   Streamlitu byl z `main` odstraněn a žije dál ve větvi **`streamlit`** (veřejná instance
   <https://pidtools.streamlit.app/>, nasazená z té větve – neotevře projekt v3 s daty)
 - **Dokumentace:** [Uživatelská příručka](prirucka.md) · [Metody](metody.md) ·
-  [Implementace v PCS 7](pcs7.md) · [Nasazení a provoz](nasazeni.md) · [Změny](CHANGELOG.md)
+  [Implementace v PCS 7](pcs7.md) · [Návod k nasazení](navod-nasazeni.md) ·
+  [Nasazení a provoz](nasazeni.md) · [Změny](CHANGELOG.md)
 
 > Česká verze dokumentace. Hlavní (anglická) verze: [README](../../README.md).
 
@@ -45,7 +46,7 @@ a implementační kroky odpovídají bloku **PIDConL** a šablonám knihovny **A
   (nejdřív scénář – skok SP, porucha na vstupu či výstupu, měřené poruchy, vlastní události – návrh se počítá na
   požádání a ukáže se vedle obou sad), **frekvenční analýza** (Bode, Nyquist s kružnicí Ms, citlivost |S| a |T|,
   šířka pásma) a historie ladění.
-- **Živá simulace** v prohlížeči – plynulá, okamžitá reakce na SP, ruční MV, poruchy a šum, zrychlení až 500×.
+- **Živá simulace** v prohlížeči – plynulá, okamžitá reakce na SP, ruční MV, poruchy a šum, zrychlení až 200×.
 - **APC** – kaskáda, dopředná vazba (statická i lead-lag), rozvazbení 2×2 (RGA, decouplery), override (výběr
   MIN/MAX s externí zpětnou vazbou), Smithův prediktor, gain scheduling podle PV nebo regulační odchylky,
   **split range** (vyvážený bod rozdělení), **regulace polohy ventilu** (malý a velký akční člen), **poměrová
@@ -55,7 +56,7 @@ a implementační kroky odpovídají bloku **PIDConL** a šablonám knihovny **A
   smyčky se seřadí podle problémů (oscilace, stikce, saturace, Harrisův index, opotřebení ventilu, ruční režim)
   a společné oscilace se seskupí s pravděpodobným zdrojem.
 - **Více smyček v jednom projektu** (např. vnitřní a vnější smyčka kaskády z jednoho exportu).
-- **Projekt** (JSON) s modely, laděním a volitelně daty; **automatické ukládání** rozpracované práce v prohlížeči.
+- **Projekt** (JSON) s modely, laděním a volitelně daty; **automatická záchranná kopie** rozpracované práce.
 - **Protokol z ladění** (HTML, tisk do PDF) pro všechny smyčky projektu.
 - **Průvodce v každé záložce** – k čemu záložka je, postup, kterou metodu kdy zvolit, tipy z praxe a kontrolní
   seznam podle stavu projektu. Rozhraní česky i anglicky.
@@ -66,25 +67,19 @@ a implementační kroky odpovídají bloku **PIDConL** a šablonám knihovny **A
 ```bash
 pip install -r requirements-api.txt
 npm --prefix frontend ci && npm --prefix frontend run build      # sestaví pidtools/api/ui
-python -m pidtools.api                                           # vypíše adresu s tokenem
+python -m pidtools.api                                           # vypíše: token <náhodný>
 ```
+Otevřete `http://127.0.0.1:8765/#token=<token>`. Potřebujete Python 3.11 a Node.js 22.12 nebo novější.
 Nebo jako jeden kontejner: `docker build -f Dockerfile.web -t pid-tools-web .` (viz [nasazeni.md](nasazeni.md)).
 V aplikaci zvolte na úvodní obrazovce **Demo** a projděte záložky – každá má vlastního průvodce.
 
-### Desktopová aplikace (náhled)
-
-Stejné výpočty v okně bez prohlížeče – pro inženýrské stanice (Windows 10/11):
-
-```bash
-pip install -r requirements.txt -r requirements-desktop.txt
-python -m pidtools.desktop                 # volitelně: python -m pidtools.desktop data.csv | projekt.pidproj
-```
-
-Data, Model (validace, nejistota), Ladění (srovnání metod, simulace scénáře), živá simulace, APC (kaskáda, dopředná
-vazba, rozvazbení, override, Smithův prediktor, gain scheduling podle PV a podle regulační odchylky), diagnostika
-provozu, více smyček v projektu, projekty (soubory `.pidproj` s obsahem JSON, společné s webovou aplikací; starší `.json` se otevřou také) a protokol z ladění.
-Pro Windows je jako instalátor (`PID-Tools-<verze>-setup.exe`, nabídka Start, bez práv správce) i jako přenosný ZIP
-(`PID Tools.exe`) – viz [Nasazení](nasazeni.md).
+Desktopová aplikace je okno Tauri kolem stejného API (`desktop/`, instalátor viz
+[nasazeni.md](nasazeni.md#offline-pc-a-inženýrská-stanice-usb)); jiný desktopový
+frontend neexistuje (původní aplikace v Qt byla odstraněna). Nabízí stejné funkce jako webové UI: Data, Model (validace,
+nejistota), Ladění (srovnání metod, simulace scénáře), živá simulace, APC (kaskáda, dopředná vazba, rozvazbení,
+override, Smithův prediktor, gain scheduling podle PV a podle regulační odchylky), diagnostika provozu, více smyček
+v projektu, projekty (soubory `.pidproj` s obsahem JSON, společné s webovou aplikací; starší `.json` se otevřou také)
+a protokol z ladění.
 
 Provoz na interním serveru, web pro tým a aktualizace: [nasazeni.md](nasazeni.md).
 
@@ -95,8 +90,8 @@ Provoz na interním serveru, web pro tým a aktualizace: [nasazeni.md](nasazeni.
 2. **Model** – spusťte identifikaci, vyberte model s dobrou shodou, zkontrolujte rezidua a ověřte ho na jiném úseku.
 3. **Ladění** – nastavte blok PIDConL jako v PCS 7 (hlavně **rozsah NormPV / NormMV**), do Set 1 zadejte současné
    parametry z faceplatu, zvolte metodu a nový návrh převezměte do Set 2. Porovnejte Ms a simulaci.
-4. **Živá simulace** – vyzkoušejte obě sady interaktivně.
-5. **APC** – podívejte se na doporučení; pokročilé struktury jsou volitelné.
+4. **APC** – podívejte se na doporučení; pokročilé struktury jsou volitelné.
+5. **Živá simulace** – vyzkoušejte obě sady interaktivně.
 6. **Projekt a report** – uložte projekt a vytvořte protokol z ladění.
 
 Podrobně: [Uživatelská příručka](prirucka.md).
@@ -131,9 +126,9 @@ Vysvětlení všech metod, kritérií a ukazatelů: [metody.md](metody.md).
 
 ## Data a bezpečnost
 
-- Nahraná data se zpracují na serveru, kde aplikace běží, **jen po dobu relace** a nikam se neukládají (žádné
-  zápisy na disk, žádná volání externích služeb).
-- Rozpracovaná práce se automaticky ukládá **jen v prohlížeči uživatele** (lze vypnout v záložce Projekt a report).
+- Nahraná data se zpracují na serveru, kde aplikace běží, a neposílají se žádné externí službě.
+- Neuložená práce se drží jako **záchranná kopie** (projekt včetně dat) ve složce uživatelských dat na PC nebo týmovém
+  serveru (lze vypnout v *Nastavení › Obecné*); ve veřejném režimu se na disk nezapisuje nic. Trvale si práci uložte jako projekt.
 - Přístup přes OPC UA je **jen pro čtení** – aplikace do serveru nikdy nezapisuje.
 - Veřejná instance Streamlitu (větev `streamlit`) běží na Streamlit Community Cloud. Pokud provozní data nesmíte nahrávat na cizí server,
   spusťte aplikaci **lokálně nebo na interním serveru** ([nasazeni.md](nasazeni.md)).
@@ -152,8 +147,8 @@ jakékoli záruky.
 ## Pro vývojáře
 
 ```bash
-pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest                                          # vše (~25 min, včetně desktopu a testů v prohlížeči)
+pip install -r requirements-api.txt -r requirements-dev.txt
+python -m pytest                                          # vše (~25 min, včetně testů v prohlížeči)
 python -m pytest tests/test_core.py tests/test_basic.py   # jen výpočetní jádro (rychlé)
 ```
 
@@ -186,17 +181,15 @@ pidtools/
     workspace/             jedna smyčka bez UI (data, identifikace, ladění, diagnostika, projekt) a loops.py
   i18n/                    texty: cs.json, en.json, T() – jazyk nastavuje frontend
   api/                     API FastAPI (/api/v1), servíruje sestavené UI v Reactu (api/ui); sidecar desktopu
-  ui/static/               sdílené JS/CSS prohlížeče (prohlížeč záznamu, trend, živá simulace, ctrl_engine.js) –
-                           importuje je frontend/ a používá je i desktop v Qt
-  desktop/                 desktopový frontend v Qt (PySide6, pyqtgraph): main.py, tabs/ (stav: app/workspace)
 frontend/                  webové UI v Reactu + TypeScriptu (Vite); desktop/ – okno Tauri kolem sidecaru API
+  src/legacy/              moduly v čistém JS/CSS (prohlížeč záznamu, trend, živá simulace, ctrl_engine.js)
 tests/                     pytest: jádro, aplikační vrstva, API, frontend (Playwright), načítání dat, smyčky, APC
 docs/                      uživatelská dokumentace, architecture.md (architektura, anglicky)
 ```
 
-Vrstvy: `core` ← `app` ← frontend (`api` + React `frontend/`, Qt `desktop`). `core`,
-`app` (kromě `report.py` a `plots.py`, které používají Plotly) a `i18n` nesmí importovat Qt – hlídá to
-test. Podrobnosti v [docs/architecture.md](../architecture.md).
+Vrstvy: `core` ← `app` ← frontend (`api` + React `frontend/`). `core`,
+`app` (kromě `report.py` a `plots.py`, které používají Plotly) a `i18n` nesmí importovat Plotly ani žádný UI framework –
+hlídá to test. Podrobnosti v [docs/architecture.md](../architecture.md).
 
 Uvnitř jádra jsou všechny procesní veličiny v % rozsahů regulátoru (NormPV, NormMV), takže zesílení procesu
 i Gain regulátoru jsou bezrozměrné jako v PIDConL. Data a výsledky se uživateli ukazují v reálných jednotkách.

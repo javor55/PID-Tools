@@ -1,14 +1,14 @@
 # Architecture
 
 PID Tools is split into three layers. The aim is that the same computations and the same workflow can be used
-by more than one frontend – today the React web UI over the FastAPI API (also the Tauri desktop window) and the Qt desktop for engineering stations. The old Streamlit web app was removed from `main` (M28) and lives on in the branch `streamlit`.
+by more than one frontend – today the React web UI over the FastAPI API (also the Tauri desktop window for engineering stations). The former Qt desktop (`pidtools/desktop`) was removed (TICKET-010). The old Streamlit web app was removed from `main` (M28) and lives on in the branch `streamlit`.
 
-A plan to replace both frontends with one TypeScript UI over a Python API (web and fully offline desktop) is in
-[docs/cs/plan-jednotne-ui.md](cs/plan-jednotne-ui.md) (Czech), milestones in [docs/cs/milniky.md](cs/milniky.md).
+The history of the move to one UI over the Python API is in [docs/cs/plan-jednotne-ui.md](cs/plan-jednotne-ui.md) and
+[docs/cs/milniky.md](cs/milniky.md) (Czech).
 
 ```
-frontend   pidtools/api + frontend/ (FastAPI + React)   pidtools/desktop (Qt)
-              │                                   │
+frontend   pidtools/api + frontend/ (FastAPI + React; Tauri window in desktop/)
+              │
 application   pidtools/app  – workflow, project format, report      (no UI framework)
               │
 core          pidtools/core – identification, tuning, simulation, APC  (numpy / scipy)
@@ -23,15 +23,15 @@ core          pidtools/core – identification, tuning, simulation, APC  (numpy 
   the scenario, feedforward, the APC structures, the project file and the protocol. Functions take explicit
   arguments (no session state) and return plain data.
 - Expensive calls (identification, optimizations, simulations) are passed in as parameters where a frontend wants
-  to cache them – e.g. `app.tuning.suggest(..., solvers=...)`, `app.model.identify(..., fn=...)`. The web app
-  passes `st.cache_data` wrappers from `ui/cache.py`; a desktop app can use its own cache or none.
-- `i18n.T()` has no UI dependency: the web app registers a language provider (session state), a desktop app calls
+  to cache them – e.g. `app.tuning.suggest(..., solvers=...)`, `app.model.identify(..., fn=...)`. The API caches
+  results of jobs by input key (`app.jobs`).
+- `i18n.T()` has no UI dependency: the API registers a language provider (language of the request), scripts call
   `i18n.set_lang()`.
 - `app.report` and `app.plots` use Plotly (the protocol is an HTML file with Plotly charts); the rest of `app`,
   `core` and `i18n` must import without Plotly or Qt (`tests/test_app_layer.py`).
 - The project file (`app.project`) is shared – a project saved in one frontend opens in the other.
-- `pidtools/api` (FastAPI, `requirements-api.txt`) wraps the workspace for the future single UI. It listens on
-  127.0.0.1 with a token for the desktop. `openapi.json` next to it is generated
+- `pidtools/api` (FastAPI, `requirements-api.txt`) wraps the workspace for the UI. Locally and for the desktop it
+  listens on 127.0.0.1 with a token. `openapi.json` next to it is generated
   (`python -m pidtools.api --openapi pidtools/api/openapi.json`) and checked by a test.
   `api/deploy.py` adds the team mode (env `PIDTOOLS_*`): Cloudflare Access JWT or trusted-header sign-in, per-user
   workspaces and jobs, limits and access / job logs; `Dockerfile.web` packages API + UI (see `docs/deployment.md`).
@@ -52,8 +52,8 @@ core          pidtools/core – identification, tuning, simulation, APC  (numpy 
   not change. Project file version 3 = the loop records of version 2 plus `format`, `sources` (with the data used by
   loops as `sources[i].data`, SHA-256 in `data_ref`), `time_grid` and a `spec` per loop; version 1 and 2 files open
   through the migrations. A `.pidproj` written now is not read with data by the old Streamlit app in branch `streamlit` (no top-level `data`).
-- The API serves every route under `/api/v1` (the only paths in `openapi.json`); the same paths without the prefix are
-  a temporary alias for older clients (hidden from OpenAPI, removed with 4.0). New routes of E3: `/sources`,
+- The API serves every route under `/api/v1` only (paths without the prefix were removed in 4.0 beta 5). Routes of the
+  sources and loops: `/sources`,
   `/time-grid`, `/loops/{i}/mapping`, `/loops/mappings`, `/loops/suggest`, `/loops/import`, `/signals/trend`
   (min / max decimation, statistics, cursor values). Signals of the sources are addressed `source:column`.
 - `pidtools/api/sidecar.py` runs the API as a standalone program for the Tauri window (`--port 0 --token --parent-pid`,
@@ -64,8 +64,8 @@ core          pidtools/core – identification, tuning, simulation, APC  (numpy 
   `http://127.0.0.1:<port>/#token=…`, so the UI comes from the sidecar and the window has no Tauri IPC. One instance;
   `.pidproj` is associated and a double-click hands the file to the sidecar (`PUT /pending-open`), from which the UI opens it
   (older `.json` projects still open). `pidtools-desktop --smoke` is the headless self-test; CI:
-  `desktop.yml` (NSIS installer, unsigned until M24).
-- `frontend/` (React + TypeScript, Vite) is the future single UI over the API. `npm run build` writes it to
+  `desktop.yml` (NSIS installer, not code-signed).
+- `frontend/` (React + TypeScript, Vite) is the only UI over the API. `npm run build` writes it to
   `pidtools/api/ui`, which the API serves at `/`. Types come from `openapi.json`, and CI builds and tests it.
   See `frontend/README.md`.
 - Long computations for the API run as jobs (`app.jobs`): one process per job, progress, cancel, timeout and a
@@ -77,17 +77,17 @@ core          pidtools/core – identification, tuning, simulation, APC  (numpy 
 ## Web frontend (`pidtools/api`, `frontend/`)
 
 The React UI (`frontend/`, Vite) talks to the FastAPI API (`pidtools/api`, `/api/v1`); `npm run build` writes it to
-`pidtools/api/ui`, which the API serves. The browser JS shared with the Qt desktop lives in `pidtools/ui/static`
+`pidtools/api/ui`, which the API serves. The plain browser JS of the frontend lives in `frontend/src/legacy`
 (record viewer, trend, live simulation `live_engine.js` = port of `core/simulation.py`, controller engine
 `ctrl_engine.js`; checked by `tests/test_live_js.py`, `test_viewer_js.py`, `test_ctrl_engine_js.py`) and is imported
-by `frontend/` from there (no Python in `pidtools/ui` any more).
+by the React components (`pidtools/ui` no longer exists).
 
 Shared modules of the application layer: `app.frequency` (Bode, Nyquist, sensitivity), `app.closedloop`
 (identification with the loop in AUTO), `app.audit` (loop overview), `app.apc.splitrange`, `app.apc.vpc`,
-`app.apc.ratio`, `app.apc.rgan` and `app.opc` (OPC UA, read only; optional dependency `asyncua`, part of
-`requirements-desktop.txt`).
+`app.apc.ratio`, `app.apc.rgan` and `app.opc` (OPC UA, read only; dependency `asyncua` in
+`requirements-api.txt`).
 
-## Desktop frontend (`pidtools/desktop`)
+## Application state (`pidtools.app.workspace`)
 
 The state lives in the application layer, **`pidtools.app.workspace`**:
 - `Workspace` holds one loop: data, columns, ranges, identification segment, models, PIDConL block, parameter sets,
@@ -96,16 +96,9 @@ The state lives in the application layer, **`pidtools.app.workspace`**:
 - It is split by area into mixins: `data`, `ident`, `tuning`, `analysis` and `project`.
 - `workspace.loops.Project` holds the loops of a project over one data file.
 
-Both have no UI dependency. They are used by the desktop (`desktop/state.py` `LoopState` and `desktop/project.py`
-are aliases), by the golden cases and later by the API. The windows (`main.py`, `tabs/`) only read and change the
-state; identification and optimizations run in a background thread (`widgets.run_task`). Charts use
-pyqtgraph. Start: `python -m pidtools.desktop`.
-
-Every tab is a `layout.Workspace`: the main area on the left (`main` – charts, tables) and a settings panel on the
-right (`section()` adds a collapsible `layout.Section`; expanded state and panel width are stored in `QSettings`).
-Charts are `chartbox.ChartBox` (one or more plots with a shared time axis, cursor read-out, measuring cursors,
-PNG / CSV export, detachable window); `widgets.plot()` and `widgets.stack()` create them.
+Both have no UI dependency. They are used by the API (`pidtools/api`) and by the golden cases; long computations
+run as jobs (`app/jobs.py`).
 
 ## Deployment
 
-The web is one container (`Dockerfile.web`: Node builds the UI, Python 3.11 runs `pidtools.api`), see `docs/deployment.md`. The Tauri desktop (`desktop/`) packs the API as a PyInstaller sidecar (`tools/build_sidecar.py`). Desktop-only dependencies (Qt) are in `requirements-desktop.txt`.
+The web is one container (`Dockerfile.web`: Node builds the UI, Python 3.11 runs `pidtools.api`), see `docs/deployment.md`. The Tauri desktop (`desktop/`) packs the API as a PyInstaller sidecar (`tools/build_sidecar.py`). 

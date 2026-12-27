@@ -6,6 +6,7 @@ import { ApiError, rawRequest, request } from "../api/client";
 import { uploadFile } from "../data";
 import { dateLocale, useT } from "../i18n";
 import { PublicNotice } from "../deploy";
+import { UploadProgress } from "../components/UploadProgress";
 import { OpcButton } from "../tabs/OpcDialog";
 import { useSources } from "../tabs/data/sources/api";
 import { FilesCard } from "../tabs/data/sources/FilesCard";
@@ -85,7 +86,7 @@ export function StartScreen({ compact = false }: { compact?: boolean }) {
     catch (e) { setErr(e instanceof ApiError ? T(e.message) : String(e)); }
   };
   const load = (f: File | undefined) => { if (f && wid) void run(() => uploadFile(wid, f)); };
-  const openProject = (f: File | undefined) => { if (f && wid) void run(async () => rawRequest("PUT", `/workspaces/${wid}/project`, await f.arrayBuffer())); };
+  const openProject = (f: File | undefined) => { if (f && wid) void run(() => rawRequest("PUT", `/workspaces/${wid}/project`, f)); };
   const post = (path: string) => void run(() => request("POST", `/workspaces/${wid}${path}`));
   return (
     <div className="start" data-testid="start-screen">
@@ -129,6 +130,7 @@ export function StartScreen({ compact = false }: { compact?: boolean }) {
             <button type="button" className="btn" data-testid="start-demo" title={T("app_start_demo_h")} onClick={() => post("/data/demo")}>{T("app_start_demo")}</button>
             <button type="button" className="btn" data-testid="start-example-ff" title={T("app_start_ff_h")} onClick={() => post("/data/example?name=ff")}>{T("app_start_ff")}</button>
           </div>
+          <UploadProgress />
           {err && <div className="err small" role="alert">{err}</div>}
         </div>
         )}

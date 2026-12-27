@@ -33,8 +33,8 @@ All models have a dead time θ. Times are in seconds.
 | Integrating | Ki·e^(−θs) / s | level, position – the process does not settle |
 | Integrating + first order | Ki·e^(−θs) / (s·(T1·s + 1)) | level with a slow actuator or sensor |
 
-**Measured disturbances** have their own first-order-plus-dead-time model (Kd, Tp, θd) – integrating for
-integrating processes. They improve the identification (the effect of the disturbance is not confused with the
+**Measured disturbances** have their own model with the same five structures. By default the app picks the structure by
+fit; you can set it for each disturbance (*as PV* or a specific type). They improve the identification (the effect of the disturbance is not confused with the
 effect of MV) and enable feedforward design.
 
 **Choosing a model:** the simplest model with a good fit. Second order only if the fit improves clearly or the
@@ -47,6 +47,11 @@ response is markedly S-shaped. An integrating model for processes that do not se
 Parameters are found by least squares: the simulated response of the model to the measured MV (and disturbances) is
 compared with the measured PV. The dead time is searched on a grid and then refined. Options:
 
+- **Segments** – one common segment, or separate segments for the MV and each disturbance; all transfers are then fitted
+  together, each mainly from its own segments.
+- **Loop in AUTO** – when the controller moves the MV, a plain MV → PV fit is biased. The app then compares the record with
+  a simulation of the whole loop (indirect method); the controller of Set 1 must match the one in the record. Manual and
+  AUTO segments can be combined in one model.
 - **Unmeasured disturbances**
   - *none* – clean step-test data;
   - *medium* – the data are high-pass filtered before the fit; slow drift is removed, step responses remain;
@@ -58,6 +63,15 @@ compared with the measured PV. The dead time is searched on a grid and then refi
 - **Fixed parameters** – known values (e.g. dead time from the pipe length) are fixed, the rest is refitted.
 - **Uncertainty (bootstrap)** – the identification is repeated on data with resampled blocks of residuals; the spread
   of the parameters shows how precisely the model is determined. Used for robust optimization and simulation spread.
+
+**Known limits** (December 2026, tickets in [cs/audit-2026-12.md](cs/audit-2026-12.md), Czech):
+
+- **Long records in a cascade and gain scheduling:** the inner loop and the operating points are fitted on every k-th sample
+  when the record has more than 2 500 of them, and the dead time comes out larger (26 s instead of 10 s from a day at 1 s; 12 s
+  from 4 hours). Use a shorter record there. Identification on the Model tab does not have this error: the found models are
+  refined on all samples.
+- **Coarse sampling:** the dead time is overestimated by about one sample.
+- **Stiction test:** the MV–PV correlation is a hint, not a proof – confirm it with a small-step test of the valve in manual.
 
 ---
 

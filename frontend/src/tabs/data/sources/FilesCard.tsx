@@ -1,12 +1,15 @@
 // Data › Zdroje a smyčky: karta „Soubory“ – tabulka zdrojů (formát, sloupce, perioda, rozsah, časové pásmo a posun, odebrání),
 // přidání souboru (výběr i přetažení), úprava čtení, a pod ní časové pokrytí souborů se společnou mřížkou.
 import { useRef, useState } from "react";
+import { request } from "../../../api/client";
 import { Card } from "../../../components/Card";
+import { UploadProgress } from "../../../components/UploadProgress";
 import { LabelHelp, Seg } from "../../../components/Ui";
 import { useT } from "../../../i18n";
 import { useUi } from "../../../store";
+import { useUploads } from "../../../upload";
 import { fmtDuration } from "../../../components/Header";
-import { useWs } from "../../../data";
+import { useObjectEdit, useWs } from "../../../data";
 import { ManualRead, ReadStatus } from "../../DataLayout";
 import { OpcButton } from "../../OpcDialog";
 import { Commit, parse } from "./Commit";
@@ -90,7 +93,8 @@ function FileRow({ s, i, origin, patch, remove, open, toggle }: {
 /** Pruhy zdrojů proti společnému úseku + nastavení společné mřížky (překryv / sjednocení, perioda auto / ručně). */
 function Coverage({ data }: { data: Sources }) {
   const T = useT();
-  const act = useAct();
+  const wid = useUi((s) => s.wid);
+  const edit = useObjectEdit();
   const [err, setErr] = useState<string | null>(null);
   const [per, setPer] = useState<string | null>(null);
   const { sources, common, time_grid: g, origin } = data;
@@ -98,7 +102,10 @@ function Coverage({ data }: { data: Sources }) {
   const tl = timeline(sources, mode, common ?? null);
   const put = async (b: Partial<typeof g>) => {
     setErr(null);
-    try { await act("PUT", "/time-grid", { ...g, ...b }); } catch (e) { setErr(errText(e)); }
+    try {
+      await edit<Sources>(["ws", wid, "sources"], (s) => ({ ...s, time_grid: { ...s.time_grid, ...b } }),
+        async (s) => { await request("PUT", `/workspaces/${wid}/time-grid`, s.time_grid); });   // odpověď je jen mřížka
+    } catch (e) { setErr(errText(e)); }
   };
   const manual = g.period != null;
   const dates = !!tl && tl.hi - tl.lo > 86400;
@@ -179,6 +186,7 @@ export function FilesCard({ data }: { data: Sources | undefined }) {
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [over, setOver] = useState(false);
+  const busy = useUploads((s) => s.cur !== null);
   const sources = data?.sources ?? [];
   const cols = sources.reduce((n, s) => n + s.columns.length, 0);
 
@@ -200,7 +208,7 @@ export function FilesCard({ data }: { data: Sources | undefined }) {
   const isFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
 
   return (
-    <Card title={T("src_ui_files")} help="src_ui_files_h" testid="src-files" className={over ? "src-over" : ""}
+    <Card title={T("src_ui_files")} help="src_ui_files_h" testid="src-files" className={over ? "src-over" : ""} busy={busy}
       right={<>
         <span data-testid="src-count">{T("src_ui_files_count", { n: sources.length, c: cols })}</span>
         <span className="src-btns">
@@ -214,6 +222,7 @@ export function FilesCard({ data }: { data: Sources | undefined }) {
             {T("src_ui_demo")}</button>
         </span>
       </>}>
+      <UploadProgress />
       <div className="src-drop-wrap" onDragOver={(e) => { if (isFiles(e)) { e.preventDefault(); setOver(true); } }}
         onDragLeave={() => setOver(false)}
         onDrop={(e) => { if (isFiles(e)) { e.preventDefault(); setOver(false); void upload(e.dataTransfer.files); } }}>

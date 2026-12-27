@@ -12,7 +12,7 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
-from .dataio import ROWS, pair_time_columns, pairs_to_wide, parse_time, resample, row_time, time_columns, to_num
+from .dataio import ROWS, detect_column, pair_time_columns, pairs_to_wide, parse_time, resample, row_time, time_columns, to_num
 
 LAYOUTS = ("wide", "pairs", "long")
 UNITS = {"s": 1.0, "ms": 1e-3, "min": 60.0, "h": 3600.0}
@@ -36,6 +36,11 @@ def is_long(df):
     texts = [c for c in other if np.isfinite(to_num(df[c])).mean() < 0.5]
     nums = [c for c in other if c not in texts]
     return len(nums) == 1 and any(1 < df[c].nunique() <= max(50, len(df) // 20) for c in texts)
+
+
+def _parse(df, c, um, time_fmt):
+    """Čas ze sloupce `c` tabulky; automaticky rozpoznaný zápis se bere z paměti tabulky (nerozpoznává se znovu)."""
+    return parse_time(df[c], um, time_fmt, detect_column(df, c) if time_fmt == "auto" else None)
 
 
 def default_layout(df):
@@ -83,7 +88,7 @@ def signals(df, layout="wide", time_fmt="auto", unit="s", c_time=None, c_tag=Non
         c_tag = c_tag or cols[guess_col(cols, ["tag", "name", "název", "variable"])]
         c_time = c_time or cols[guess_col(cols, ["time", "čas", "cas", "timestamp"], 1)]
         c_val = c_val or cols[guess_col(cols, ["value", "hodnota", "val"], 2)]
-        v, origin = parse_time(df[c_time], um, time_fmt)
+        v, origin = _parse(df, c_time, um, time_fmt)
         tmp = pd.DataFrame({"tag": df[c_tag].astype(str), "t": v, "v": to_num(df[c_val])})
         wide = tmp.pivot_table(index="t", columns="tag", values="v", aggfunc="mean").reset_index()
         wide.columns.name = None
@@ -98,13 +103,13 @@ def signals(df, layout="wide", time_fmt="auto", unit="s", c_time=None, c_tag=Non
         if c_time is None:
             c_time = tcols[0] if tcols else cols[guess_col(cols, ["cas", "čas", "time", "datum", "date"])]
             try:
-                parsed = parse_time(df[c_time], um, time_fmt)        # zkouška = výsledek (neparsovat dvakrát)
+                parsed = _parse(df, c_time, um, time_fmt)        # zkouška = výsledek (neparsovat dvakrát)
             except ValueError:
                 c_time, note = ROWS, "rows_auto"
         if c_time == ROWS:
             sigs = [c for c in cols if c not in tcols and np.isfinite(to_num(df[c])).mean() > 0.5]
             return Signals(row_time(len(df), row_dt, um), sigs, _memo(lambda c: to_num(df[c])), None, [ROWS], note)
-        v, origin = parsed if parsed is not None else parse_time(df[c_time], um, time_fmt)
+        v, origin = parsed if parsed is not None else _parse(df, c_time, um, time_fmt)
         t0 = float(np.nanmin(v))
         sigs = [c for c in cols if c != c_time and c not in tcols]
         return Signals(v - t0, sigs, _memo(lambda c: to_num(df[c])),
