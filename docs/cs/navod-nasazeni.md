@@ -65,7 +65,6 @@ k repozitáři.
    | `TUNNEL_TOKEN` | token z bodu 1 |
    | `PIDTOOLS_AUTH` | `public` (už je vyplněno) |
    | `PIDTOOLS_TRUST_CF_IP` | `1` (už je vyplněno) |
-   | `PIDTOOLS_MAX_JOBS` | odkomentujte a nastavte stejně jako `APP_CPUS`, tj. `3` – jinak se bere počet CPU celého stroje |
 
    Do `compose.yml` nepřidávejte `ports`: aplikace věří hlavičce s IP adresou od Cloudflare, takže na ni smí jen tunel.
 6. **Spuštění:**

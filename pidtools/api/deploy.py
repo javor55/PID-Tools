@@ -49,6 +49,26 @@ def _env_bool(v):
     return str(v).strip().lower() in ("1", "true", "yes", "on")
 
 
+def cpu_limit(root="/sys/fs/cgroup"):
+    """
+    Kolik CPU smí proces využít: počet CPU stroje, v kontejneru nejvýš jeho limit (`cpus` v compose, `docker run --cpus`),
+    který `os.cpu_count()` nevidí. Zlomek se zaokrouhlí dolů, nejméně 1.
+    """
+    def read(name):
+        try:
+            with open(os.path.join(root, name), encoding="ascii") as f:
+                return f.read().split()
+        except OSError:                                        # mimo Linux nebo jiná verze cgroup
+            return []
+    n = os.cpu_count() or 1
+    quota = read("cpu.max") or read("cpu/cpu.cfs_quota_us") + read("cpu/cpu.cfs_period_us")      # cgroup v2, v1
+    try:
+        q, period = (int(x) for x in quota)
+    except ValueError:                                         # „max“ = bez limitu, nebo chybějící soubor
+        return n
+    return max(1, min(n, q // period)) if q > 0 and period > 0 else n
+
+
 @dataclass(frozen=True)
 class DeployConfig:
     auth: str = "token"                    # token (desktop) | cloudflare | header | public (bez přihlášení)
@@ -95,7 +115,7 @@ class DeployConfig:
         e = os.environ if env is None else env
         d = cls()
         if e.get("PIDTOOLS_AUTH", "").strip().lower() == "public":
-            d = replace(d, ttl=3600.0, max_workspaces=100, max_workspaces_user=3, max_jobs=max(1, os.cpu_count() or 1),
+            d = replace(d, ttl=3600.0, max_workspaces=100, max_workspaces_user=3, max_jobs=cpu_limit(),
                         max_jobs_user=2, max_upload_mb=20.0)        # veřejné výchozí hodnoty (docs/deployment.md)
 
         def num(name, default, conv=float):

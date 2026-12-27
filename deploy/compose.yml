@@ -13,7 +13,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     mem_limit: ${APP_MEM_LIMIT:-6g}
-    cpus: ${APP_CPUS:-3}
+    cpus: ${APP_CPUS:-3}              # řídí se jím i počet souběžných výpočtů (jiný počet: PIDTOOLS_MAX_JOBS v .env)
     pids_limit: ${APP_PIDS_LIMIT:-512}
     restart: unless-stopped
     healthcheck:
