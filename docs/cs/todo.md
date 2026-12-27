@@ -1,6 +1,6 @@
 # Úkoly
 
-**Před nasazením (prosinec 2026): [audit-2026-12.md](audit-2026-12.md)** – TICKET-022 … 038 s prioritami a pořadím; postup nasazení
+**Před nasazením (prosinec 2026): [audit-2026-12.md](audit-2026-12.md)** – TICKET-022 … 039 s prioritami a pořadím; postup nasazení
 je v [navod-nasazeni.md](navod-nasazeni.md).
 
 **Hlavní plán od 11. 11. 2026: [plan-v2.md](plan-v2.md)** – nové UI v2 (Data se zdroji a diagnostikou, knihovna
