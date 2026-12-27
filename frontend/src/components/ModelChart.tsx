@@ -27,7 +27,7 @@ export interface ModelChartProps {
   winMode: "common" | "inputs";
   units: { pv: string; mv: string };                       // jednotky PV a MV z nastavení smyčky
   layout: string | null;                                   // uložené rozložení (nastavení „mview“)
-  onWins: (w: WinsOut) => void;
+  onWins: (w: WinsOut) => Promise<void>;
   onMode: (mode: string) => void;
   onLayout: (layout: string) => void;
 }

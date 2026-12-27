@@ -165,7 +165,8 @@ def test_mode_switch_patches_win_mode(chart, server):
     chart.locator(f'{seg} button[data-v="inputs"]').click()
     _until(lambda: _call(server, chart, "GET", B + "/settings")["win_mode"] == "inputs")
     chart.wait_for_function("n => document.querySelectorAll('%s [data-testid=\"mw-track\"]').length === n" % M, arg=n_in)
-    assert chart.locator(f'{M} [data-testid="mw-badge"]').count() == n_in    # štítek s počtem úseků v panelu vstupu
+    # štítek s počtem úseků v panelu každého vstupu (graf se po přepnutí sestavuje ve více krocích → počkat na výsledek)
+    chart.wait_for_function("n => document.querySelectorAll('%s [data-testid=\"mw-badge\"]').length === n" % M, arg=n_in)
     assert chart.locator(f'{seg} button.on').get_attribute("data-v") == "inputs"
     chart.wait_for_selector(f'{M} [data-testid="mw-wlab"]', timeout=10000)                  # štítek úseku na liště
     assert SHOT is None or chart.locator(M).screenshot(path=os.path.join(SHOT, "modelchart-inputs.png")) is not None

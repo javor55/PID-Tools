@@ -91,12 +91,12 @@ def test_size_limit_still_applies():
 def test_event_loop_stays_free_during_processing(app, monkeypatch):
     """Pomalé zpracování souboru neblokuje server: /health i jiný prostor odpovídají hned, a to i během zpracování."""
     from pidtools.app.domain import registry as sreg
-    started = threading.Event()
+    started, release = threading.Event(), threading.Event()
     real = sreg.load
 
     def slow(kind, name, raw=None, frame=None):
         started.set()
-        time.sleep(1.0)                                        # zpracování souboru trvá (blokuje jen své vlákno)
+        release.wait(10)                                       # zpracování trvá, dokud test nezměří odezvu (blokuje jen své vlákno)
         return real(kind, name, raw, frame)
     monkeypatch.setattr("pidtools.app.workspace.sources.sreg.load", slow)
 
@@ -117,6 +117,7 @@ def test_event_loop_stays_free_during_processing(app, monkeypatch):
                 await asyncio.sleep(0.05)
             phase = (await c.get(f"{V1}/uploads/slowupload01")).json()["phase"]
             assert not up.done()                                # zpracování ještě běží, a přesto server odpovídal
+            release.set()
             r = await up
             return max(lat), phase, r.status_code
     worst, phase, status = asyncio.run(run())

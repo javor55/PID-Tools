@@ -46,8 +46,10 @@ export function ModelMain() {
   const winMode = settings.win_mode === "inputs" ? "inputs" : "common";
 
   const onWins = async (w: { mode: string; wins: Record<string, [number, number][]>; common: [number, number] }) => {
-    if (w.mode === "inputs") await request("PUT", `/workspaces/${wid}/windows`, { wins: w.wins });
-    else if (w.common) await request("PUT", `/workspaces/${wid}/range`, { a: w.common[0], b: w.common[1] });
+    try {
+      if (w.mode === "inputs") await request("PUT", `/workspaces/${wid}/windows`, { wins: w.wins });
+      else if (w.common) await request("PUT", `/workspaces/${wid}/range`, { a: w.common[0], b: w.common[1] });
+    } catch (e) { toastError(e); throw e; }                       // graf se vrátí k úsekům ze serveru
     await qc.invalidateQueries({ queryKey: ["ws", wid] });
   };
 
@@ -61,7 +63,7 @@ export function ModelMain() {
         <ModelChart ws={ws} grid={grid} curves={curves} raw={raw} windows={windows} model={model} winMode={winMode}
           units={{ pv: String(settings.u_pv ?? ""), mv: String(settings.u_mv ?? "") }}
           layout={typeof settings.mview === "string" ? settings.mview : null}
-          onWins={(w) => { onWins(w).catch(toastError); }}
+          onWins={onWins}
           onMode={(m) => { patch({ win_mode: m }).catch(() => undefined); }}
           onLayout={(l) => { patch({ mview: l }).catch(() => undefined); }} />
         <ModelTable model={model} />

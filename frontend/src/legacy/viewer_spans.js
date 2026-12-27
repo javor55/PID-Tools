@@ -216,9 +216,10 @@ export default function createSpans(H) {
       }
     });
   }
+  const chipKey = (o) => JSON.stringify([W.mode, winsOf(o).map((x) => [x.w, x.lab]), o.r && o.r.fits, H.D.dec]);
   function drawChips(P, part) {
     const r = part.o.r, list = winsOf(part.o);
-    const key = JSON.stringify([W.mode, list.map((x) => [x.w, x.lab]), r && r.fits, H.D.dec]);
+    const key = chipKey(part.o);
     if (key === part.key && part.chips.firstChild) return;   // čísla se nemění: nepřestavovat (zachová se zaostření políček)
     part.key = key;
     const ch = part.chips;
@@ -240,6 +241,8 @@ export default function createSpans(H) {
         if (isFinite(a) && isFinite(b) && b - a > step() * 3) {
           wn[0] = clamp(Math.min(a, b), 0, H.D.T);
           wn[1] = clamp(Math.max(a, b), 0, H.D.T);
+          ia.value = fmtS(wn[0]); ib.value = fmtS(wn[1]);
+          part.key = chipKey(part.o);                     // čísla už v čipu jsou: nepřestavovat, ať zaostření (Tab na druhé pole) zůstane
           H.redraw();
           send();
         } else { ia.value = fmtS(wn[0]); ib.value = fmtS(wn[1]); }

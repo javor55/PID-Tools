@@ -1452,8 +1452,8 @@ def test_loops_overview_add_switch_delete(page, server):
     page.wait_for_selector(f'[data-testid="loop-row-{n0}"][data-active="true"]', timeout=30000)
     assert page.locator(f'[data-testid="loop-health-{n0}"]').inner_text().strip()
     # výběr aktivní smyčky v záhlaví (od dvou smyček výš)
-    assert page.locator('[data-testid="loop-select"] option').count() == n0 + 1
-    assert page.locator('[data-testid="loop-select"]').input_value() == str(n0)
+    page.wait_for_function("""(n) => { const e = document.querySelector('[data-testid="loop-select"]');
+        return e && e.options.length === n + 1 && e.value === String(n); }""", arg=n0, timeout=30000)
     # přepnutí: ostatní dotazy prostoru se obnoví (smyčka v Kvalitě dat)
     page.locator(f'[data-testid="loop-activate-{act0}"]').click()
     _until(lambda: _api(server, base + "/loops", page)["active"] == act0)
@@ -1489,7 +1489,8 @@ def test_loops_overview_add_switch_delete(page, server):
     assert lp["active"] == act0 and "FI100" not in [x["name"] for x in lp["loops"]]
     page.locator('[data-sub="diag"]').click()
     page.wait_for_function("(n) => document.querySelectorAll('[data-testid=\"loops-table\"] tbody tr').length === n", arg=n0, timeout=30000)
-    assert page.locator('[data-testid="loop-select"] option').count() == n0          # výběr smyčky je v hlavičce vždy
+    # výběr smyčky je v hlavičce vždy (jiný dotaz než tabulka, může se obnovit až po ní)
+    page.wait_for_function("(n) => document.querySelectorAll('[data-testid=\"loop-select\"] option').length === n", arg=n0, timeout=30000)
     _quiet(page)
 
 
