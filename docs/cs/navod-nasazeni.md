@@ -213,6 +213,7 @@ Další případy jsou v [deploy/README.md](../../deploy/README.md), bod 7.
 
 Prosinec 2026: sestavení kontejneru (amd64), spuštění přes `compose.yml`, režimy veřejný, s hlavičkou a s tokenem,
 odmítnutí neplatného přihlášení Cloudflare, trvalý svazek po výměně kontejneru, hlášení o chybné konfiguraci a celý postup
-z kapitoly 5 ve veřejném režimu na ukázkových datech.
-**Nevyzkoušené:** sestavení pro ARM64, skutečný stroj v Oracle Cloud, tunel a Access v Cloudflare a běh workflow *Web image*.
+z kapitoly 5 ve veřejném režimu na ukázkových datech. Workflow *Web image* prošlo na GitHubu bez nahrání obrazu: sestavení
+amd64, obě zkoušky a sken Trivy.
+**Nevyzkoušené:** sestavení pro ARM64 a nahrání obrazu do balíčků, skutečný stroj v Oracle Cloud, tunel a Access v Cloudflare.
 Při prvním nasazení je proto berte jako zkoušku a adresu rozešlete až po kapitole 5.
