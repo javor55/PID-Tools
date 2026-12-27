@@ -3,7 +3,7 @@
 ## Nevydáno
 
 - **Dopravní zpoždění z dlouhých záznamů:** modely ze záznamu nad 2 500 vzorků se dopočítají na všech vzorcích. Dřív vyšlo
-  zpoždění větší (z celého dne po 1 s 14 s místo 3 s, ze 4 hodin 4 s) a navržený Gain příliš malý. Výsledky takových záznamů
+  zpoždění větší (z celého dne po 1 s 10,6 s místo 3 s, ze 4 hodin 4 s) a navržený Gain příliš malý. Výsledky takových záznamů
   se změní; nové hodnoty dostanete novou identifikací.
 - **Paralelní tvar regulátoru se záporným zesílením** neztratí integraci (vlastní profily a předvolba *ISA parallel PID*;
   PIDConL a ostatní předvolby Siemens chybu neměly).
