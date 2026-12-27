@@ -1,5 +1,8 @@
 # Úkoly
 
+**Před nasazením (prosinec 2026): [audit-2026-12.md](audit-2026-12.md)** – TICKET-022 … 038 s prioritami a pořadím; postup nasazení
+je v [navod-nasazeni.md](navod-nasazeni.md).
+
 **Hlavní plán od 11. 11. 2026: [plan-v2.md](plan-v2.md)** – nové UI v2 (Data se zdroji a diagnostikou, knihovna
 regulátorů, deník ladění) po etapách E1–E11. Body níže jsou zbytky sladění s návrhem v1 a jsou v plánu zařazené.
 
@@ -140,6 +143,7 @@ na čistém Windows bez sítě – ruční test), M27 (pilot), M28 (vypnutí sta
 - [ ] **Harrisův index v Přehledu smyček (`app/audit.py`) je vyhodnocený obráceně:** jádro počítá η = σ²_MV / σ²_e
       (blízko 1 = regulace na hranici možností), ale audit hlásí jako problém η > 0,8 (`harris_hi`) a η > 0,5 (`harris`).
       Triáž (E5) bere správně nízké η jako špatné. Sjednotit (oprava změní pořadí v přehledu smyček).
+      → TICKET-025 v [audit-2026-12.md](audit-2026-12.md).
 - [ ] **Všechny smyčky:** sloupec Ventil ukazuje surovou hodnotu stikce („stic 0.000078“) – zobrazit v % rozsahu MV
       a s textem; šrafování MAN v grafu Detailu smyčky; uložit výsledek triáže do projektu; prahy i v Nastavení ›
       Diagnostika.

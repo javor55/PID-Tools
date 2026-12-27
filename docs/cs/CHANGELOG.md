@@ -1,5 +1,20 @@
 # Změny
 
+## Nevydáno
+
+- **Webový kontejner:** `Dockerfile.web` jde zase sestavit (ve stupni s UI chyběla složka `pidtools/i18n`, kterou potřebuje
+  kontrola typů).
+- **Dokumentace:** nový [návod k nasazení](navod-nasazeni.md), příručka podle dnešních obrazovek, opravené údaje o záchranných
+  kopiích a ukládání dat, známá omezení identifikace. Nálezy z kontroly před nasazením a tickety: [audit-2026-12.md](audit-2026-12.md).
+- **Dlouhé záznamy v grafech:** Trendy, Model › Identifikace a Diagnostika už nestahují celý záznam. Načtou přehled v rozlišení
+  obrazovky (obálka min / max – špičky, skoky i saturace zůstanou vidět) a po přiblížení detail výřezu (u malého výřezu přesné
+  vzorky). Třídenní záznam se 60 signály se otevře s ~0,3 MB místo 52 MB. Kurzory, tabulka, CSV, události a analýzy počítají
+  vždy ze všech vzorků.
+- **Rychlejší nahrání velkých souborů:** soubor se posílá s ukazatelem průběhu a zpracuje se bez blokování serveru; CSV o 100 MB se
+  na zkušebním stroji načte za 1,4 s místo 3,3 s se stejným výsledkem.
+- **Lišta grafu v jednom řádku:** méně používané ovládání všech tří grafů je v nabídkách *Tažení myší*, *Zobrazení*, *Kurzory* a
+  *Export*; panel má jednu nabídku *⋯*.
+
 ## 4.0.0 beta 6 – jeden graf průběhů, jednotné tabulky modelů
 
 - **Jeden graf průběhů:** Model › Identifikace a Diagnostika používají stejný graf jako Data › Trendy (starý graf úseků

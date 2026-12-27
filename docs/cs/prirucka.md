@@ -1,11 +1,11 @@
 # Uživatelská příručka
 
-Příručka prochází aplikaci záložku po záložce. Každá záložka má navíc vlastního **průvodce** (📖 nahoře v záložce)
-s postupem, výběrem metod a kontrolním seznamem podle stavu vašeho projektu. Pojmy vysvětluje **glosář**
-v nabídce *Nápověda*.
+Příručka prochází aplikaci záložku po záložce. Každá záložka má navíc vlastního **průvodce** (tlačítko **?**
+vpravo nahoře nebo F1) s postupem, výběrem metod a kontrolním seznamem podle stavu vašeho projektu. Malé **?** u pole
+vysvětluje to pole.
 
 - [Než začnete](#než-začnete) · [Horní lišta](#horní-lišta) · [1 · Data](#1--data) · [2 · Model](#2--model) ·
-  [3 · Ladění PIDConL](#3--ladění-pidconl) · [4 · Živá simulace](#4--živá-simulace) · [5 · APC](#5--apc) ·
+  [3 · Ladění PIDConL](#3--ladění-pidconl) · [4 · APC](#4--apc) · [5 · Živá simulace](#5--živá-simulace) ·
   [6 · Projekt a report](#6--projekt-a-report) · [Časté otázky](#časté-otázky)
 
 ---
@@ -36,38 +36,40 @@ Oddělovač, desetinná čárka i kódování (UTF-8, UTF-16, windows-1250) se r
 
 ## Horní lišta
 
-- **Projekt** – označení smyčky (tag) a načtení uloženého projektu (`.pidproj`; starší `.json` se otevře také).
-- **Nápověda** – postup, glosář a informace o aplikaci.
-- **Nastavení** – jazyk (čeština / angličtina) a výška grafů. Světlý / tmavý vzhled v menu ⋮ › Settings.
-- **Datová lišta** – zdroj dat (**Soubor**, **Ukázka**, **Projekt**), souhrn dat (počet vzorků, perioda, rozsahy)
-  a přepínač smyček.
-- **Další smyčka** – přidá smyčku do projektu. Smyčky sdílejí soubor; každá má vlastní sloupce, model, ladění
-  i nastavení APC. Smyčky z jednoho exportu lze spojit do kaskády, rozvazbení nebo override.
+- **Přepínač smyček** a **+ Smyčka** – smyčky projektu; každá má vlastní sloupce, model, ladění i nastavení APC. Smyčky lze
+  spojit do kaskády, rozvazbení nebo override.
+- **Uložit** (Ctrl+S) – stáhne projekt (`.pidproj`); vedle je čas posledního uložení a **zpět / znovu** (Ctrl+Z / Ctrl+Y).
+- **Nový** – nový prázdný projekt. Uložený projekt otevřete na úvodní stránce nebo v *Projekt a report*.
+- **Nastavení** – jazyk (čeština / angličtina), světlý / tmavý vzhled, velikost písma, grafy a jednotky, výchozí hodnoty
+  nových smyček, knihovna regulátorů, deník a hlavička reportu, připojení OPC UA.
+- Řádek pod záložkami ukazuje, na čem pracujete, a doporučený **další krok**; **!** u záložky znamená, že tam něco
+  zbývá doplnit.
 
 ---
 
 ## 1 · Data
 
-1. **Sloupce a jednotky** – zkontrolujte uspořádání, formát času a předvyplněné sloupce **PV, MV, SP**.
-   Volitelně přidejte **měřené poruchy** a **polohu ventilu** (zpětné hlášení – pro diagnostiku ventilu).
-   Doplňte jednotky PV a MV. *Rozsah regulátoru NormPV / NormMV se nastavuje v Ladění.*
-2. **Náhled načtených dat** – tabulka po převzorkování, statistika a původní soubor s rozpoznanými typy.
-   **Prohlížeč záznamu** – všechny signály souboru tak, jak byly zaznamenány (bez převzorkování), pro samotnou
-   analýzu CSV (web; desktop bude následovat):
-   - **panely**: na začátku PV + SP, MV a poruchy; v seznamu vlevo jsou všechny signály – zaškrtnutím se zobrazí,
+Záložka má čtyři části:
+
+1. **Zdroje a smyčky** – přidejte jeden nebo víc souborů (tlačítkem nebo přetažením na kartu *Soubory*), zkontrolujte čas
+   a přiřaďte sloupce smyčkám: **PV, MV, SP**, volitelně **měřené poruchy (DV)**, **polohu ventilu**, režim a rozsahy PV / MV.
+   Na sloupec vpravo klikněte, nebo ho přetáhněte do smyčky. Když automatické čtení nevyjde, použijte *Ruční nastavení čtení*.
+2. **Trendy** – všechny signály tak, jak byly zaznamenány, pro samotnou analýzu záznamu:
+   - **panely**: na začátku PV + SP, MV a poruchy; v seznamu vpravo jsou všechny signály – zaškrtnutím se zobrazí,
      dál panel (nebo nový), barva a jednotka (*⋯*). **Měřítko Y** každého signálu se nastaví tlačítkem vedle něj
      (*auto*) nebo klikem na jeho osu Y: auto podle výřezu, auto z celého záznamu, nebo pevné min / max. V panelu má každý signál vlastní osu Y, nebo
      zaškrtněte **společnou osu Y**. Panely jde posouvat nahoru / dolů a tažením spodního okraje měnit jejich výšku;
    - **zoom X a Y nezávisle**: kolečko = čas, **Shift + kolečko** = Y panelu, kolečko nad osou Y = jen ta osa;
-     tažení = posun času (**Shift** = posun Y), tažení osy Y = posun té osy; **Zoom ⬚ / X / Y** = výběr myší;
-     dvojklik = celý čas a automatické Y; **Zpět / Vpřed** (Backspace) prochází historii zoomu; lišta pod časovou
+     tažení = posun času (**Shift** = posun Y), tažení osy Y = posun té osy; první nabídka lišty grafu (**Posun ▾**) přepne
+     myš na **Zoom ⬚ / X / Y**; dvojklik = celý čas a automatické Y; **↶ / ↷** (Backspace) prochází historii zoomu; lišta pod časovou
      osou je přehled celého záznamu (rámeček jde táhnout);
-   - **Auto Y** podle výřezu nebo celého záznamu; **Průběh** jako čára nebo schody (držené hodnoty); při velkém
+   - **Zobrazení ▾**: **Automatické Y** podle výřezu nebo celého záznamu; **Křivka** jako čára nebo schody (držené hodnoty); při velkém
      přiblížení se vzorky kreslí jako body;
-   - **kurzory** jako na osciloskopu: C1 / C2 (tažení, klik přesune nejbližší, ← / → = o vzorek) s časy, Δt, 1/Δt
-     a pro každý signál hodnotami, Δ, Δ/Δt a min / max / průměrem / σ mezi kurzory; **vodorovné kurzory** H1 / H2
-     pro zvolený signál (klik na jeho název) s ΔH;
-   - **tabulka** hodnot výřezu (klik na řádek = C1), **CSV** výřezu nebo úseku mezi kurzory;
+   - **Kurzory ▾**: časové **A / B** (tažení; klik přesune A, Shift+klik B, ← / → = o vzorek) s časy, Δt, 1/Δt a pro každý
+     signál hodnotami, Δ, Δ/Δt a min / max / průměrem / σ mezi nimi; hodnotové **Y₁ / Y₂** pro zvolený signál
+     (Alt+klik) s ΔY;
+   - **tabulka** hodnot výřezu (*Zobrazení ▾*); **Export ▾**: CSV výřezu nebo mezi kurzory, PNG;
+   - dlouhé záznamy se kreslí jako obálka (min / max) a po přiblížení v přesných vzorcích; lišta grafu říká, co vidíte;
    - **vypočtené signály** (*+ ƒ Vypočtený signál* v seznamu): vzorec nad ostatními signály, např. `SP - PV`,
      `lag(TT101, 30)` nebo `avg([FT 1], 60)` – operátory, `abs`, `min`, `max`, `clip`, `if`, filtr `lag`, klouzavý
      průměr `avg`, derivace `der`, `diff`, integrál `integ`, `delay`, čas `t`. Vypočtený signál funguje jako ostatní
@@ -75,7 +77,7 @@ Oddělovač, desetinná čárka i kódování (UTF-8, UTF-16, windows-1250) se r
    - **Analýza** pod grafem:
      - **Události** – nalezené automaticky a označené v grafu: skoky MV, SP a poruch, změny stavových signálů (pár
        hodnot, např. režim), MV na 0 / 100 %, živý signál, který se přestal měnit, výpadky dat; klik na řádek nebo
-       *Předchozí / Další událost* v nabídce tažení myší v liště přejde na událost;
+       *Předchozí / Další událost* v první nabídce lišty grafu přejde na událost;
      - **Odezva na skok** mezi kurzory (*Najít další skok* je umístí): zesílení K, dopravní zpoždění θ a časová
        konstanta T (dvoubodová metoda), doba náběhu, překmit, doba ustálení; u integračního procesu integrační zesílení;
      - **Korelace** cíle (PV) se všemi ostatními signály ve výřezu nebo mezi kurzory: nejsilnější korelace a její
@@ -86,11 +88,12 @@ Oddělovač, desetinná čárka i kódování (UTF-8, UTF-16, windows-1250) se r
      - **Srovnání úseků** – několik úseků (výřez nebo mezi kurzory) přes sebe od začátku, volitelně jako Δ od
        počáteční hodnoty;
    - rozložení (panely, barvy, měřítka, kurzory, vypočtené signály, nastavení analýz) se ukládá do projektu.
-3. **Úsek pro identifikaci** – společný úsek, nebo úseky podle vstupů (MV a každá porucha vlastní); táhly v grafu
-   nebo zadáním čísel (web i desktop stejně).
-4. **Kontrola kvality dat** – počet, směr a rozestup skoků, ustálení po posledním skoku, poměr signál/šum,
-   komprese historianu, vzorkování, MV na limitu, rampa SP. Každé varování říká, co s tím.
-5. **Diagnostika provozu** (spodní část záložky) – na zvoleném úseku provozu:
+   *Úsek pro identifikaci se vybírá v záložce Model.*
+3. **Kvalita dat** – hodí se záznam k identifikaci: verdikt, kontroly s radou (počet, směr a rozestup skoků, ustálení po
+   posledním skoku, poměr signál/šum, komprese historianu, vzorkování, MV na limitu, rampa SP), statistika, jednotky
+   a rozsahy, navržené úseky a tabulka dat.
+4. **Diagnostika** – *Všechny smyčky* seřadí smyčky a řekne, co udělat první (ladit, ventil, gain scheduling, víc dat);
+   *Detail smyčky* ukáže na zvoleném úseku provozu:
    - **výkon smyčky**: směrodatná odchylka a IAE regulační odchylky, pohyb a reverzace MV, čas na limitu,
      Harrisův index (jak daleko je smyčka od teoretického minima rozptylu);
    - **oscilace** (perioda, pravidelnost) a **stikce ventilu** (vzájemná korelace MV–PV, fázový graf);
@@ -102,6 +105,11 @@ Oddělovač, desetinná čárka i kódování (UTF-8, UTF-16, windows-1250) se r
 ---
 
 ## 2 · Model
+
+Části: **Identifikace**, **Validace**, **Rezidua a nejistota**.
+
+**Úsek pro identifikaci** – společný úsek, nebo úseky podle vstupů (MV a každá porucha vlastní); táhly v grafu nebo
+zadáním čísel.
 
 1. **Data pro identifikaci** (nad tlačítkem *Identifikovat*): *Automaticky podle záznamu* (výchozí) rozpozná, kdy MV
    mění člověk (ručně, MAN – skoky) a kdy regulátor (AUTO – MV sleduje odchylku), a ukáže podíl AUTO v úseku.
@@ -151,7 +159,7 @@ Změna rozsahu regulátoru model jen přepočítá.
 4. **Sady parametrů** – **Set 1** = současné parametry z faceplatu (srovnání), **Set 2** = nový návrh
    (tlačítkem *Zapsat do Set 2*). Tabulka robustnosti: Ms, GM, PM, šum MV, případně nejhorší Ms přes nejistotu
    modelu.
-5. **Porovnání všech metod** (rozbalovací) – všechny metody vedle sebe s Ms a IAE; výběr lze zapsat do sady.
+5. **Porovnání všech metod** (pohled *Všechny metody*) – všechny metody vedle sebe s Ms a IAE; výběr lze zapsat do sady.
 6. **Scénář simulace** – vlastní události (skok, rampa, sinus, pulzy, šum na SP, vstup procesu, PV nebo měřenou
    poruchu) nebo **přehrání naměřených poruch**. Proces a ventil v simulaci: stikce, charakteristika ventilu
    po pásmech, šum PV. Volitelně citlivost na chybu modelu, rozptyl přes nejistotu modelu a **porovnání bez
@@ -162,21 +170,7 @@ Dopředná vazba se nastavuje v APC; v Ladění je jen stav a promítá se do v�
 
 ---
 
-## 4 · Živá simulace
-
-Smyčka běží přímo v prohlížeči – změny se projeví okamžitě.
-
-- režim **Auto / Ruční**, změna SP, ruční MV, zrychlení 1–500×;
-- **porovnání sad** (Set 1 vs. Set 2 současně), zápis upravených parametrů zpět do sad;
-- **poruchy**: skok, rampa, sinus, náhodná, pulz – na vstupu nebo výstupu procesu;
-- **měření**: šum PV a filtr;
-- **změna procesu** (K, T, θ, stikce) – jak smyčka snese chybu modelu;
-- ukazatele od poslední události (IAE, max. odchylka, překmit, doba ustálení, pohyb MV), délka okna,
-  události v grafu, export CSV / PNG.
-
----
-
-## 5 · APC
+## 4 · APC
 
 Nahoře je **doporučení** podle modelů a vazeb mezi smyčkami projektu. Každá struktura má průvodce
 (*kdy použít a kdy ne, příklady, kontrolní seznam, implementace v PCS 7*), simulaci přínosu a hodnoty pro
@@ -193,10 +187,26 @@ Nahoře je **doporučení** podle modelů a vazeb mezi smyčkami projektu. Každ
 
 ---
 
+## 5 · Živá simulace
+
+Smyčka běží přímo v prohlížeči – změny se projeví okamžitě.
+
+- režim **Auto / Ruční**, změna SP, ruční MV, rychlost 1 / 10 / 50 / 200×;
+- **porovnání sad** (Set 1 vs. Set 2 současně), zápis upravených parametrů zpět do sad;
+- **poruchy**: skok, rampa, sinus, náhodná, pulz – na vstupu nebo výstupu procesu;
+- **měření**: šum PV a filtr;
+- **změna procesu** (K, T, θ, stikce) – jak smyčka snese chybu modelu;
+- ukazatele od poslední události (IAE, max. odchylka, překmit, doba ustálení, pohyb MV), délka okna,
+  události v grafu, export CSV / PNG.
+
+---
+
 ## 6 · Projekt a report
 
-- **Projekt** – uloží všechny smyčky, modely, ladění a nastavení APC, volitelně i data (soubor `.pidproj`, obsah JSON). Načtete ho
-  v horní liště *Projekt*.
+- **Projekt** – uloží všechny smyčky, modely, ladění a nastavení APC, volitelně i data (soubor `.pidproj`, obsah JSON). Otevřete ho
+  tady nebo na úvodní stránce; starší `.json` se otevřou také.
+- **Deník ladění** – snímky smyčky se stavem a poznámkami, porovnání a návrat k dřívějšímu stavu.
+- **Smyčky** – přehled všech smyček s hromadnou identifikací, laděním a exportem.
 - **Protokol z ladění** – zařízení, autor, stav, komentář, výběr sekcí (model, ladění, odezva, APC, podpisy);
   grafy vložené (funguje offline) nebo z internetu (menší soubor). Stáhne se jako HTML; do PDF přes *Tisk › Uložit
   jako PDF*.
@@ -214,7 +224,7 @@ jednotkách; rozsah určuje, jak se přepočítá Gain.
 **Proč je Set 1 „nestabilní“?** Set 1 má být současné nastavení z faceplatu. Dokud obsahuje výchozí zástupné
 hodnoty, aplikace vás na to upozorní.
 
-**Mám víc smyček v jednom exportu.** Přidejte je tlačítkem *Další smyčka*; každá si vybere své sloupce.
+**Mám víc smyček v jednom exportu.** Přidejte je tlačítkem *+ Smyčka*; každá si vybere své sloupce.
 
 **Ladí se regulátor jinak, když použiji dopřednou vazbu?** Ne. Dopředná vazba nemění stabilitu smyčky – regulátor
 se ladí normálně a dopředná vazba se navrhuje až potom.

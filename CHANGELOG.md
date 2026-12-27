@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Web container:** `Dockerfile.web` can be built again (the UI stage lacked `pidtools/i18n`, needed by the type check).
+- **Documentation:** new step-by-step deployment guide ([docs/cs/navod-nasazeni.md](docs/cs/navod-nasazeni.md), Czech), user
+  guide updated to the current screens, corrected facts about recovery copies and stored data, known limits of the
+  identification. Findings of the pre-deployment review with tickets: [docs/cs/audit-2026-12.md](docs/cs/audit-2026-12.md).
+- **Faster upload of large files:** the file is sent with a progress bar and processed without blocking the server; a 100 MB
+  CSV is read in 1.4 s instead of 3.3 s on the test machine, with the same result.
+- **Chart bar in one row:** less used controls of all three charts moved to the menus *Mouse drag*, *View*, *Cursors* and
+  *Export*; each panel has one menu *⋯*.
 - **Long records in time-series charts:** Trends, Model › Identification and Diagnostics no longer download the whole record.
   They load an overview of the whole record at screen resolution (min / max envelope per pixel – spikes, steps and saturation
   stay visible) and, after zoom or pan, the detail of the visible window (exact samples when the window holds few of them).

@@ -32,8 +32,8 @@ Všechny modely mají dopravní zpoždění θ (mrtvý čas). Časy jsou v sekun
 | Integrační | Ki·e^(−θs) / s | hladina, poloha – proces se neustálí |
 | Integrační + 1. řád | Ki·e^(−θs) / (s·(T1·s + 1)) | hladina s pomalým akčním členem nebo čidlem |
 
-**Měřené poruchy** mají vlastní model 1. řádu se zpožděním (Kd, Tp, θd) – u integračních procesů integrační.
-Zlepšují identifikaci (vliv poruchy se neplete s vlivem MV) a umožňují návrh dopředné vazby.
+**Měřené poruchy** mají vlastní model se stejnými pěti strukturami. Ve výchozím nastavení strukturu vybere aplikace podle
+shody; u každé poruchy ji jde zvolit (*podle PV* nebo konkrétní typ). Zlepšují identifikaci (vliv poruchy se neplete s vlivem MV) a umožňují návrh dopředné vazby.
 
 **Volba modelu:** nejjednodušší model s dobrou shodou. 2. řád jen tehdy, když se zřetelně zlepší shoda nebo je
 odezva výrazně tvaru „S“. Integrační model pro procesy, které se při konstantním MV neustálí.
@@ -45,6 +45,11 @@ odezva výrazně tvaru „S“. Integrační model pro procesy, které se při k
 Parametry se hledají metodou nejmenších čtverců: simulovaná odezva modelu na naměřené MV (a poruchy) se porovnává
 s naměřenou PV. Dopravní zpoždění se prohledává po krocích a pak upřesňuje. Volby:
 
+- **Úseky** – jeden společný, nebo vlastní pro MV a každou poruchu; všechny přenosy se pak fitují najednou, každý hlavně
+  ze svých úseků.
+- **Smyčka v AUTO** – když MV mění regulátor, je prostý fit MV → PV zkreslený. Aplikace pak porovnává záznam se simulací
+  celé smyčky (nepřímá metoda); regulátor v Set 1 musí odpovídat tomu v záznamu. Ruční úseky a úseky v AUTO jde
+  spojit do jednoho modelu.
 - **Neměřené poruchy**
   - *žádné* – čistá data ze skokového testu;
   - *střední* – data se před fitem filtrují horní propustí; pomalý drift se odstraní, odezvy na skoky zůstanou;
@@ -56,6 +61,14 @@ s naměřenou PV. Dopravní zpoždění se prohledává po krocích a pak upřes
 - **Zafixované parametry** – známé hodnoty (např. zpoždění z délky potrubí) se zafixují, zbytek se dofituje.
 - **Nejistota (bootstrap)** – identifikace se opakuje na datech s přeskládanými bloky reziduí; rozptyl parametrů ukazuje,
   jak přesně je model určen. Použije se pro robustní optimalizaci a rozptyl simulací.
+
+**Známá omezení** (prosinec 2026, tickety v [audit-2026-12.md](audit-2026-12.md)):
+
+- **Dlouhé záznamy:** ve společném úseku nad 2 500 vzorků se fituje jen každý k-tý vzorek a dopravní zpoždění vyjde větší,
+  i když FIT zůstane vysoký (proces T 8 s, θ 3 s po 1 s: ze 4 hodin 4,6 s, z celého dne 14 s). Navržený Gain je pak zbytečně
+  opatrný. Vyberte jen část se skoky MV, nebo použijte úseky *Podle vstupů*.
+- **Hrubé vzorkování:** zpoždění vychází asi o jeden vzorek větší.
+- **Test stikce:** korelace MV–PV je podnět, ne důkaz – ověřte ho malými kroky ventilu v ručním režimu.
 
 ---
 

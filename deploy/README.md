@@ -1,5 +1,8 @@
 # Nasazení veřejné instance PID Tools (Oracle Cloud Free Tier + Cloudflare Tunnel)
 
+> Celý postup včetně přípravy, kontroly po nasazení, webu pro tým a desktopu: [docs/cs/navod-nasazeni.md](../docs/cs/navod-nasazeni.md).
+> Tento soubor popisuje podrobně stroj, tunel a provoz.
+
 Návod krok za krokem. Výsledek: `https://pidtools.<vase-domena>` běží na ARM64 VM v Oracle Cloud, bez otevřených
 portů (provoz jde přes Cloudflare Tunnel), a sám se aktualizuje po každém pushi do větve `deploy`.
 
@@ -50,7 +53,7 @@ aplikace (limity veřejného režimu apod.) jsou v [docs/deployment.md](../docs/
 
 ## 3. GitHub: větev `deploy` a obraz
 
-1. Vytvořte větev `deploy` z `main` a pushněte ji:
+1. Vytvořte větev `deploy` z aktuálního `main` (změny k nasazení už musí být sloučené) a pushněte ji:
    ```bash
    git switch -c deploy main && git push -u origin deploy
    ```
@@ -71,7 +74,7 @@ aplikace (limity veřejného režimu apod.) jsou v [docs/deployment.md](../docs/
 git clone --depth 1 --filter=blob:none --sparse --branch deploy https://github.com/javor55/PID-Tools.git
 cd PID-Tools && git sparse-checkout set deploy && cd deploy
 cp .env.example .env
-nano .env                     # doplňte TUNNEL_TOKEN (případně limity)
+nano .env                     # doplňte TUNNEL_TOKEN a PIDTOOLS_MAX_JOBS = APP_CPUS (3), případně limity
 docker compose up -d
 docker compose ps             # app by měla být "healthy", cloudflared "running"
 docker compose logs -f        # Ctrl+C ukončí výpis

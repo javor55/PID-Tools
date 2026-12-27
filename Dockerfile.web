@@ -1,7 +1,7 @@
 # PID Tools web for a team (API + built React UI in one container) – docs/deployment.md
 #   docker build -f Dockerfile.web -t pid-tools-web .
 #   docker run -d -p 8080:8080 -e PIDTOOLS_AUTH=cloudflare -e PIDTOOLS_CF_TEAM=<team> -e PIDTOOLS_CF_AUD=<aud> pid-tools-web
-# (the Streamlit image is still `Dockerfile`; this one replaces it when the old web app is removed – milestone M28)
+# (the Streamlit web app lives on the branch `streamlit` and has no image here)
 
 # ---- 1. frontend build (Node only here, not in the runtime image)
 FROM node:24-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS ui
@@ -9,6 +9,8 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npx -y npm@11.21.0 ci
 COPY frontend ./
+# `tsc -b` also type-checks frontend/tests, which import the texts
+COPY pidtools/i18n /src/pidtools/i18n
 # vite writes to ../pidtools/api/ui (= /src/pidtools/api/ui)
 RUN npm run build
 

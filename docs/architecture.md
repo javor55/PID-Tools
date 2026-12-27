@@ -3,8 +3,8 @@
 PID Tools is split into three layers. The aim is that the same computations and the same workflow can be used
 by more than one frontend – today the React web UI over the FastAPI API (also the Tauri desktop window for engineering stations). The former Qt desktop (`pidtools/desktop`) was removed (TICKET-010). The old Streamlit web app was removed from `main` (M28) and lives on in the branch `streamlit`.
 
-A plan to replace both frontends with one TypeScript UI over a Python API (web and fully offline desktop) is in
-[docs/cs/plan-jednotne-ui.md](cs/plan-jednotne-ui.md) (Czech), milestones in [docs/cs/milniky.md](cs/milniky.md).
+The history of the move to one UI over the Python API is in [docs/cs/plan-jednotne-ui.md](cs/plan-jednotne-ui.md) and
+[docs/cs/milniky.md](cs/milniky.md) (Czech).
 
 ```
 frontend   pidtools/api + frontend/ (FastAPI + React; Tauri window in desktop/)
@@ -23,15 +23,15 @@ core          pidtools/core – identification, tuning, simulation, APC  (numpy 
   the scenario, feedforward, the APC structures, the project file and the protocol. Functions take explicit
   arguments (no session state) and return plain data.
 - Expensive calls (identification, optimizations, simulations) are passed in as parameters where a frontend wants
-  to cache them – e.g. `app.tuning.suggest(..., solvers=...)`, `app.model.identify(..., fn=...)`. The web app
-  passes `st.cache_data` wrappers from `ui/cache.py`; a desktop app can use its own cache or none.
-- `i18n.T()` has no UI dependency: the web app registers a language provider (session state), a desktop app calls
+  to cache them – e.g. `app.tuning.suggest(..., solvers=...)`, `app.model.identify(..., fn=...)`. The API caches
+  results of jobs by input key (`app.jobs`).
+- `i18n.T()` has no UI dependency: the API registers a language provider (language of the request), scripts call
   `i18n.set_lang()`.
 - `app.report` and `app.plots` use Plotly (the protocol is an HTML file with Plotly charts); the rest of `app`,
   `core` and `i18n` must import without Plotly or Qt (`tests/test_app_layer.py`).
 - The project file (`app.project`) is shared – a project saved in one frontend opens in the other.
-- `pidtools/api` (FastAPI, `requirements-api.txt`) wraps the workspace for the future single UI. It listens on
-  127.0.0.1 with a token for the desktop. `openapi.json` next to it is generated
+- `pidtools/api` (FastAPI, `requirements-api.txt`) wraps the workspace for the UI. Locally and for the desktop it
+  listens on 127.0.0.1 with a token. `openapi.json` next to it is generated
   (`python -m pidtools.api --openapi pidtools/api/openapi.json`) and checked by a test.
   `api/deploy.py` adds the team mode (env `PIDTOOLS_*`): Cloudflare Access JWT or trusted-header sign-in, per-user
   workspaces and jobs, limits and access / job logs; `Dockerfile.web` packages API + UI (see `docs/deployment.md`).
@@ -52,8 +52,8 @@ core          pidtools/core – identification, tuning, simulation, APC  (numpy 
   not change. Project file version 3 = the loop records of version 2 plus `format`, `sources` (with the data used by
   loops as `sources[i].data`, SHA-256 in `data_ref`), `time_grid` and a `spec` per loop; version 1 and 2 files open
   through the migrations. A `.pidproj` written now is not read with data by the old Streamlit app in branch `streamlit` (no top-level `data`).
-- The API serves every route under `/api/v1` (the only paths in `openapi.json`); the same paths without the prefix are
-  a temporary alias for older clients (hidden from OpenAPI, removed with 4.0). New routes of E3: `/sources`,
+- The API serves every route under `/api/v1` only (paths without the prefix were removed in 4.0 beta 5). Routes of the
+  sources and loops: `/sources`,
   `/time-grid`, `/loops/{i}/mapping`, `/loops/mappings`, `/loops/suggest`, `/loops/import`, `/signals/trend`
   (min / max decimation, statistics, cursor values). Signals of the sources are addressed `source:column`.
 - `pidtools/api/sidecar.py` runs the API as a standalone program for the Tauri window (`--port 0 --token --parent-pid`,
@@ -64,8 +64,8 @@ core          pidtools/core – identification, tuning, simulation, APC  (numpy 
   `http://127.0.0.1:<port>/#token=…`, so the UI comes from the sidecar and the window has no Tauri IPC. One instance;
   `.pidproj` is associated and a double-click hands the file to the sidecar (`PUT /pending-open`), from which the UI opens it
   (older `.json` projects still open). `pidtools-desktop --smoke` is the headless self-test; CI:
-  `desktop.yml` (NSIS installer, unsigned until M24).
-- `frontend/` (React + TypeScript, Vite) is the future single UI over the API. `npm run build` writes it to
+  `desktop.yml` (NSIS installer, not code-signed).
+- `frontend/` (React + TypeScript, Vite) is the only UI over the API. `npm run build` writes it to
   `pidtools/api/ui`, which the API serves at `/`. Types come from `openapi.json`, and CI builds and tests it.
   See `frontend/README.md`.
 - Long computations for the API run as jobs (`app.jobs`): one process per job, progress, cancel, timeout and a
@@ -84,8 +84,8 @@ by the React components (`pidtools/ui` no longer exists).
 
 Shared modules of the application layer: `app.frequency` (Bode, Nyquist, sensitivity), `app.closedloop`
 (identification with the loop in AUTO), `app.audit` (loop overview), `app.apc.splitrange`, `app.apc.vpc`,
-`app.apc.ratio`, `app.apc.rgan` and `app.opc` (OPC UA, read only; optional dependency `asyncua`, part of
-`requirements-dev.txt`, tests only).
+`app.apc.ratio`, `app.apc.rgan` and `app.opc` (OPC UA, read only; dependency `asyncua` in
+`requirements-api.txt`).
 
 ## Application state (`pidtools.app.workspace`)
 

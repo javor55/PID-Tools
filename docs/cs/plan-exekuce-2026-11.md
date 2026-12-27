@@ -57,9 +57,8 @@ test: smoke test obalu (`--smoke`) ověří, že po změně a ukončení existuj
 
 Úkoly běží po jednom (nebo po dvou nad různými soubory) přímo v integrační větvi; každý hotový úkol se hned pushuje.
 
-Otevřené k rozhodnutí: `asyncua` (OPC UA) není v `requirements-api.txt`, takže vydávaný desktop i webový obraz se
-staví bez něj a čtení z OPC UA v nich není dostupné (`/opc/available` vrací `false`). Přidat do
-`requirements-api.txt`?
+Rozhodnuto: `asyncua` (OPC UA) je v `requirements-api.txt`, čtení z OPC UA tedy funguje v desktopu i v týmovém webu; ve veřejném
+režimu je vypnuté.
 
 ## Vlna 0 – mechanické změny napříč repozitářem (nic jiného neběží)
 

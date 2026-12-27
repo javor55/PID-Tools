@@ -4,12 +4,17 @@ PID Tools běží jako webová aplikace (API FastAPI + UI v Reactu, `python -m p
 nebo jako desktopová aplikace (okno pro inženýrské stanice). Obě používají stejné výpočty a stejné projektové soubory.
 Původní web ve Streamlitu byl z `main` odstraněn (milník M28) a žije dál ve větvi **`streamlit`**.
 
+> **Chcete nasadit krok za krokem? [Návod k nasazení](navod-nasazeni.md)** – veřejný web, web pro tým i desktop, od hotového
+> kódu po kontrolu, aktualizace a návrat k předchozí verzi. Tato stránka je přehled a podrobnosti.
+
 | Způsob | Pro koho | Data |
 |---|---|---|
 | **Veřejná instance Streamlitu** (stará aplikace, větev `streamlit`) | rychlé vyzkoušení, ukázková a necitlivá data | odcházejí na cizí server |
 | **Lokálně na PC** | jednotlivý inženýr | zůstávají na vlastním PC |
-| **Offline PC / inženýrská stanice** (přenosný balíček přes USB, desktop) | PC bez internetu, inženýrské stanice PCS 7 | zůstávají na PC |
+| **Offline PC / inženýrská stanice** (instalátor desktopové aplikace přes USB) | PC bez internetu, inženýrské stanice PCS 7 | zůstávají na PC |
 | **Interní server / lokální web** (`python -m pidtools.api`) | tým / firma | zůstávají ve firemní síti |
+| **Web pro tým** – jeden kontejner, přihlášení přes Cloudflare Access | tým / firma | zůstávají na vašem serveru |
+| **Veřejný režim** – stejný kontejner bez přihlášení, na serveru se nic neukládá | veřejná ukázka | jen v paměti po dobu relace |
 
 ---
 
@@ -23,20 +28,24 @@ Než tam nahrajete provozní data, ověřte, že to pravidla vaší firmy dovolu
 
 ## Lokálně na PC
 
-Nainstalujte [Python 3.11](https://www.python.org/downloads/) a Node.js, pak:
+Nainstalujte [Python 3.11](https://www.python.org/downloads/) a [Node.js](https://nodejs.org/) 22.12 nebo novější, pak ve složce
+repozitáře:
 ```bash
 python -m venv .venv && source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-api.txt
 npm --prefix frontend ci && npm --prefix frontend run build   # sestaví pidtools/api/ui
-python -m pidtools.api                                     # vypíše adresu s tokenem; --port, --host
+python -m pidtools.api                                     # vypíše: token <náhodný>; --port, --host, --token
 ```
+V prohlížeči otevřete `http://127.0.0.1:8765/#token=<vypsaný token>`.
+
 Ve firemní síti s proxy nastavte pro pip proxy (`pip config set global.proxy http://proxy:port`) nebo si
 nechte knihovny nainstalovat správcem.
 
 ## Offline PC a inženýrská stanice (USB)
 
-Pro PC bez internetu je instalátor desktopové aplikace pro **Windows (x64)** (okno Tauri s přibaleným API, bez
-prohlížeče a bez síťového portu). Obsahuje vše potřebné; nejsou potřeba práva správce. Stáhněte jej na PC s internetem
+Pro PC bez internetu je instalátor desktopové aplikace pro **Windows (x64)** (okno Tauri s přibaleným API;
+prohlížeč není potřeba, API naslouchá jen na 127.0.0.1 téhož PC). Obsahuje vše potřebné; nejsou potřeba práva
+správce. Stáhněte jej na PC s internetem
 z **Releases** repozitáře na GitHubu nebo z posledního běhu workflow *Desktop (Windows)* (záložka *Actions* › běh ›
 *Artifacts*).
 
@@ -79,6 +88,11 @@ docker run -d --name pid-tools-web --restart unless-stopped -p 127.0.0.1:8080:80
 - Limity: `PIDTOOLS_MAX_WORKSPACES_USER` (5), `PIDTOOLS_MAX_JOBS_USER` (2), `PIDTOOLS_MAX_JOBS` (2),
   `PIDTOOLS_MAX_UPLOAD_MB` (100), `PIDTOOLS_WORKSPACE_TTL` (3600 s nečinnosti), `PIDTOOLS_LOG_LEVEL` (INFO).
 - Logy (`docker logs`): řádek na požadavek s uživatelem, metodou, cestou, stavem a trváním, a začátek a konec úloh.
+- **Trvalé úložiště:** nastavení aplikace a **záchranné kopie projektů včetně dat** se ukládají podle uživatele do
+  `PIDTOOLS_CONFIG_DIR` a `PIDTOOLS_DATA_DIR`, v obrazu pod `/tmp`, takže s kontejnerem zmizí (knihovna regulátorů je
+  v týmovém režimu jen ke čtení). Pro zachování přidejte
+  `-v pidtools-data:/home/pidtools -e PIDTOOLS_CONFIG_DIR=/home/pidtools/config -e PIDTOOLS_DATA_DIR=/home/pidtools/data`
+  (do jiné složky uživatel kontejneru nezapíše). Svazek pak obsahuje provozní data, podle toho ho chraňte.
 - Běží jeden proces (prostory a úlohy jsou v paměti): po restartu je nutné projekt znovu otevřít, proto uživatelé
   průběžně ukládají projekt.
 
@@ -86,6 +100,7 @@ docker run -d --name pid-tools-web --restart unless-stopped -p 127.0.0.1:8080:80
 krokem, `compose.yml` a `.env.example` jsou ve složce [`deploy/`](../../deploy/README.md). Obraz
 `ghcr.io/javor55/pid-tools` (amd64 + arm64) staví workflow *Web image* při pushi do větve `deploy`; systemd časovač na VM (`deploy/install-update-timer.sh`)
 jej do 5 minut nasadí.
+
 ## Veřejný režim (bez přihlášení)
 
 `PIDTOOLS_AUTH=public` spustí stejný kontejner **bez přihlášení pro kohokoli** – pro ukázkovou / zkušební instanci za
@@ -98,7 +113,8 @@ Cloudflare Tunnelem na malém VM. Využívá týmový režim (prostory a úlohy 
   `PIDTOOLS_SESSION_TTL` s nečinnosti (7200) se relace zruší i s prostory, úlohami a nastavením. Zápis s cizím `Origin` = 403.
   Pro místní zkoušku přes http: `PIDTOOLS_COOKIE_SECURE=0`.
 - **Limity (výchozí):** `PIDTOOLS_MAX_UPLOAD_MB` 20, `PIDTOOLS_MAX_WORKSPACES_USER` 3, `PIDTOOLS_MAX_JOBS_USER` 2
-  (429), `PIDTOOLS_MAX_JOBS` = počet CPU, `PIDTOOLS_MAX_QUEUE` 4 (celkem čekajících úloh; plno = 503),
+  (429), `PIDTOOLS_MAX_JOBS` = počet CPU hostitele (limit CPU kontejneru se nebere
+  v úvahu, nastavte stejné číslo), `PIDTOOLS_MAX_QUEUE` 4 (celkem čekajících úloh; plno = 503),
   `PIDTOOLS_MAX_SESSIONS` 200 (plno = 503), `PIDTOOLS_RATE_LIMIT` 300 požadavků / min a IP, `PIDTOOLS_RATE_UPLOAD` 10
   nahrání a spuštění úloh / min a IP, `PIDTOOLS_WORKSPACE_TTL` 3600.
 - **IP klienta:** za tunelem nastavte `PIDTOOLS_TRUST_CF_IP=1` (IP z `CF-Connecting-IP`) a port kontejneru
@@ -118,9 +134,12 @@ výpisu volání a cest.
 
 ## Data a soukromí
 
-- Nahraná data se zpracovávají jen v paměti serveru po dobu relace (a v mezipaměti výpočtů); aplikace nic
-  nezapisuje na disk a nevolá žádné externí služby.
-- Webová aplikace rozpracovanou práci neukládá – uživatel si ji uloží jako projekt (soubor `.pidproj`, obsah JSON).
+- Nahraná data se zpracovávají v paměti serveru a neposílají se žádné externí službě.
+- **Záchranná kopie:** lokálně, na desktopu a v týmovém režimu aplikace každou minutu (*Nastavení › Obecné*) uloží
+  neuloženou práci jako projekt **včetně dat** do složky uživatelských dat (Windows `%LOCALAPPDATA%\pidtools`, Linux
+  `~/.local/share/pidtools`, nebo `PIDTOOLS_DATA_DIR`), spolu s kopiemi nedávných projektů. Ve **veřejném režimu se na disk
+  nezapisuje nic**.
+- Trvale se práce uloží jen jako projekt (soubor `.pidproj`, obsah JSON).
 - Projekt (JSON) a protokol (HTML) se stahují do počítače uživatele. Protokol s volbou „grafy z internetu“ načítá
   knihovnu grafů z CDN při otevření; výchozí volba („vložené“) funguje offline.
 
@@ -136,8 +155,10 @@ a v patičce protokolu; změny popisuje [CHANGELOG](CHANGELOG.md).
 ## Vývoj a testy
 
 ```bash
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -r requirements-api.txt -r requirements-dev.txt
+npm --prefix frontend ci && npm --prefix frontend run build
+python -m playwright install chromium                      # jednou, testy v prohlížeči
 python -m pytest
 ```
-Testy pokrývají výpočetní jádro, načítání dat, API, UI v Reactu (Playwright), desktop a shodu živé simulace
+Testy pokrývají výpočetní jádro, načítání dat, API, UI v Reactu (Playwright) a shodu živé simulace
 v prohlížeči s výpočtem v Pythonu (vyžaduje Node.js; bez něj se test přeskočí).

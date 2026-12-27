@@ -12,7 +12,8 @@ controller structure and implementation steps follow the **PIDConL** block and t
   the old Streamlit web app was removed from `main` and lives on in the branch **`streamlit`**
   (public instance <https://pidtools.streamlit.app/>, deployed from that branch – it cannot open project v3 with data)
 - **Documentation:** [User guide](docs/user-guide.md) · [Methods](docs/methods.md) ·
-  [Implementation in PCS 7](docs/pcs7.md) · [Deployment](docs/deployment.md) · [Changelog](CHANGELOG.md)
+  [Implementation in PCS 7](docs/pcs7.md) · [Deployment](docs/deployment.md)
+  ([step by step, Czech](docs/cs/navod-nasazeni.md)) · [Changelog](CHANGELOG.md)
 - The user interface is in **English and Czech** (Settings › Language). Czech documentation: [docs/cs](docs/cs/README.md).
 
 ---
@@ -45,7 +46,7 @@ controller structure and implementation steps follow the **PIDConL** block and t
   (scenario first – setpoint step, load or output disturbance, measured disturbances, custom events – the suggestion
   is calculated on request and shown next to both sets), **frequency analysis** (Bode, Nyquist with the Ms circle,
   sensitivity |S| and |T|, bandwidth) and a tuning history.
-- **Live simulation** in the browser – smooth, instant response to SP, manual MV, disturbances and noise, up to 500×
+- **Live simulation** in the browser – smooth, instant response to SP, manual MV, disturbances and noise, up to 200×
   speed.
 - **APC** – cascade, feedforward (static and lead-lag), 2×2 decoupling (RGA, decouplers), override (MIN/MAX
   selector with external reset), Smith predictor, gain scheduling by PV or by control error, **split range**
@@ -67,8 +68,9 @@ controller structure and implementation steps follow the **PIDConL** block and t
 ```bash
 pip install -r requirements-api.txt
 npm --prefix frontend ci && npm --prefix frontend run build      # writes pidtools/api/ui
-python -m pidtools.api                                           # prints the URL with a token
+python -m pidtools.api                                           # prints: token <random>
 ```
+Open `http://127.0.0.1:8765/#token=<token>`. You need Python 3.11 and Node.js 22.12 or newer.
 Or as one container: `docker build -f Dockerfile.web -t pid-tools-web .` (see [docs/deployment.md](docs/deployment.md)).
 In the app choose **Demo** on the Start screen and go through the tabs – each has its own guide.
 
@@ -94,8 +96,8 @@ Running on an internal server, the team web and updates: [docs/deployment.md](do
 3. **Tuning** – configure the PIDConL block as in PCS 7 (above all the **range NormPV / NormMV**), enter the current
    faceplate parameters into Set 1, choose a method and take the new proposal into Set 2. Compare Ms and the
    simulation.
-4. **Live simulation** – try both sets interactively.
-5. **APC** – look at the recommendations; advanced structures are optional.
+4. **APC** – look at the recommendations; advanced structures are optional.
+5. **Live simulation** – try both sets interactively.
 6. **Project & report** – save the project and create the tuning protocol.
 
 In detail: [User guide](docs/user-guide.md).
@@ -130,9 +132,9 @@ All methods, criteria and indicators explained: [docs/methods.md](docs/methods.m
 
 ## Data and security
 
-- Uploaded data are processed on the server running the app **only for the session** and are not stored (no writes
-  to disk, no calls to external services).
-- The web app does not store work in progress; save it as a project file (JSON).
+- Uploaded data are processed on the server running the app and are not sent to any external service.
+- Unsaved work is kept as a **recovery copy** (project incl. data) in the user data folder of the PC or team server; in
+  public mode nothing is written to disk. Save your work as a project file (`.pidproj`).
 - OPC UA access is **read only** – the application never writes to the server.
 - The public Streamlit instance (branch `streamlit`) runs on Streamlit Community Cloud. If you may not upload plant data
   to a third-party server, run the app **locally or on an internal server** ([docs/deployment.md](docs/deployment.md)).
@@ -152,7 +154,7 @@ without any warranty.
 ## For developers
 
 ```bash
-pip install -r requirements.txt -r requirements-dev.txt
+pip install -r requirements-api.txt -r requirements-dev.txt
 python -m pytest                                          # everything (~25 min, incl. browser tests)
 python -m pytest tests/test_core.py tests/test_basic.py   # computation core only (fast)
 ```
@@ -192,7 +194,7 @@ docs/                      user documentation (English; Czech in docs/cs), archi
 ```
 
 Layers: `core` ← `app` ← frontend (`api` + React `frontend/`). `core`,
-`app` (except the Plotly-based `report.py` and `plots.py`) and `i18n` must not import Qt – a test
+`app` (except the Plotly-based `report.py` and `plots.py`) and `i18n` must not import Plotly or any UI framework – a test
 checks it. See [docs/architecture.md](docs/architecture.md).
 
 Inside the core all process quantities are in % of the controller ranges (NormPV, NormMV), so the process gain and
