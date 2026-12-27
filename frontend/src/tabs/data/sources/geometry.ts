@@ -4,6 +4,7 @@ import type { components } from "../../../api/schema";
 
 export type SourceInfo = components["schemas"]["SourceInfo"];
 export type LoopMapping = components["schemas"]["LoopMapping"];
+export type MappingPatch = Partial<Omit<components["schemas"]["MappingPatch"], "roles">> & { roles?: components["schemas"]["RolesPatch"] };
 export type RolesBody = components["schemas"]["RolesBody"];
 export type Ref = components["schemas"]["Ref"];
 
@@ -47,24 +48,17 @@ export function mappingStatus(m: Pick<LoopMapping, "roles" | "has_data">): MapSt
   return { kind: "complete", level: "ok" };
 }
 
-/** Mapování bez polí jen z odpovědi (index, sources, has_data) – tělo pro PUT. */
-export function mappingBody(m: LoopMapping): Omit<LoopMapping, "has_data" | "sources" | "index"> {
-  return { tag: m.tag, description: m.description, roles: m.roles, norm_pv: m.norm_pv ?? null, norm_mv: m.norm_mv ?? null,
-    cascade_to: m.cascade_to ?? null };
-}
+/** Změna jedné role; u DV se sloupec přidá k ostatním. */
+export const rolePatch = (role: Role, ref: Ref | null): MappingPatch =>
+  ({ roles: role === "dv" ? { dv_add: ref } : { [role]: ref } });
 
-/** Role nastavená na sloupec (nebo vyprázdněná); u DV se sloupec přidá (bez duplicit). */
-export function withRole(m: LoopMapping, role: Role, ref: Ref | null): LoopMapping {
-  if (role === "dv") {
-    const dv = m.roles.dv ?? [];
-    if (!ref || dv.some((d) => sameRef(d, ref))) return m;
-    return { ...m, roles: { ...m.roles, dv: [...dv, ref] } };
-  }
-  return { ...m, roles: { ...m.roles, [role]: ref } };
-}
-
-export function withoutDv(m: LoopMapping, i: number): LoopMapping {
-  return { ...m, roles: { ...m.roles, dv: (m.roles.dv ?? []).filter((_, j) => j !== i) } };
+/** Mapování po změně (stejně jako ho složí server): neuvedená pole zůstanou, DV se přidá bez duplicit. */
+export function applyPatch(m: LoopMapping, p: MappingPatch): LoopMapping {
+  const { roles, ...rest } = p;
+  const { dv_add: add, dv_remove: rem, ...one } = roles ?? {};
+  let dv = (m.roles.dv ?? []).filter((d) => !sameRef(d, rem));
+  if (add && !dv.some((d) => sameRef(d, add))) dv = [...dv, add];
+  return { ...m, ...rest, roles: { ...m.roles, ...one, dv } };
 }
 
 /** Kde se sloupec používá: klíč sloupce → [{ loop (od 0), role }] (podle mapování všech smyček). */

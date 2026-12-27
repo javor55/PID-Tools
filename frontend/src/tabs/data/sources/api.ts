@@ -4,8 +4,9 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { ApiError, rawRequest, request } from "../../../api/client";
 import { uploadTracked } from "../../../upload";
 import type { components } from "../../../api/schema";
+import { useObjectEdit } from "../../../data";
 import { useUi } from "../../../store";
-import type { LoopMapping, SourceInfo } from "./geometry";
+import { applyPatch, type LoopMapping, type MappingPatch, type SourceInfo } from "./geometry";
 
 export type Sources = components["schemas"]["Sources"];
 export type TimeGrid = components["schemas"]["TimeGridBody"];
@@ -72,6 +73,15 @@ export function useAct() {
       await qc.invalidateQueries({ queryKey: ["ws", wid] });
     }
   };
+}
+
+/** Změna mapování smyčky `i`: na server jde jen to, co uživatel změnil, a v kartě je změna vidět hned. */
+export function usePatchMapping() {
+  const wid = useUi((s) => s.wid);
+  const edit = useObjectEdit();
+  return (i: number, p: MappingPatch) => edit<LoopMapping[]>(["ws", wid, "mappings"],
+    (all) => all.map((m, k) => (k === i ? applyPatch(m, p) : m)),
+    () => request("PATCH", `/workspaces/${wid}/loops/${i}/mapping`, p));
 }
 
 /** Nahrání souboru jako nový zdroj (`POST /sources`, tělo = soubor; průběh v `useUploads`, viz UploadProgress). */

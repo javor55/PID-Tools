@@ -1,6 +1,7 @@
 // Data › Zdroje a smyčky: karta „Soubory“ – tabulka zdrojů (formát, sloupce, perioda, rozsah, časové pásmo a posun, odebrání),
 // přidání souboru (výběr i přetažení), úprava čtení, a pod ní časové pokrytí souborů se společnou mřížkou.
 import { useRef, useState } from "react";
+import { request } from "../../../api/client";
 import { Card } from "../../../components/Card";
 import { UploadProgress } from "../../../components/UploadProgress";
 import { LabelHelp, Seg } from "../../../components/Ui";
@@ -8,7 +9,7 @@ import { useT } from "../../../i18n";
 import { useUi } from "../../../store";
 import { useUploads } from "../../../upload";
 import { fmtDuration } from "../../../components/Header";
-import { useWs } from "../../../data";
+import { useObjectEdit, useWs } from "../../../data";
 import { ManualRead, ReadStatus } from "../../DataLayout";
 import { OpcButton } from "../../OpcDialog";
 import { Commit, parse } from "./Commit";
@@ -92,7 +93,8 @@ function FileRow({ s, i, origin, patch, remove, open, toggle }: {
 /** Pruhy zdrojů proti společnému úseku + nastavení společné mřížky (překryv / sjednocení, perioda auto / ručně). */
 function Coverage({ data }: { data: Sources }) {
   const T = useT();
-  const act = useAct();
+  const wid = useUi((s) => s.wid);
+  const edit = useObjectEdit();
   const [err, setErr] = useState<string | null>(null);
   const [per, setPer] = useState<string | null>(null);
   const { sources, common, time_grid: g, origin } = data;
@@ -100,7 +102,10 @@ function Coverage({ data }: { data: Sources }) {
   const tl = timeline(sources, mode, common ?? null);
   const put = async (b: Partial<typeof g>) => {
     setErr(null);
-    try { await act("PUT", "/time-grid", { ...g, ...b }); } catch (e) { setErr(errText(e)); }
+    try {
+      await edit<Sources>(["ws", wid, "sources"], (s) => ({ ...s, time_grid: { ...s.time_grid, ...b } }),
+        (s) => request("PUT", `/workspaces/${wid}/time-grid`, s.time_grid));
+    } catch (e) { setErr(errText(e)); }
   };
   const manual = g.period != null;
   const dates = !!tl && tl.hi - tl.lo > 86400;

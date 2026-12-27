@@ -7,8 +7,9 @@ import { binary, request } from "../api/client";
 import type { components } from "../api/schema";
 import { series, unframe } from "../api/signals";
 import { paramLabel, SetInput } from "../components/SetInput";
+import { toastError } from "../components/Toasts";
 import { Help, PrimaryAction, SideCard, Seg } from "../components/Ui";
-import { type LoopMode, usePatchSettings, useSettings, useWs, useWsQuery } from "../data";
+import { type LoopMode, useObjectEdit, usePatchSettings, useSettings, useWs, useWsKey, useWsQuery } from "../data";
 import { useDec, useT } from "../i18n";
 import { dur } from "../lib/format";
 import { useJobRunner } from "../jobs";
@@ -218,31 +219,33 @@ function TransferCard({ open, k, name, col, j, model, r, win, fit, src, color, m
   );
 }
 
-/** Vyřazení dat: meze PV / MV / poruch a tolerance (PUT /windows – úseky se posílají beze změny). */
+/** Řádek vyřazení dat: signál, zapnuto, dolní a horní mez, rozsah. */
+type ExclLimit = [string, boolean, number, number, number];
+
+/** Vyřazení dat: meze PV / MV / poruch a tolerance (PUT /windows). */
 function Exclusion({ info }: { info: WindowsInfo }) {
   const T = useT();
   const wid = useUi((s) => s.wid);
-  const qc = useQueryClient();
-  const rows = info.excl as [string, boolean, number, number, number][];
-  const save = async (next: Record<string, [boolean, number, number]>, tol?: number) => {
-    await request("PUT", `/workspaces/${wid}/windows`, { wins: info.wins, excl: next, tol: tol ?? info.tol });
-    await qc.invalidateQueries({ queryKey: ["ws", wid] });
-  };
-  const all = () => Object.fromEntries(rows.map(([n, on, lo, hi]) => [n, [on, lo, hi] as [boolean, number, number]]));
-  const set = (n: string, i: 0 | 1 | 2, v: boolean | number) => {
-    const a = all(); const e = [...a[n]] as [boolean, number, number]; (e as (boolean | number)[])[i] = v; a[n] = e; void save(a);
-  };
+  const key = useWsKey("windows");
+  const edit = useObjectEdit();
+  const rows = info.excl as ExclLimit[];
+  // úseky se neposílají (server je nechá být) a meze se skládají nad posledním uloženým stavem
+  const save = (change: (w: WindowsInfo) => WindowsInfo) => void edit<WindowsInfo>(key, change,
+    (w) => request("PUT", `/workspaces/${wid}/windows`,
+      { excl: Object.fromEntries((w.excl as ExclLimit[]).map(([n, on, lo, hi]) => [n, [on, lo, hi]])), tol: w.tol })).catch(toastError);
+  const set = (n: string, i: 0 | 1 | 2, v: boolean | number) => save((w) => ({ ...w,
+    excl: (w.excl as ExclLimit[]).map((r) => (r[0] === n ? r.map((x, k) => (k === i + 1 ? v : x)) : r)) }));
   return (
     <SideCard title={T("excl_title")} testid="side-excl" defaultOpen={false}>
       <div className="small muted">{T("excl_intro")}</div>
       <div className="mexcl">
         <span /><span className="mp-head">Min</span><span className="mp-head">Max</span><span className="mp-head">{T("excl_on")}</span>
         {rows.map(([n, on, lo, hi]) => (
-          <ExclRow key={n + lo + hi} n={n} on={on} lo={lo} hi={hi} set={set} />
+          <ExclRow key={n} n={n} on={on} lo={lo} hi={hi} set={set} />
         ))}
       </div>
       <Num label={T("excl_tol")} help={T("h_excl_tol")} value={info.tol} step={0.1} testid="excl-tol"
-        onCommit={(v) => void save(all(), v)} />
+        onCommit={(v) => save((w) => ({ ...w, tol: v }))} />
     </SideCard>
   );
 }
@@ -273,13 +276,16 @@ function RecordSetBox({ onChange }: { onChange: () => Promise<void> }) {
   const T = useT();
   const wid = useUi((s) => s.wid);
   const rs = useWsQuery<RecordSet>("record-set", "/tuning/record-set");
+  const rkey = useWsKey("record-set");
+  const edit = useObjectEdit();
   const [err, setErr] = useState<string | null>(null);
   const r = rs.data;
   if (!r) return null;
   const write = async (key: string, x: number) => {
     setErr(null);
     try {
-      await request("PUT", `/workspaces/${wid}/tuning/record-set`, { values: { ...r.set.values, [key]: x } });
+      await edit<RecordSet>(rkey, (s) => ({ ...s, set: { ...s.set, placeholder: false, values: { ...s.set.values, [key]: x } } }),
+        (s) => request("PUT", `/workspaces/${wid}/tuning/record-set`, { values: s.set.values }));
     } catch (e) { setErr(String((e as Error).message)); }
     await onChange();
   };

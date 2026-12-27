@@ -1,21 +1,23 @@
 // Ladění 2: sdílené dotazy (simulace, scénář, frekvence), karta Scénář simulace v panelu, události scénáře, srovnání
 // všech metod (úloha) a frekvenční analýza (Bode, citlivost S / T, Nyquist) pro sadu 1, 2 a návrh.
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { binary, request } from "../api/client";
 import type { components } from "../api/schema";
 import { unframe } from "../api/signals";
 import { LineChart, type Series } from "../components/LineChart";
-import { useLoopSettings, useSettings, useWs, useWsQuery, usePatchSettings } from "../data";
+import { useLoopSettings, useObjectEdit, useSettings, useWs, useWsQuery, usePatchSettings } from "../data";
 import { useDec, useT } from "../i18n";
 import { useJobRunner } from "../jobs";
 import { useUi } from "../store";
 import { CopyTableButton } from "../components/Card";
+import { toastError } from "../components/Toasts";
 import { Md } from "../components/Ui";
 import { type CmpRow, type Suggestion, type Unit, useCalc, useTun } from "./tuningState";
 import { rowPick } from "../lib/a11y";
 
 type Scenario = components["schemas"]["Scenario"];
+type ScenarioSet = components["schemas"]["ScenarioSet"];
 type FreqSet = components["schemas"]["FreqSet"];
 type SimInfo = components["schemas"]["SimInfo"];
 type TuningInfo = components["schemas"]["TuningInfo"];
@@ -56,10 +58,12 @@ export function useSim() {
   return { sim, curves, preview, spread: sp, hasUnc: !!model.data?.uncertainty };
 }
 
+const scenarioKey = (wid: string | null, st: unknown) => ["ws", wid, "scenario", st];
+
 export function useScenario() {
   const wid = useUi((s) => s.wid);
   const st = useSettings().data ?? {};
-  return useQuery({ queryKey: ["ws", wid, "scenario", st], placeholderData: keepPreviousData,
+  return useQuery({ queryKey: scenarioKey(wid, st), placeholderData: keepPreviousData,
     queryFn: () => request<Scenario>("GET", `/workspaces/${wid}/scenario`) });
 }
 
@@ -87,12 +91,21 @@ const SC_COL: Record<number, string> = { 3: "sc_amp", 4: "sc_start", 5: "sc_end"
 /** Nápověda sloupců tabulky událostí (index sloupce řádku scénáře). */
 const HELP_COL: Record<number, string> = { 3: "h_sc_amp", 4: "h_sc_start", 5: "h_sc_end", 6: "h_sc_period", 7: "h_sc_tau" };
 
-function usePutScenario() {
+/** Změny scénáře: vidět jsou hned a každá vychází z poslední uložené podoby (rychlá druhá změna nevrátí první). */
+function useEditScenario() {
   const wid = useUi((s) => s.wid);
-  const qc = useQueryClient();
-  return async (body: Record<string, unknown>) => {
-    await request("PUT", `/workspaces/${wid}/scenario`, body);
-    await qc.invalidateQueries({ queryKey: ["ws", wid] });
+  const st = useSettings().data ?? {};
+  const edit = useObjectEdit();
+  const put = (change: (s: Scenario) => Scenario, body: (s: Scenario) => ScenarioSet) =>
+    void edit<Scenario>(scenarioKey(wid, st), change, (s) => request("PUT", `/workspaces/${wid}/scenario`, body(s))).catch(toastError);
+  const rows = (f: (rows: Row[]) => unknown[][]) =>            // úprava událostí = vlastní scénář
+    put((s) => ({ ...s, kind: "custom", rows: f(s.rows as Row[]) }), (s) => ({ rows: s.rows, T_end: s.T_end }));
+  return {
+    kind: (kind: string) => put((s) => ({ ...s, kind }), () => ({ kind })),
+    sp: (k: 0 | 1, x: number) => put((s) => ({ ...s, sp_from_to: s.sp_from_to.map((v, i) => (i === k ? x : v)) }),
+      (s) => ({ sp_from_to: s.sp_from_to })),
+    rows,
+    cell: (i: number, j: number, v: unknown) => rows((r) => r.map((q, k) => (k === i ? q.map((x, m) => (m === j ? v : x)) : q))),
   };
 }
 
@@ -101,7 +114,7 @@ export function ScenarioSide() {
   const T = useT();
   const st = useLoopSettings().data;
   const patch = usePatchSettings();
-  const put = usePutScenario();
+  const edit = useEditScenario();
   const sc = useScenario();
   const { sim } = useSim();
   const { tend, lenUnit, set } = useTun();
@@ -114,8 +127,7 @@ export function ScenarioSide() {
   const lu = unitOf(lenUnit, T_end), mult = UNITS[lu];
   const iSp = rows.findIndex((r) => r[1] === "SP"), iDv = rows.findIndex((r) => r[1] !== "SP");
   const [sp0, sp1] = s.sp_from_to;
-  const setRow = (i: number, j: number, v: unknown) =>
-    void put({ rows: rows.map((r, k) => (k === i ? r.map((x, m) => (m === j ? v : x)) : r)), T_end: s.T_end });
+  const setRow = edit.cell;
   const tm = (v: number | null) => (v === null ? null : +(v / mult).toPrecision(5));
   // amplituda poruchy: uložená hodnota nastavení; dokud není zadaná (null), z řádku scénáře
   const rowAmp = Number(rows[iDv]?.[3] ?? 0);
@@ -130,7 +142,7 @@ export function ScenarioSide() {
   return (
     <div className="tn-scen" data-testid="scenario">
       <label className="trow"><span>{T("dk_sc_kind")}</span>
-        <select value={s.kind} data-testid="scen-kind" title={T("dk_sc_kind_help")} onChange={(e) => void put({ kind: e.target.value })}>
+        <select value={s.kind} data-testid="scen-kind" title={T("dk_sc_kind_help")} onChange={(e) => edit.kind(e.target.value)}>
           {s.kinds.map((k) => <option key={k} value={k}>{T("dk_sc_" + k)}</option>)}
         </select>
       </label>
@@ -140,10 +152,10 @@ export function ScenarioSide() {
           <span /><span className="tn-sub">{T("ui_tuning_from_to")}</span><span className="tn-sub">{T("ui_tuning_at")}</span>
           <span className="tn-lab">SP</span>
           <span className="tn-pair">
-            <NumCell v={sp0} onCommit={(x) => x !== null && void put({ sp_from_to: [x, sp1] })} testid="scen-sp0"
+            <NumCell v={sp0} onCommit={(x) => x !== null && edit.sp(0, x)} testid="scen-sp0"
               label={T("sim_sp_from", { u: uPv })} title={T("h_sim_sp_from")} className="tn-in" />
             <i>→</i>
-            <NumCell v={sp1} onCommit={(x) => x !== null && void put({ sp_from_to: [sp0, x] })} testid="scen-sp1"
+            <NumCell v={sp1} onCommit={(x) => x !== null && edit.sp(1, x)} testid="scen-sp1"
               label={T("sim_sp_to", { u: uPv })} title={T("h_sim_sp_to")} className="tn-in" />
           </span>
           {iSp >= 0 ? <NumCell v={tm(rows[iSp][4])} onCommit={(x) => x !== null && setRow(iSp, 4, x * mult)} className="tn-in"
@@ -179,15 +191,14 @@ export function ScenarioSide() {
 export function ScenarioEvents() {
   const T = useT();
   const ws = useWs().data;
-  const put = usePutScenario();
+  const edit = useEditScenario();
   const sc = useScenario();
   if (!sc.data || sc.data.kind === "replay") return null;
   const s = sc.data;
   const rows = s.rows as Row[];
   const targets = ["SP", "IN", "PV", ...(ws?.dists ?? []).map((_, j) => `M${j}`)];
   const tgLabel = (t: string) => (t.startsWith("M") ? `${T("tg_M")}: ${ws?.dists[+t.slice(1)] ?? t}` : T("tg_" + t));
-  const setRow = (i: number, j: number, v: unknown) =>
-    void put({ rows: rows.map((r, k) => (k === i ? r.map((x, m) => (m === j ? v : x)) : r)), T_end: s.T_end });
+  const setRow = edit.cell;
   return (
     <section className="tn-card" data-testid="scenario-events">
       <div className="tn-head"><h2>{T("scen_title")}</h2></div>
@@ -198,7 +209,7 @@ export function ScenarioEvents() {
           <th title={T("h_sc_start")}>{T("sc_start")}</th><th title={T("h_sc_end")}>{T("sc_end")}</th>
           <th title={T("h_sc_period")}>{T("sc_period")}</th><th title={T("h_sc_tau")}>{T("sc_tau")}</th><th /></tr></thead>
           <tbody>{rows.map((r, i) => (
-            <tr key={`${s.kind}-${i}-${r.join("|")}`} data-testid="scen-row">
+            <tr key={i} data-testid="scen-row">
               <td><input type="checkbox" checked={!!r[0]} aria-label={T("sc_on")} title={T("h_sc_on")} onChange={(e) => setRow(i, 0, e.target.checked)} /></td>
               <td><select value={r[1]} aria-label={T("sc_target")} title={T("h_sc_target")} onChange={(e) => setRow(i, 1, e.target.value)}>
                 {targets.map((t) => <option key={t} value={t}>{tgLabel(t)}</option>)}</select></td>
@@ -207,13 +218,13 @@ export function ScenarioEvents() {
               {[3, 4, 5, 6, 7].map((j) => (
                 <td key={j}><NumCell v={r[j] as number | null} testid={`scen-${i}-${j}`} label={T(SC_COL[j])} title={T(HELP_COL[j])}
                   onCommit={(x) => setRow(i, j, j === 3 || j === 4 ? (x ?? 0) : x)} /></td>))}
-              <td><button className="btn" title="×" onClick={() => void put({ rows: rows.filter((_, k) => k !== i), T_end: s.T_end })}>×</button></td>
+              <td><button className="btn" title="×" onClick={() => edit.rows((q) => q.filter((_, k) => k !== i))}>×</button></td>
             </tr>))}
           </tbody></table>
       </div>
       <div className="row">
         <button className="btn" data-testid="scen-add"
-          onClick={() => void put({ rows: [...rows, [true, "IN", "step", 1, Math.round(s.T_end / 2), null, null, null]], T_end: s.T_end })}>
+          onClick={() => edit.rows((q) => [...q, [true, "IN", "step", 1, Math.round(s.T_end / 2), null, null, null]])}>
           + {T("ui_sc_add")}</button>
       </div>
       <div className="tn-note">{T("scen_help")}</div>

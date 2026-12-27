@@ -7,11 +7,10 @@ import { Card } from "../../../components/Card";
 import { LabelHelp } from "../../../components/Ui";
 import { useT } from "../../../i18n";
 import { useUi } from "../../../store";
-import { errText, importCsv, type Sources, type Suggestions, useActiveLoop, useAct, useMappings } from "./api";
+import { errText, importCsv, type Sources, type Suggestions, useActiveLoop, useAct, useMappings, usePatchMapping } from "./api";
 import { Commit, parse } from "./Commit";
 import {
-  COL_MIME, type LoopMapping, loopName, mappingBody, mappingStatus, parseKey, type Ref, refKey, refLabel, type Role,
-  withoutDv, withRole,
+  COL_MIME, loopName, mappingStatus, type MappingPatch, parseKey, type Ref, refKey, refLabel, type Role, rolePatch,
 } from "./geometry";
 
 type Src = Sources["sources"];
@@ -120,6 +119,7 @@ export function LoopsCard({ data }: { data: Sources | undefined }) {
   const T = useT();
   const wid = useUi((s) => s.wid);
   const act = useAct();
+  const patch = usePatchMapping();
   const qc = useQueryClient();
   const maps = useMappings().data ?? [];
   const active = useActiveLoop();
@@ -134,8 +134,11 @@ export function LoopsCard({ data }: { data: Sources | undefined }) {
     setErr(null); setBusy(true);
     try { await f(); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };
-  const save = (i: number, m: LoopMapping) => run(() => act("PUT", `/loops/${i}/mapping`, mappingBody(m)));
-  const setRole = (i: number, role: Role, r: Ref | null) => void save(i, withRole(maps[i], role, r));
+  const save = async (i: number, p: MappingPatch) => {           // jen změna, ne celé mapování ze starší kopie
+    setErr(null);
+    try { await patch(i, p); } catch (e) { setErr(errText(e)); }
+  };
+  const setRole = (i: number, role: Role, r: Ref | null) => void save(i, rolePatch(role, r));
 
   const suggest = () => run(async () => {
     const res = await act<Suggestions>("POST", "/loops/suggest", { apply: false });
@@ -189,10 +192,10 @@ export function LoopsCard({ data }: { data: Sources | undefined }) {
                         aria-label={T("src_ui_activate", { n: names[i] })} title={T("src_ui_activate_h")} data-testid={`src-activate-${i}`}
                         onClick={() => void run(() => act("PUT", "/loops/active", { index: i }))}>{i === active ? "●" : "○"}</button>
                       <Commit value={m.tag} label={T("src_ui_tag")} title={T("h_loop_tag")} className="src-tag" testid={`src-tag-${i}`}
-                        onCommit={(v) => void save(i, { ...m, tag: v.trim() })} />
+                        onCommit={(v) => void save(i, { tag: v.trim() })} />
                     </span>
                     <Commit value={m.description} label={T("src_ui_desc")} title={T("src_ui_desc_h")} className="src-desc"
-                      onCommit={(v) => void save(i, { ...m, description: v })} />
+                      onCommit={(v) => void save(i, { description: v })} />
                   </div>
                   {(["pv", "sp", "mv", "pos"] as const).map((role) => (
                     <DropCell key={role} onDropRef={(r) => setRole(i, role, r)} label={role === "pos" ? T("src_ui_h_pos") : role.toUpperCase()}
@@ -212,10 +215,10 @@ export function LoopsCard({ data }: { data: Sources | undefined }) {
                   </div>
                   <DropCell onDropRef={(r) => setRole(i, "dv", r)} className="src-dvcell" label={T("src_ui_h_dv")} help="src_ui_dv_h">
                     <span className="src-dvs">
-                      {(m.roles.dv ?? []).map((d, j) => (
+                      {(m.roles.dv ?? []).map((d) => (
                         <span className="src-chip" key={refKey(d)} title={refLabel(d, sources)}>{d.column}
                           <button type="button" aria-label={T("src_ui_dv_remove", { n: d.column })} title={T("src_ui_dv_remove", { n: d.column })}
-                            onClick={() => void save(i, withoutDv(m, j))}>×</button></span>))}
+                            onClick={() => void save(i, { roles: { dv_remove: d } })}>×</button></span>))}
                       <ColSelect value={null} sources={sources} label={`+ DV – ${names[i]}`} title={T("src_ui_dv_add_h")} empty="+ DV"
                         testid={`src-dv-${i}`} onPick={(r) => setRole(i, "dv", r)} />
                     </span>
@@ -223,14 +226,14 @@ export function LoopsCard({ data }: { data: Sources | undefined }) {
                   <div className="src-lf src-ranges">
                     <span className="lbl">{T("src_ui_h_ranges")}<LabelHelp text="src_ui_range_h" /></span>
                     <span className="src-rngs">
-                      <Range norm={m.norm_pv} label="PV" onChange={(v) => void save(i, { ...m, norm_pv: v })} /><span className="small muted">PV</span>
-                      <Range norm={m.norm_mv} label="MV" onChange={(v) => void save(i, { ...m, norm_mv: v })} /><span className="small muted">MV</span>
+                      <Range norm={m.norm_pv} label="PV" onChange={(v) => void save(i, { norm_pv: v })} /><span className="small muted">PV</span>
+                      <Range norm={m.norm_mv} label="MV" onChange={(v) => void save(i, { norm_mv: v })} /><span className="small muted">MV</span>
                     </span>
                   </div>
                   <div className="src-lf">
                     <span className="lbl">{T("src_ui_cascade")}<LabelHelp text="src_ui_cascade_h" /></span>
                     <select aria-label={T("src_ui_cascade")} title={T("src_ui_cascade_h")} className="src-casc" value={m.cascade_to ?? ""}
-                      data-testid={`src-casc-${i}`} onChange={(e) => void save(i, { ...m, cascade_to: e.target.value === "" ? null : +e.target.value })}>
+                      data-testid={`src-casc-${i}`} onChange={(e) => void save(i, { cascade_to: e.target.value === "" ? null : +e.target.value })}>
                       <option value="">{T("src_ui_no_cascade")}</option>
                       {maps.map((_, j) => j !== i && <option key={j} value={j}>{T("src_ui_cascade_to", { n: names[j] })}</option>)}
                     </select>

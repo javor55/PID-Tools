@@ -9,7 +9,8 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from ..app import project as prj
-from .data import WorkspaceInfo, info
+from .data import WorkspaceInfo, _err, info
+from .mapping import MappingPatch, patch_spec
 from .uploads import UploadId, UploadPhases
 
 MAX_PROJECT = 300 * 2 ** 20
@@ -34,6 +35,7 @@ class NewLoop(BaseModel):
     mv: str | None = None
     sp: str | None = None
     pos: str | None = None
+    mapping: MappingPatch | None = None       # změny odhadnutých rolí nové smyčky (založení a přiřazení v jednom kroku)
 
 
 class Active(BaseModel):
@@ -142,9 +144,17 @@ def router(get_proj, remember=None, max_project=MAX_PROJECT, phases: UploadPhase
                 raise HTTPException(422, f"unknown signal: {', '.join(bad)}")
             p.add_loop_with(body.name or body.pv, body.pv, body.mv, body.sp, body.pos)
         else:
-            ls = p.add_loop()
+            was, ls = p.active, p.add_loop()
             if body.name:
                 ls.set(loop_tag=body.name)
+            if body.mapping is not None:
+                n = len(p.loops) - 1
+                try:
+                    p.set_loop_spec(n, patch_spec(p.loop_spec(n), body.mapping))
+                except (ValueError, KeyError, IndexError) as ex:      # smyčka se nezaloží ani zpola
+                    p.remove_loop(n)
+                    p.active = was
+                    _err(ex)
         return _loops(p)
 
     @r.put("/loops/active", response_model=Loops)

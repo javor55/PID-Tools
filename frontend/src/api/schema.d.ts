@@ -2352,7 +2352,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Patch Mapping
+         * @description Změní jen uvedená pole mapování smyčky (role, tag, popis, rozsahy, kaskáda); při chybě zůstane smyčka beze změny.
+         */
+        patch: operations["patch_mapping_api_v1_workspaces__wid__loops__index__mapping_patch"];
         trace?: never;
     };
     "/api/v1/workspaces/{wid}/model": {
@@ -6206,6 +6210,31 @@ export interface components {
             /** Warnings */
             warnings: components["schemas"]["Warning_"][];
         };
+        /**
+         * MappingPatch
+         * @description Změna mapování smyčky: jen uvedená pole. Server je složí s platným stavem, takže dvě rychlé změny po sobě se
+         *     nepřepíšou starou kopií z prohlížeče.
+         */
+        MappingPatch: {
+            /** Cascade To */
+            cascade_to?: number | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Norm Mv */
+            norm_mv?: number[] | null;
+            /** Norm Pv */
+            norm_pv?: number[] | null;
+            /** @default {} */
+            roles: components["schemas"]["RolesPatch"];
+            /**
+             * Tag
+             * @default
+             */
+            tag: string;
+        };
         /** ModelInfo */
         ModelInfo: {
             /** Code */
@@ -6362,6 +6391,7 @@ export interface components {
         };
         /** NewLoop */
         NewLoop: {
+            mapping?: components["schemas"]["MappingPatch"] | null;
             /** Mv */
             mv?: string | null;
             /** Name */
@@ -6993,6 +7023,19 @@ export interface components {
              * @default []
              */
             dv: components["schemas"]["Ref"][];
+            mode?: components["schemas"]["Ref"] | null;
+            mv?: components["schemas"]["Ref"] | null;
+            pos?: components["schemas"]["Ref"] | null;
+            pv?: components["schemas"]["Ref"] | null;
+            sp?: components["schemas"]["Ref"] | null;
+        };
+        /**
+         * RolesPatch
+         * @description Měněné role: neuvedená role zůstane, `null` = nepřiřazeno. Poruchy se přidávají a odebírají po jedné.
+         */
+        RolesPatch: {
+            dv_add?: components["schemas"]["Ref"] | null;
+            dv_remove?: components["schemas"]["Ref"] | null;
             mode?: components["schemas"]["Ref"] | null;
             mv?: components["schemas"]["Ref"] | null;
             pos?: components["schemas"]["Ref"] | null;
@@ -8256,7 +8299,10 @@ export interface components {
             /** Text */
             text: string;
         };
-        /** Windows */
+        /**
+         * Windows
+         * @description Úseky a vyřazení dat; neuvedená část (`null`) zůstane beze změny.
+         */
         Windows: {
             /** Excl */
             excl?: {
@@ -8265,9 +8311,9 @@ export interface components {
             /** Tol */
             tol?: number | null;
             /** Wins */
-            wins: {
+            wins?: {
                 [key: string]: number[][];
-            };
+            } | null;
         };
         /** WindowsInfo */
         WindowsInfo: {
@@ -13197,6 +13243,45 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LoopMapping"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopMapping"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_mapping_api_v1_workspaces__wid__loops__index__mapping_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-pid-token"?: string | null;
+            };
+            path: {
+                wid: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingPatch"];
             };
         };
         responses: {

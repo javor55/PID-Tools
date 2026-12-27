@@ -157,6 +157,42 @@ def test_mapping_put_get_and_errors(client):
     assert len(lst) == 1 and lst[0]["index"] == 0
 
 
+def test_mapping_patch_changes_only_sent_fields(client):
+    """PATCH skládá změny nad stavem serveru: dvě změny ze stejné staré kopie se obě uloží (TICKET-039)."""
+    wid = _setup(client)
+    url = f"{V1}/workspaces/{wid}/loops/0/mapping"
+    fi, mv = {"source": "s2", "column": "FI100.Pritok"}, {"source": "s1", "column": "LIC101.MV"}
+    m0 = client.get(url).json()
+    assert client.patch(url, json={"roles": {"pv": mv}}).status_code == 200
+    got = client.patch(url, json={"roles": {"sp": None}}).json()
+    assert got["roles"]["pv"] == mv and got["roles"]["sp"] is None and got["roles"]["mv"] == m0["roles"]["mv"]
+    client.patch(url, json={"roles": {"dv_add": fi}})
+    got = client.patch(url, json={"roles": {"dv_add": fi}, "description": "Level", "norm_mv": [0, 50]}).json()
+    assert got["roles"]["dv"] == [fi] and got["description"] == "Level" and got["norm_mv"] == [0, 50]
+    assert got["tag"] == m0["tag"] and got["norm_pv"] is not None
+    got = client.patch(url, json={"roles": {"dv_remove": fi, "sp": m0["roles"]["sp"]}}).json()
+    assert got["roles"]["dv"] == [] and got["roles"]["sp"] == m0["roles"]["sp"] and got["description"] == "Level"
+    before = client.get(url).json()
+    assert client.patch(url, json={"roles": {"mv": None}}).status_code == 400
+    assert client.patch(url, json={"roles": {"pv": {"source": "s1", "column": "nope"}}}).status_code == 400
+    assert client.patch(url, json={"norm_pv": [1]}).status_code == 422
+    assert client.get(url).json() == before                                      # beze změny
+    assert client.patch(f"{V1}/workspaces/{wid}/loops/5/mapping", json={"tag": "X"}).status_code == 404
+
+
+def test_new_loop_with_roles_in_one_request(client):
+    """Nová smyčka dostane zvolenou roli už při založení; neplatná role = smyčka nevznikne."""
+    wid = _setup(client)
+    base = f"{V1}/workspaces/{wid}/loops"
+    fi = {"source": "s2", "column": "FI100.Pritok"}
+    r = client.post(base, json={"mapping": {"tag": "FI100", "roles": {"pv": fi}}}).json()
+    assert r["active"] == 1 and r["loops"][1]["name"] == "FI100" and r["loops"][1]["pv"] == "FI100.Pritok"
+    assert client.get(f"{base}/1/mapping").json()["roles"]["pv"] == fi
+    bad = client.post(base, json={"mapping": {"roles": {"pv": {"source": "s9", "column": "x"}}}})
+    after = client.get(base).json()
+    assert bad.status_code == 400 and len(after["loops"]) == 2 and after["active"] == 1
+
+
 def test_suggest_by_tag_names_and_apply(client):
     t = np.arange(600.0)
     df = pd.DataFrame({"Time": t, "TIC101.PV": t % 9, "TIC101.OUT": t % 5, "TIC101.SP": 3.0 + 0 * t,

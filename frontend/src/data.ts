@@ -1,5 +1,5 @@
 // Dotazy a změny pracovního prostoru (TanStack Query). Po změně dat / sloupců se zneplatní vše o prostoru.
-import { useMutation, useQuery, type UseQueryResult, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useMutation, useQuery, type QueryKey, type UseQueryResult, useQueryClient } from "@tanstack/react-query";
 import { affected, type Group, invalidateGroups } from "./queryKeys";
 import { request, type WorkspaceInfo } from "./api/client";
 import type { components } from "./api/schema";
@@ -31,6 +31,57 @@ export function useWsQuery<T>(part: string, path: string, enabled = true) {
     enabled: !!wid && !!ws.data?.has_data && enabled,
     queryFn: () => request<T>("GET", `/workspaces/${wid}${path}`),
   });
+}
+
+/** Klíč dotazu `useWsQuery(part, …)` – pro změnu jeho dat v rozhraní (`useObjectEdit`). */
+export function useWsKey(part: string): QueryKey {
+  const wid = useUi((s) => s.wid);
+  const ws = useWs().data;
+  return ["ws", wid, part, ws?.pv, ws?.mv, ws?.n, ws?.rng];
+}
+
+interface EditLine { base: unknown; ops: ((x: unknown) => unknown)[]; tail: Promise<unknown> }
+const editLines = new Map<string, EditLine>();
+
+/**
+ * Změna části objektu, který rozhraní drží jako výsledek jednoho dotazu (mapování smyček, scénář, vyřazení dat …).
+ * Změny téhož dotazu jdou na server po jedné a každá vychází z posledního potvrzeného stavu, ne ze staré načtené kopie –
+ * rychlá druhá změna tak nevrátí první. V rozhraní jsou vidět hned; odmítnutá změna zmizí a chyba se vyhodí volajícímu.
+ * `send` dostane celý objekt se změnou; server, který umí přijmout jen změnu (PATCH), ho nepotřebuje.
+ */
+export function useObjectEdit() {
+  const wid = useUi((s) => s.wid);
+  const qc = useQueryClient();
+  return async <T>(key: QueryKey, change: (cur: T) => T, send: (next: T) => Promise<unknown>) => {
+    await qc.cancelQueries({ queryKey: key, exact: true });      // rozběhnuté čtení by změnu v rozhraní přepsalo starým stavem
+    const id = hashKey(key);
+    let line = editLines.get(id);
+    if (!line) {
+      const base = qc.getQueryData<T>(key);
+      if (base === undefined) return;
+      line = { base, ops: [], tail: Promise.resolve() };
+      editLines.set(id, line);
+    }
+    const ln = line, op = change as (x: unknown) => unknown;
+    const show = () => qc.setQueryData(key, ln.ops.reduce((x, f) => f(x), ln.base));
+    ln.ops.push(op);
+    show();
+    const job = ln.tail.then(async () => {
+      const next = op(ln.base);
+      try {
+        await send(next as T);
+        ln.base = next;
+      } finally {
+        ln.ops.splice(ln.ops.indexOf(op), 1);
+        show();
+        if (!ln.ops.length) editLines.delete(id);
+      }
+    });
+    ln.tail = job.catch(() => undefined);
+    try { await job; } finally {
+      if (!editLines.has(id)) await qc.invalidateQueries({ queryKey: ["ws", wid] });       // až po poslední změně v řadě
+    }
+  };
 }
 
 /** Nastavení smyčky s typovanými pevnými klíči (server posílá vždy všechny, i s výchozími hodnotami). */

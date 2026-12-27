@@ -6996,6 +6996,70 @@
     "title": "MapResult",
     "type": "object"
    },
+   "MappingPatch": {
+    "description": "Změna mapování smyčky: jen uvedená pole. Server je složí s platným stavem, takže dvě rychlé změny po sobě se\nnepřepíšou starou kopií z prohlížeče.",
+    "properties": {
+     "cascade_to": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cascade To"
+     },
+     "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+     },
+     "norm_mv": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Norm Mv"
+     },
+     "norm_pv": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Norm Pv"
+     },
+     "roles": {
+      "$ref": "#/components/schemas/RolesPatch",
+      "default": {}
+     },
+     "tag": {
+      "default": "",
+      "title": "Tag",
+      "type": "string"
+     }
+    },
+    "title": "MappingPatch",
+    "type": "object"
+   },
    "ModelInfo": {
     "properties": {
      "code": {
@@ -7425,6 +7489,16 @@
    },
    "NewLoop": {
     "properties": {
+     "mapping": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/MappingPatch"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "mv": {
       "anyOf": [
        {
@@ -9237,6 +9311,83 @@
      }
     },
     "title": "RolesBody",
+    "type": "object"
+   },
+   "RolesPatch": {
+    "description": "Měněné role: neuvedená role zůstane, `null` = nepřiřazeno. Poruchy se přidávají a odebírají po jedné.",
+    "properties": {
+     "dv_add": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "dv_remove": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "mv": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "pos": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "pv": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "sp": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "title": "RolesPatch",
     "type": "object"
    },
    "Run": {
@@ -12617,6 +12768,7 @@
     "type": "object"
    },
    "Windows": {
+    "description": "Úseky a vyřazení dat; neuvedená část (`null`) zůstane beze změny.",
     "properties": {
      "excl": {
       "anyOf": [
@@ -12645,22 +12797,26 @@
       "title": "Tol"
      },
      "wins": {
-      "additionalProperties": {
-       "items": {
-        "items": {
-         "type": "number"
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "items": {
+          "items": {
+           "type": "number"
+          },
+          "type": "array"
+         },
+         "type": "array"
         },
-        "type": "array"
+        "type": "object"
        },
-       "type": "array"
-      },
-      "title": "Wins",
-      "type": "object"
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wins"
      }
     },
-    "required": [
-     "wins"
-    ],
     "title": "Windows",
     "type": "object"
    },
@@ -23743,6 +23899,98 @@
      }
     },
     "summary": "Get Mapping",
+    "tags": [
+     "loops"
+    ]
+   },
+   "patch": {
+    "description": "Změní jen uvedená pole mapování smyčky (role, tag, popis, rozsahy, kaskáda); při chybě zůstane smyčka beze změny.",
+    "operationId": "patch_mapping_api_v1_workspaces__wid__loops__index__mapping_patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "wid",
+      "required": true,
+      "schema": {
+       "title": "Wid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "index",
+      "required": true,
+      "schema": {
+       "title": "Index",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-pid-token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Pid-Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MappingPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LoopMapping"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Patch Mapping",
     "tags": [
      "loops"
     ]

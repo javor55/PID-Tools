@@ -23,7 +23,8 @@ from .common import JobInfo, job_info, model_params
 
 
 class Windows(BaseModel):
-    wins: dict[str, list[list[float]]]
+    """Úseky a vyřazení dat; neuvedená část (`null`) zůstane beze změny."""
+    wins: dict[str, list[list[float]]] | None = None
     excl: dict[str, list] | None = None
     tol: float | None = None
 
@@ -274,13 +275,14 @@ def model_state(ws):
 
 
 def _set_windows(ws, body):
-    allowed = set(wn.inputs(ws.c_d))
-    bad = [k for k in body.wins if k not in allowed]
-    if bad:
-        raise HTTPException(422, f"unknown input: {', '.join(bad)}")
-    ws.wins = {}
-    for k, v in body.wins.items():
-        ws.set_wins(k, v)
+    if body.wins is not None:
+        allowed = set(wn.inputs(ws.c_d))
+        bad = [k for k in body.wins if k not in allowed]
+        if bad:
+            raise HTTPException(422, f"unknown input: {', '.join(bad)}")
+        ws.wins = {}
+        for k, v in body.wins.items():
+            ws.set_wins(k, v)
     if body.excl is not None:
         ws.excl = {str(k): list(v) for k, v in body.excl.items()}
     if body.tol is not None:
