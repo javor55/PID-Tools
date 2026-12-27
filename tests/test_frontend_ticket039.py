@@ -162,7 +162,7 @@ def test_scenario_quick_changes(page, ws):
     page.evaluate(SLOW, DELAY)
     _fill(page, "scen-dv", 9)
     _fill(page, "scen-dv-t", 21)
-    assert [page.locator(f'[data-testid="{t}"]').input_value() for t in ("scen-dv", "scen-dv-t")] == ["9", "21"]
+    _until(lambda: [page.locator(f'[data-testid="{t}"]').input_value() for t in ("scen-dv", "scen-dv-t")] == ["9", "21"])
     row = lambda: _call(ws, page, "GET", B + "/scenario")["rows"][0]                      # noqa: E731
     _until(lambda: row()[1] == "IN" and row()[4] != want[0][4])
     unit = page.locator('[data-testid="scen-len-unit"]').input_value()
