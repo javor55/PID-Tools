@@ -78,7 +78,6 @@ export function StartScreen({ compact = false }: { compact?: boolean }) {
   const wid = useUi((s) => s.wid);
   const qc = useQueryClient();
   const [err, setErr] = useState("");
-  const [over, setOver] = useState(false);
   const sources = useSources();
   const run = async (f: () => Promise<unknown>) => {
     setErr("");
@@ -107,10 +106,7 @@ export function StartScreen({ compact = false }: { compact?: boolean }) {
         {compact && err && <div className="err small" role="alert">{err}</div>}
         {compact && <div className="src-main" data-testid="sources-main"><FilesCard data={sources.data} /></div>}
         {!compact && (
-        <div className={"st-drop" + (over ? " over" : "")} data-testid="drop-zone"
-          onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e) => { e.preventDefault(); setOver(false); load(e.dataTransfer.files[0]); }}>
+        <div className="st-drop" data-testid="drop-zone">
           <h2>⇪ {T("app_start_drop")}</h2>
           <p>{T("app_start_drop_h")}</p>
           <div className="st-btns">

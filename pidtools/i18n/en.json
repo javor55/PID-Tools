@@ -3002,5 +3002,8 @@
  "src_ui_up_time": "Detecting the time axis of {name}",
  "src_ui_up_loops": "Preparing loops from {name}",
  "src_ui_up_label": "File upload progress",
- "au_p_harris_lo": "very low Harris"
+ "au_p_harris_lo": "very low Harris",
+ "drop_elsewhere": "Files are loaded in the Data tab",
+ "drop_type": "{name} cannot be loaded here – use CSV, TXT, XLSX or XLS. A project (.pidproj) is opened with the Open project button.",
+ "drop_added": "{name} added – assign its signals in Data › Sources & loops"
 }

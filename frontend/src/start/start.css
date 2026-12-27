@@ -3,7 +3,6 @@
 .st-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .st-main h1 { margin: 0; font-size: 20px; font-weight: 600; }
 .st-drop { border: 2px dashed var(--pid-accent); background: var(--pid-accent-bg); border-radius: 12px; padding: 36px 24px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
-.st-drop.over { border-style: solid; }
 .st-drop h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .st-drop p { margin: 0; color: var(--pid-muted); font-size: 13px; max-width: 560px; }
 .st-btns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }

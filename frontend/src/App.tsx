@@ -6,6 +6,7 @@ import { Header } from "./components/Header";
 import { StatusBar } from "./components/StatusBar";
 import { useT } from "./i18n";
 import { ContextRow } from "./components/ContextRow";
+import { PageDrop } from "./components/PageDrop";
 import { DataMain, DataSide } from "./tabs/DataTab";
 import { usePendingOpen } from "./tabs/project/pendingOpen";
 import {
@@ -57,6 +58,9 @@ export default function App() {
   // Data › Trendy / Kvalita / Diagnostika a Živá simulace si prázdný stav řeší samy.
   const cur = TABS.find((t) => t.id === tab) ?? TABS[0];
   const showStart = !!ws.data && !ws.data.has_data && (cur.id === "model" || cur.id === "tuning" || cur.id === "apc" || (cur.id === "data" && sub === "sources"));
+  // Přetažený soubor: v Datech a na Startu se načte; průběh ukazuje Start, karta Soubory a Kvalita dat bez souboru samy.
+  const dropLoads = !settingsOpen && (showStart || cur.id === "data");
+  const dropShown = showStart || sub === "sources" || (sub === "quality" && !ws.data?.has_data);
   // Data má podzáložky; Diagnostika zůstává ve starých pohledech (E5 je přepracuje).
   const dataView = sub === "sources" ? [<SourcesMain />, <SourcesSide />] : sub === "trends" ? [<Lazy key={tab + sub}><TrendsMain /></Lazy>, <Lazy key={tab + sub}><TrendsSide /></Lazy>]
     : sub === "diag-all" ? [<Lazy key={tab + sub}><TriageMain /></Lazy>, <Lazy key={tab + sub}><TriageSide /></Lazy>] : sub === "diag-detail" ? [<Lazy key={tab + sub}><DiagMain /></Lazy>, <Lazy key={tab + sub}><DiagSide /></Lazy>]
@@ -88,6 +92,7 @@ export default function App() {
       </div>
       </>}
       <StatusBar />
+      <PageDrop loads={dropLoads} progress={!dropShown} />
       <Toasts />
     </div>
   );
