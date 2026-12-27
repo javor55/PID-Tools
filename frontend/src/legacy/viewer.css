@@ -14,8 +14,7 @@
   color: var(--pv-text); cursor: pointer; white-space: nowrap; }
 .pidv-btn { border: 1px solid var(--pv-axis); border-radius: 8px; }
 .pidv-seg button + button { border-left: 1px solid var(--pv-axis); }
-.pidv-seg button.on, .pidv-btn.on { background: var(--pv-acc); color: #fff; }
-.pidv.dark .pidv-seg button.on, .pidv.dark .pidv-btn.on, .pidv.dark .pidv-tabb.on { color: #0b1220; }   /* světlá výplň: tmavý text (kontrast ≥ 4,5 : 1) */
+.pidv-seg button.on, .pidv-btn.on { background: var(--pv-acc); color: var(--pid-on-accent); }
 .pidv-btn:disabled, .pidv-seg button:disabled { opacity: .45; cursor: default; }
 .pidv-hcsig { font: inherit; font-size: 12px; padding: 3px 4px; max-width: 180px; border: 1px solid var(--pv-axis); border-radius: 8px;
   background: var(--pv-btn); color: var(--pv-text); margin-left: 4px; }
@@ -98,13 +97,13 @@
 .pidv-dtab { position: relative; overflow: auto; height: 280px; }
 .pidv-note { font-size: 11px; color: var(--pv-muted); }
 .pidv-bar .pidv-lodnote { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* obálka / přesná data: nesmí lištu zalomit */
-.pidv-err { padding: 14px; color: #b91c1c; font-size: 13px; }
+.pidv-err { padding: 14px; color: var(--pid-err); font-size: 13px; }
 .pidv-an { padding: 8px 12px; }
 .pidv-antabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pidv-antabs .sp { flex: 1; }
 .pidv-tabb { font: inherit; font-size: 12px; padding: 4px 10px; border: 1px solid var(--pv-axis); border-radius: 999px;
   background: var(--pv-btn); color: var(--pv-text); cursor: pointer; }
-.pidv-tabb.on { background: var(--pv-acc); border-color: var(--pv-acc); color: #fff; }
+.pidv-tabb.on { background: var(--pv-acc); border-color: var(--pv-acc); color: var(--pid-on-accent); }
 .pidv-anbody { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .pidv-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 12px; }
 .pidv-row select, .pidv-row input:not([type=checkbox]) { font: inherit; font-size: 12px; padding: 2px 4px; border: 1px solid var(--pv-axis);
@@ -140,7 +139,7 @@
 .pidv-pop input:not([type=radio]) { font: inherit; font-size: 12px; padding: 2px 5px; border: 1px solid var(--pv-axis); border-radius: 4px;
   background: var(--pv-btn); color: var(--pv-text); width: 80px; }
 .pidv-pop input:disabled { opacity: .5; }
-.pidv-cerr { font-size: 11px; color: #b91c1c; padding: 0 4px; }
+.pidv-cerr { font-size: 11px; color: var(--pid-err); padding: 0 4px; }
 /* seznam signálů v pravém panelu stránky (component.listHost) a skupiny (D.groups) */
 .pidv-list.pidv-list-host { border: 0; padding: 0; max-height: none; background: transparent; }
 .pidv-ghead { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 2px 2px; margin-top: 4px;

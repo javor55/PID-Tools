@@ -18,7 +18,7 @@ dialog.guide .help-head h2 { font-size: 18px; font-weight: 600; }
 .g-count { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--pid-warn); }
 ol.g-steps { list-style: none; margin: 0; padding: 0; }
 .g-steps li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--pid-soft); font-size: 13px; }
-.g-n { width: 24px; height: 24px; border-radius: 50%; background: var(--pid-accent); color: #fff; font-size: 12px; font-weight: 600;
+.g-n { width: 24px; height: 24px; border-radius: 50%; background: var(--pid-accent); color: var(--pid-on-accent); font-size: 12px; font-weight: 600;
   display: flex; align-items: center; justify-content: center; flex: none; }
 .g-txt .md p { margin: 0; }
 .g-txt .g-sub { color: var(--pid-muted); }

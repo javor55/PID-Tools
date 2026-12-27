@@ -51,7 +51,7 @@ Oddělovač, desetinná čárka i kódování (UTF-8, UTF-16, windows-1250) se r
 
 Záložka má čtyři části:
 
-1. **Zdroje a smyčky** – přidejte jeden nebo víc souborů (tlačítkem nebo přetažením na kartu *Soubory*), zkontrolujte čas
+1. **Zdroje a smyčky** – přidejte jeden nebo víc souborů (tlačítkem nebo přetažením kamkoli v *Datech*), zkontrolujte čas
    a přiřaďte sloupce smyčkám: **PV, MV, SP**, volitelně **měřené poruchy (DV)**, **polohu ventilu**, režim a rozsahy PV / MV.
    Na sloupec vpravo klikněte, nebo ho přetáhněte do smyčky. Když automatické čtení nevyjde, použijte *Ruční nastavení čtení*.
 2. **Trendy** – všechny signály tak, jak byly zaznamenány, pro samotnou analýzu záznamu:

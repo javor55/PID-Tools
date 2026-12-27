@@ -1,7 +1,7 @@
 // Záložka Data podle návrhu. Hlavní plocha: prohlížeč záznamu, karta Kvalita dat, Náhled souboru (bez dat plocha pro
 // přetažení CSV / XLSX). Panel (karty): Zdroj dat, Signály smyčky, Statistika, Jednotky a rozsahy, Pokračovat na Model.
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ApiError } from "../api/client";
 import type { components } from "../api/schema";
 import { PrimaryAction, SideCard } from "../components/Ui";
@@ -17,7 +17,7 @@ import { UnitsBody } from "./DataLayout";
 type StatRow = components["schemas"]["StatRow"];
 const ACCEPT = ".csv,.txt,.xlsx,.xls";
 
-/** Nahrání souboru (výběr i přetažení); chyba čtení se ukáže tam, kde se nahrávalo. */
+/** Nahrání vybraného souboru (přetažení řeší `PageDrop` pro celou aplikaci); chyba čtení se ukáže tam, kde se nahrávalo. */
 function useUpload() {
   const T = useT();
   const wid = useUi((s) => s.wid);
@@ -36,43 +36,16 @@ function useUpload() {
   return { load, err };
 }
 
-/** Soubor přetažený kamkoli na stránku (dokud je otevřená záložka Data) se načte. */
-function usePageDrop(load: (f: File | undefined) => Promise<void>) {
-  const [over, setOver] = useState(false);
-  useEffect(() => {
-    const has = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
-    let depth = 0;
-    const enter = (e: DragEvent) => { if (has(e)) { depth++; setOver(true); } };
-    const leave = (e: DragEvent) => { if (has(e) && --depth <= 0) { depth = 0; setOver(false); } };
-    const dragover = (e: DragEvent) => { if (has(e)) e.preventDefault(); };
-    const drop = (e: DragEvent) => {
-      if (!has(e)) return;
-      e.preventDefault(); depth = 0; setOver(false);
-      void load(e.dataTransfer?.files[0]);
-    };
-    window.addEventListener("dragenter", enter); window.addEventListener("dragleave", leave);
-    window.addEventListener("dragover", dragover); window.addEventListener("drop", drop);
-    return () => {
-      window.removeEventListener("dragenter", enter); window.removeEventListener("dragleave", leave);
-      window.removeEventListener("dragover", dragover); window.removeEventListener("drop", drop);
-    };
-  }, [load]);
-  return over;
-}
-
 export function DataMain() {
   const T = useT();
   const ws = useWs().data;
   const { load, err } = useUpload();
-  const over = usePageDrop(load);
   const [full, setFull] = useState(false);
-  const overlay = over && <div className="dt-pagedrop" aria-hidden="true">{T("ui_data_drop_active")}</div>;
   if (!ws?.has_data) {
     return (
       <div className="dt-main" data-testid="no-data">
-        {overlay}
         <span className="dt-note small muted">{T("ui_data_drop_hint")}</span>
-        <div className={"dt-drop" + (over ? " over" : "")} data-testid="drop-zone">
+        <div className="dt-drop" data-testid="drop-zone">
           <h2>{T("ui_data_drop_title")}</h2>
           <p>{T("empty")}</p>
           <label className="btn primary">
@@ -87,7 +60,6 @@ export function DataMain() {
   }
   return (
     <div className="dt-main">
-      {overlay}
       <QualityMain />
       <PreviewCard onFull={() => setFull(true)} />
       {full && <FullPreview onClose={() => setFull(false)} />}

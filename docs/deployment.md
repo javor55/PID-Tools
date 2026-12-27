@@ -217,7 +217,7 @@ values.
 **Public instance on Oracle Cloud Free Tier (ARM64):** the folder [`deploy/`](../deploy/README.md) holds a Czech
 step-by-step guide, `compose.yml` (app + Cloudflare Tunnel, update timer `install-update-timer.sh`, hardened: read-only root, no published ports)
 and `.env.example` (all variables, incl. the public-mode limits listed in this document). Pushing to the branch
-`deploy` runs the workflow *Web image* (multi-arch build, smoke test, Trivy scan) and publishes
+`deploy` runs the workflow *Web image* (smoke tests, Trivy scan, multi-arch build) and publishes
 `ghcr.io/javor55/pid-tools:deploy`; a systemd timer on the VM picks it up within 5 minutes. The `Audit` workflow runs
 `pip-audit` and `npm audit` on PRs and weekly.
 
@@ -251,7 +251,7 @@ replaced. Writes with an `Origin` header that differs from `Host` get **403** (C
 | `PIDTOOLS_MAX_WORKSPACES_USER` | 3 | workspaces per session (a new one frees the least recently used one) |
 | `PIDTOOLS_MAX_WORKSPACES` | 100 | workspaces in total |
 | `PIDTOOLS_MAX_JOBS_USER` | 2 | queued + running jobs per session; more gives **429** |
-| `PIDTOOLS_MAX_JOBS` | number of CPUs of the host | jobs running at once (processes); a container CPU limit is not taken into account – set the same number |
+| `PIDTOOLS_MAX_JOBS` | CPUs available to the container | jobs running at once (processes); follows the CPU limit (`cpus`, `--cpus`) rounded down, otherwise the CPUs of the host |
 | `PIDTOOLS_MAX_QUEUE` | 4 | jobs waiting beyond the running ones, server-wide; when running + waiting is full: **503** `pub_busy` with `Retry-After` |
 | `PIDTOOLS_RATE_LIMIT` | 300 | API requests per minute and client IP (token bucket, burst = 1/6 of it; `/health` is exempt); over: **429** |
 | `PIDTOOLS_RATE_UPLOAD` | 10 | uploads of 256 kB or more and job submissions per minute and client IP (burst = half) |

@@ -13,6 +13,11 @@
 - **Log veřejného režimu:** zprávy o úlohách obsahují jen otisk relace, nikdy její ID.
 - **Webový kontejner:** `Dockerfile.web` jde zase sestavit (ve stupni s UI chyběla složka `pidtools/i18n`, kterou potřebuje
   kontrola typů).
+- **Přetažení souboru:** soubor puštěný kdekoli v *Datech* nebo na úvodní obrazovce se přidá ke stávajícím (i víc najednou); jinde
+  hlášení řekne, kam patří, a prohlížeč už soubor neotevře místo aplikace. V *Kvalitě dat* puštění dřív nahradilo celý projekt.
+- **Pokročilé struktury v *Ladění*:** nápověda jmenuje jen to, co záložka *APC* u smyčky doporučuje.
+- **Čitelnost:** kontrast textu aspoň 4,5 : 1 v obou vzhledech, i u názvů signálů a čísel os v grafech.
+- **Veřejný režim:** výchozí počet souběžných úloh se řídí limitem CPU kontejneru (`APP_CPUS`).
 - **Dokumentace:** nový [návod k nasazení](navod-nasazeni.md), příručka podle dnešních obrazovek, opravené údaje o záchranných
   kopiích a ukládání dat, známá omezení identifikace. Nálezy z kontroly před nasazením a tickety: [audit-2026-12.md](audit-2026-12.md).
 - **Dlouhé záznamy v grafech:** Trendy, Model › Identifikace a Diagnostika už nestahují celý záznam. Načtou přehled v rozlišení

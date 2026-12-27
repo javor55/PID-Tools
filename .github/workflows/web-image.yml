@@ -1,14 +1,26 @@
-# Multi-arch (amd64 + arm64) web image to GHCR on every push to the `deploy` branch (docs: deploy/README.md).
+# Web image. Pull requests: build for amd64 and smoke tests, nothing is published.
+# Push to the `deploy` branch: the same check + Trivy scan, then multi-arch (amd64 + arm64) push to GHCR (deploy/README.md).
 name: Web image
 
 on:
   push:
     branches: [deploy]
-  workflow_dispatch:
+  pull_request:
+    paths:
+      - Dockerfile.web
+      - .dockerignore
+      - "requirements*.txt"
+      - "frontend/**"
+      - "pidtools/**"
+      - "static/**"
+      - deploy/compose.yml
+      - deploy/.env.example
+      - tools/smoke_web.py
+      - .github/workflows/web-image.yml
+  workflow_dispatch:                 # on any other branch than `deploy` only the check runs
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: web-image-${{ github.ref }}
@@ -18,31 +30,14 @@ env:
   IMAGE: ghcr.io/javor55/pid-tools
 
 jobs:
-  image:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-
-      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
-      - uses: docker/metadata-action@v5
-        id: meta
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=raw,value=deploy
-            type=raw,value=latest
-            type=sha,prefix=sha-,format=short
-          labels: |
-            org.opencontainers.image.title=PID Tools web
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ github.sha }}
-
-      # the amd64 image is built, smoke-tested and scanned BEFORE anything is pushed
-      - name: Build amd64 image (local, for the smoke test and the scan)
+      - name: Build amd64 image (local, for the smoke tests and the scan)
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -50,7 +45,6 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: pid-tools-web:smoke
-          labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=web-amd64
           cache-to: type=gha,mode=max,scope=web-amd64
 
@@ -71,13 +65,54 @@ jobs:
           curl -fsS http://127.0.0.1:8080/ -o /dev/null
           docker rm -f smoke
 
+      # the same compose.yml and .env.example as on the VM (without the tunnel): public mode, demo data, one identification
+      - name: Smoke test (public mode, deploy/compose.yml)
+        working-directory: deploy
+        run: |
+          sed 's/^TUNNEL_TOKEN=.*/TUNNEL_TOKEN=smoke/' .env.example > .env
+          export PIDTOOLS_IMAGE=pid-tools-web:smoke APP_CPUS=2
+          docker compose config --quiet
+          docker compose up -d --wait --wait-timeout 120 app || { docker compose logs app; exit 1; }
+          docker compose exec -T app python - 2 < ../tools/smoke_web.py || { docker compose logs app; exit 1; }
+          docker compose down
+
       - name: Trivy scan (fails on CRITICAL with a fix available)
-        uses: aquasecurity/trivy-action@0.33.1
+        if: github.event_name != 'pull_request'          # a new CVE must not fail unrelated pull requests
+        # pinned to a commit: tags of this action were hijacked in March 2026 (GHSA-69fq-xp46-6x23), 0.33.1 among them
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           image-ref: pid-tools-web:smoke
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+
+  # nothing is pushed before the check passes; no other branch may publish
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/deploy' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=deploy
+            type=raw,value=latest
+            type=sha,prefix=sha-,format=short
+          labels: |
+            org.opencontainers.image.title=PID Tools web
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.sha }}
 
       - uses: docker/login-action@v3
         with:
@@ -94,5 +129,7 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=web-multi
+          cache-from: |
+            type=gha,scope=web-multi
+            type=gha,scope=web-amd64
           cache-to: type=gha,mode=max,scope=web-multi

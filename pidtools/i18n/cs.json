@@ -3002,5 +3002,8 @@
  "src_ui_up_time": "Rozpoznávám časovou osu souboru {name}",
  "src_ui_up_loops": "Připravuji smyčky ze souboru {name}",
  "src_ui_up_label": "Průběh nahrávání souboru",
- "au_p_harris_lo": "velmi nízký Harris"
+ "au_p_harris_lo": "velmi nízký Harris",
+ "drop_elsewhere": "Soubory se načítají v záložce Data",
+ "drop_type": "{name} sem nejde načíst – použijte CSV, TXT, XLSX nebo XLS. Projekt (.pidproj) se otevírá tlačítkem Otevřít projekt.",
+ "drop_added": "{name} přidán – signály z něj přiřadíte v Data › Zdroje a smyčky"
 }

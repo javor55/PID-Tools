@@ -201,7 +201,7 @@ function TransferCard({ open, k, name, col, j, model, r, win, fit, src, color, m
         <div className="mrow">
           <label>{T("ms_sign")}</label><Help text={T(isMv ? "h_ms_sign" : "h_dsign")} />
           <div className={isMv || win ? "" : "dis"} title={isMv || win ? undefined : T("ms_dist_common")}>
-            <Seg value={sign} options={["neg", "auto", "pos"] as const} small label={T("ms_sign")}
+            <Seg value={sign} options={["neg", "auto", "pos"] as const} small label={T("ms_sign")} disabled={!isMv && !win}
               fmt={(v) => signLab[v as keyof typeof signLab]} testid={`sign-${j}`}
               onChange={(v) => { if (isMv || win) void patch({ [signKey]: v }); }} />
           </div>

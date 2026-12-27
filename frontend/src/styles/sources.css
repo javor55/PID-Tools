@@ -104,7 +104,7 @@
 .src-assign-roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .src-assign-roles button { font: inherit; font-size: 12px; padding: 5px 0; border: 1px solid var(--pid-ctl); border-radius: 6px; background: var(--pid-card); color: var(--pid-text); cursor: pointer; }
 .src-assign-roles button:hover { border-color: var(--pid-accent); }
-.src-assign-roles button[aria-pressed="true"] { background: var(--pid-accent); border-color: var(--pid-accent); color: #fff; }
+.src-assign-roles button[aria-pressed="true"] { background: var(--pid-accent); border-color: var(--pid-accent); color: var(--pid-on-accent); }
 .src-col-n { font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .src-spark { color: var(--pid-muted); justify-self: end; }
 .src-col-use { grid-column: 1; display: flex; flex-wrap: wrap; gap: 3px; min-height: 0; }

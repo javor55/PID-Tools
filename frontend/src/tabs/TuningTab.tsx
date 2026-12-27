@@ -70,7 +70,7 @@ export function TuningMain() {
   const k = (sim.data?.kpis ?? {}) as Record<string, Kpi>;
   const cur0 = model.data?.current as { code: string; p: number[] } | null | undefined;
   const names = model.data?.results.find((r) => r.code === cur0?.code)?.names ?? [];
-  const items = reco.data ?? [];
+  const items = (reco.data ?? []).filter((r) => r.status === "rec");      // APC vrací i nevhodné a nepotřebné struktury
 
   return (
     <div className="tn-main">

@@ -113,8 +113,8 @@ Cloudflare Tunnelem na malém VM. Využívá týmový režim (prostory a úlohy 
   `PIDTOOLS_SESSION_TTL` s nečinnosti (7200) se relace zruší i s prostory, úlohami a nastavením. Zápis s cizím `Origin` = 403.
   Pro místní zkoušku přes http: `PIDTOOLS_COOKIE_SECURE=0`.
 - **Limity (výchozí):** `PIDTOOLS_MAX_UPLOAD_MB` 20, `PIDTOOLS_MAX_WORKSPACES_USER` 3, `PIDTOOLS_MAX_JOBS_USER` 2
-  (429), `PIDTOOLS_MAX_JOBS` = počet CPU hostitele (limit CPU kontejneru se nebere
-  v úvahu, nastavte stejné číslo), `PIDTOOLS_MAX_QUEUE` 4 (celkem čekajících úloh; plno = 503),
+  (429), `PIDTOOLS_MAX_JOBS` = počet CPU, které kontejner smí využít (limit `cpus`
+  zaokrouhlený dolů, bez limitu CPU stroje), `PIDTOOLS_MAX_QUEUE` 4 (celkem čekajících úloh; plno = 503),
   `PIDTOOLS_MAX_SESSIONS` 200 (plno = 503), `PIDTOOLS_RATE_LIMIT` 300 požadavků / min a IP, `PIDTOOLS_RATE_UPLOAD` 10
   nahrání a spuštění úloh / min a IP, `PIDTOOLS_WORKSPACE_TTL` 3600.
 - **IP klienta:** za tunelem nastavte `PIDTOOLS_TRUST_CF_IP=1` (IP z `CF-Connecting-IP`) a port kontejneru

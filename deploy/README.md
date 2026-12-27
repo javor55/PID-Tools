@@ -57,10 +57,12 @@ aplikace (limity veřejného režimu apod.) jsou v [docs/deployment.md](../docs/
    ```bash
    git switch -c deploy main && git push -u origin deploy
    ```
-   Push spustí workflow **Web image** (`.github/workflows/web-image.yml`): sestaví obraz pro amd64 i arm64, odzkouší
-   ho (health + vytvoření pracovního prostoru), proskenuje (Trivy; selže na CRITICAL s dostupnou opravou) a nahraje do
+   Push spustí workflow **Web image** (`.github/workflows/web-image.yml`): sestaví obraz pro amd64, odzkouší
+   ho (start, pak veřejný režim přes `compose.yml` s ukázkovými daty a identifikací), proskenuje (Trivy; selže na
+   CRITICAL s dostupnou opravou) a teprve potom sestaví a nahraje amd64 i arm64 do
    `ghcr.io/javor55/pid-tools` s tagy `deploy`, `latest` a `sha-<krátký hash>`. První běh trvá cca 15–25 minut
-   (arm64 se emuluje přes QEMU), další díky cache obvykle 8–15 minut.
+   (arm64 se emuluje přes QEMU), další díky cache obvykle 8–15 minut. Sestavení a zkoušky (bez nahrání) běží i při
+   každém pull requestu, který mění web; nahrává se jen z větve `deploy`.
 2. **Viditelnost balíčku** – po prvním běhu: GitHub → váš profil/organizace → **Packages** → `pid-tools` →
    **Package settings** → *Change visibility* → **Public**. Pak VM nepotřebuje žádné přihlášení.
 3. **Soukromý balíček** (varianta): vytvořte *Personal access token (classic)* s jediným právem **`read:packages`**
@@ -74,7 +76,7 @@ aplikace (limity veřejného režimu apod.) jsou v [docs/deployment.md](../docs/
 git clone --depth 1 --filter=blob:none --sparse --branch deploy https://github.com/javor55/PID-Tools.git
 cd PID-Tools && git sparse-checkout set deploy && cd deploy
 cp .env.example .env
-nano .env                     # doplňte TUNNEL_TOKEN a PIDTOOLS_MAX_JOBS = APP_CPUS (3), případně limity
+nano .env                     # doplňte TUNNEL_TOKEN, případně limity
 docker compose up -d
 docker compose ps             # app by měla být "healthy", cloudflared "running"
 docker compose logs -f        # Ctrl+C ukončí výpis

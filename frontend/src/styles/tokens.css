@@ -30,7 +30,10 @@
   --pid-series-6: #db2777; --pid-series-7: #0891b2; --pid-series-8: #65a30d; --pid-series-9: #9333ea; --pid-series-10: #ea580c;
   --pid-series-11: #0f766e; --pid-series-12: #b91c1c; --pid-series-13: #4f46e5; --pid-series-14: #a16207;
   --pid-dist-1: #0d9488; --pid-dist-2: #8b5cf6; --pid-dist-3: #b07a05; --pid-dist-4: #64748b;
-  --pid-ok: #15803d; --pid-warn: #b45309; --pid-err: #b91c1c;
+  /* text: kontrast ≥ 4,5 : 1 i na podbarvených štítcích a řádcích (hlídá tests/test_frontend_ticket030.py) */
+  --pid-ok: #13743a; --pid-warn: #9a4607; --pid-err: #b91c1c; --pid-violet: #6d28d9;
+  --pid-on-accent: #ffffff;                         /* text na výplni --pid-accent (hlavní tlačítka, zapnuté přepínače) */
+  --pid-sp-text: #5f6b78;                           /* SP jako text; čára v grafu zůstává --pid-sp */
   --pid-font: "IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif;
   --pid-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
   --pid-radius: 6px; --pid-gap: 12px;
@@ -45,5 +48,7 @@
   --pid-series-6: #f472b6; --pid-series-7: #22d3ee; --pid-series-8: #a3e635; --pid-series-9: #c084fc; --pid-series-10: #fb923c;
   --pid-series-11: #2dd4bf; --pid-series-12: #fca5a5; --pid-series-13: #818cf8; --pid-series-14: #facc15;
   --pid-dist-1: #2dd4bf; --pid-dist-2: #a78bfa; --pid-dist-3: #eab308; --pid-dist-4: #94a3b8;
+  --pid-ok: #6fcf8a; --pid-warn: #f5b454; --pid-err: #f87171; --pid-violet: #a78bfa;
+  --pid-on-accent: #0b1220; --pid-sp-text: #9aa5b1;
   color-scheme: dark;
 }

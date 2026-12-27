@@ -51,18 +51,14 @@ table.dt-prev { width: 100%; min-width: 480px; border-collapse: collapse; font-s
 .dt-prev th small { display: block; font-weight: 400; font-size: 11px; color: var(--pid-muted); }
 .dt-prev td { padding: 5px 8px; border-bottom: 1px solid var(--dt-row); text-align: right; font-family: var(--pid-mono); font-size: 12px; }
 .dt-prev td:first-child { font-family: var(--pid-mono); color: var(--pid-muted); }
-.role-PV { color: var(--pid-pv); } .role-MV { color: var(--pid-mv); } .role-SP { color: var(--pid-sp); }
-.role-DV { color: var(--dt-dv); } .role-POS { color: #7c3aed; }
+.role-PV { color: var(--pid-pv); } .role-MV { color: var(--pid-mv); } .role-SP { color: var(--pid-sp-text); }
+.role-DV { color: var(--dt-dv); } .role-POS { color: var(--pid-violet); }
 
 /* ---- plocha pro přetažení souboru (bez dat) */
 .dt-drop { border: 2px dashed var(--dt-info-bd); background: var(--dt-drop-bg); border-radius: 12px; padding: 48px 24px;
   display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; min-height: 320px; justify-content: center; }
-.dt-drop.over { border-color: var(--pid-accent); background: var(--pid-accent-bg); }
 .dt-drop h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .dt-drop p { margin: 0; max-width: 560px; color: var(--pid-muted); font-size: 13px; }
-.dt-pagedrop { position: fixed; inset: 0; z-index: 50; background: rgba(31, 95, 168, .12); border: 3px dashed var(--pid-accent);
-  display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600; color: var(--pid-accent);
-  pointer-events: none; }
 
 /* ---- panel: zdroj dat */
 .dt-filebox { border: 1px dashed var(--dt-info-bd); background: var(--dt-drop-bg); border-radius: 8px; padding: 8px 10px;
