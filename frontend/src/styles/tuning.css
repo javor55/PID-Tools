@@ -30,8 +30,8 @@
 .tn-btn[aria-pressed="true"] { border-color: var(--pid-accent); color: var(--pid-accent); background: var(--pid-accent-bg); }
 .tn-btn:disabled { opacity: .55; cursor: default; }
 .tn-btn.small { font-size: 12px; padding: 4px 10px; align-self: flex-start; }
-.tn-btn.sug { background: var(--tn-sug); border-color: var(--tn-sug); color: #fff; font-weight: 500; }
-.tn-btn.sug:hover:not(:disabled) { color: #fff; filter: brightness(1.08); }
+.tn-btn.sug { background: var(--tn-sug); border-color: var(--tn-sug); color: var(--pid-on-accent); font-weight: 500; }
+.tn-btn.sug:hover:not(:disabled) { color: var(--pid-on-accent); filter: brightness(1.08); }
 .tn-modelline { font-size: 12px; color: var(--pid-muted); }
 .tn-hint { color: var(--pid-text); }
 .tn-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }

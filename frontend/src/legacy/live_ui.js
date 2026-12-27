@@ -499,7 +499,7 @@ export default function (component) {
     // vzhled podle návrhu: SP černě čárkovaně, sada 1 šedá čárkovaně, sada 2 fialová, MV oranžově, události tyrkysově
     theme.sp = theme.text;
     theme.set1 = dark ? "#94a3b8" : "#9aa5b1"; theme.set2 = dark ? "#a78bfa" : "#7c3aed";
-    theme.mv = dark ? "#fb923c" : "#c2410c"; theme.event = dark ? "#2dd4bf" : "#0d9488";
+    theme.mv = dark ? "#fb923c" : "#c2410c"; theme.event = dark ? "#2dd4bf" : "#0b7a70";
     el.style.setProperty("--acc", theme.acc);
     el.classList.toggle("dark", dark);
     if (old !== dark) legend();

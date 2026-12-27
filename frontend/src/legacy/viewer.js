@@ -35,6 +35,7 @@
 import createSpans from "./viewer_spans.js";
 import createModel from "./viewer_model.js";
 import createLod, { localProbe } from "./viewer_lod.js";
+import { readable } from "../lib/palette";
 
 export default function (component) {
   "use strict";
@@ -590,6 +591,14 @@ export default function (component) {
 
     // ---------------------------------------------------------------- osy Y
     const colorOf = (n) => (S.sig[n] && S.sig[n].c) || SG[n].color0;
+    // barva jako text (jméno signálu, čísla osy, značky kurzorů): stejný odstín s kontrastem ≥ 4,5 : 1 i na zvýrazněném řádku
+    const inks = new Map();
+    const ink = (c) => {
+      const k = (D.dark ? "d" : "l") + c;
+      if (!inks.has(k)) inks.set(k, readable(c, D.dark ? "#111a2e" : "#ffffff", 5));      // = --pv-card
+      return inks.get(k);
+    };
+    const inkOf = (n) => ink(colorOf(n));
     const unitOf = (n) => (S.sig[n] && S.sig[n].u !== undefined ? S.sig[n].u : SG[n].unit0);
     const sigCfg = (n) => (S.sig[n] = S.sig[n] || {});
     function autoRange(names, ya) {          // ya: "view" (výřez) | "all" (celý záznam); jinak volba v liště
@@ -1166,7 +1175,7 @@ export default function (component) {
         const chips = p.sigs.map((n) => {
           const u = unitOf(n);
           const ch = el("span", "pidv-chip" + (S.act === n ? " act" : ""), `<i style="border-top-color:${colorOf(n)}${SG[n].dash ? ";border-top-style:dashed" : ""}"></i>` +
-            `<span style="color:${colorOf(n)}">${esc(n)}</span>` + (u ? `<span class="pidv-lab">[${esc(u)}]</span>` : ""));
+            `<span style="color:${inkOf(n)}">${esc(n)}</span>` + (u ? `<span class="pidv-lab">[${esc(u)}]</span>` : ""));
           ch.dataset.n = n;
           ch.onclick = () => setAct(n);
           ph.appendChild(ch);
@@ -1331,7 +1340,7 @@ export default function (component) {
         g.lineWidth = act ? 2.5 : 1;
         g.beginPath(); g.moveTo(xr + 0.5, TOP); g.lineTo(xr + 0.5, h - BOT); g.stroke();
         g.lineWidth = 1;
-        g.fillStyle = c;
+        g.fillStyle = ink(c);
         g.textAlign = "right";
         const st = nice(a.hi - a.lo, Math.max(2, Math.floor((h - TOP - BOT) / 38)));
         for (let v = Math.ceil(a.lo / st) * st; v <= a.hi + 1e-12; v += st) {   // jednotky jsou v hlavičce panelu
@@ -1381,7 +1390,7 @@ export default function (component) {
         g.strokeStyle = c; g.lineWidth = 1.3; g.setLineDash(dash || []);
         g.beginPath(); g.moveTo(Math.round(x) + 0.5, TOP); g.lineTo(Math.round(x) + 0.5, h - BOT); g.stroke();
         g.setLineDash([]);
-        if (lab && P.pi === 0) { g.fillStyle = c; g.font = "bold 10px sans-serif"; g.textAlign = "left"; g.textBaseline = "top"; g.fillText(lab, x + 3, TOP + 2); }
+        if (lab && P.pi === 0) { g.fillStyle = ink(c); g.font = "bold 10px sans-serif"; g.textAlign = "left"; g.textBaseline = "top"; g.fillText(lab, x + 3, TOP + 2); }
       };
       if (hoverT !== null) line(tx(hoverT, P), col("--pv-muted"), [2, 3]);
       if (S.cur.on) {
@@ -1422,7 +1431,7 @@ export default function (component) {
           hl(r.y0);
           if (!r.integ) hl(r.yinf);
           g.setLineDash([]);
-          g.fillStyle = "#16a34a"; g.font = "bold 10px sans-serif"; g.textAlign = "left"; g.textBaseline = "top";
+          g.fillStyle = ink("#16a34a"); g.font = "bold 10px sans-serif"; g.textAlign = "left"; g.textBaseline = "top";
           const vl = (t, lab, dash) => {
             if (t === null || t === undefined) return;
             const x = tx(t, P);
@@ -1570,8 +1579,8 @@ export default function (component) {
       let h = "";
       if (S.cur.on) {
         const a = S.cur.a, b = S.cur.b, dt = b - a;
-        h += `<div class="pidv-rhead"><span><span style="color:#d97706">A</span> <b>${esc(fmtT(a))}</b></span>` +
-          `<span><span style="color:#7c3aed">B</span> <b>${esc(fmtT(b))}</b></span>` +
+        h += `<div class="pidv-rhead"><span><span style="color:${ink("#d97706")}">A</span> <b>${esc(fmtT(a))}</b></span>` +
+          `<span><span style="color:${ink("#7c3aed")}">B</span> <b>${esc(fmtT(b))}</b></span>` +
           `<span>Δt <b>${esc(fmtDur(dt))}</b></span>` + (dt ? `<span>1/Δt <b>${esc(fmtG(1 / Math.abs(dt), 4))} Hz</b></span>` : "") +
           `<span class="pidv-note">${esc(X.nearest)}</span></div>`;
         h += `<table class="pidv-tbl"><thead><tr><th>${esc(X.signal)}</th><th>A</th><th>B</th><th>Δ</th><th>${esc(X.slope)}</th>` +
@@ -1580,7 +1589,7 @@ export default function (component) {
           const s = SG[n], u = unitOf(n), r = R && R[n];
           const v1 = r && r.at[0] ? r.at[0].v : null, v2 = r && r.at[1] ? r.at[1].v : null, st = r && r.stats;
           const d = v1 !== null && v2 !== null ? v2 - v1 : null;
-          h += `<tr data-n="${esc(n)}"><td><span style="color:${colorOf(n)};font-weight:600">${esc(n)}</span>${u ? ` <span class="pidv-lab">[${esc(u)}]</span>` : ""}</td>` +
+          h += `<tr data-n="${esc(n)}"><td><span style="color:${inkOf(n)};font-weight:600">${esc(n)}</span>${u ? ` <span class="pidv-lab">[${esc(u)}]</span>` : ""}</td>` +
             `<td>${fmtV(v1, s)}</td><td>${fmtV(v2, s)}</td><td>${fmtV(d, s)}</td><td>${d !== null && dt ? fmtG(d / dt, 4) + "/s" : "–"}</td>` +
             `<td>${st ? fmtV(st.min, s) : "–"}</td><td>${st ? fmtV(st.max, s) : "–"}</td><td>${st ? fmtV(st.mean, s) : "–"}</td>` +
             `<td>${st ? fmtG(st.sd, 4) : "–"}</td></tr>`;
@@ -1592,9 +1601,9 @@ export default function (component) {
         const st = S.cur.on && R && R[S.hc.sig] ? R[S.hc.sig].stats : null;        // podíl vzorků nad Y₁ / Y₂ mezi A a B (obojí kurzory zapnuté)
         const pc = (k) => dc((100 * k / st.n).toFixed(0));
         const above = st && st.n ? `<span>${esc(X.above_ab || "A–B: above")} Y₁ <b>${pc(st.above[0])} %</b> · Y₂ <b>${pc(st.above[1])} %</b></span>` : "";
-        h += `<div class="pidv-rhead" style="margin-top:${S.cur.on ? 8 : 0}px"><span style="color:${colorOf(S.hc.sig)};font-weight:600">${esc(S.hc.sig)}</span>` +
-          `<span><span style="color:#0891b2">Y₁</span> <b>${fmtV(S.hc.a, s)}</b> ${esc(u)}</span>` +
-          `<span><span style="color:#db2777">Y₂</span> <b>${fmtV(S.hc.b, s)}</b> ${esc(u)}</span>` +
+        h += `<div class="pidv-rhead" style="margin-top:${S.cur.on ? 8 : 0}px"><span style="color:${inkOf(S.hc.sig)};font-weight:600">${esc(S.hc.sig)}</span>` +
+          `<span><span style="color:${ink("#0891b2")}">Y₁</span> <b>${fmtV(S.hc.a, s)}</b> ${esc(u)}</span>` +
+          `<span><span style="color:${ink("#db2777")}">Y₂</span> <b>${fmtV(S.hc.b, s)}</b> ${esc(u)}</span>` +
           `<span>Y₂ − Y₁ <b>${fmtV(S.hc.b - S.hc.a, s)}</b> ${esc(u)}</span>` + above + `</div>`;
       }
       readBox.innerHTML = h;
@@ -1638,7 +1647,7 @@ export default function (component) {
         const top = tabScroll.scrollTop, hgt = tabScroll.clientHeight || 280;
         const f = Math.max(0, Math.floor(top / ROWH) - 5), l = Math.min(N, f + Math.ceil(hgt / ROWH) + 12);
         let h = `<table class="pidv-tbl"><thead><tr><th>${esc(X.time)}</th>` +
-          vis.map((n) => `<th style="color:${colorOf(n)}">${esc(n)}${unitOf(n) ? " [" + esc(unitOf(n)) + "]" : ""}</th>`).join("") + `</tr></thead><tbody>`;
+          vis.map((n) => `<th style="color:${inkOf(n)}">${esc(n)}${unitOf(n) ? " [" + esc(unitOf(n)) + "]" : ""}</th>`).join("") + `</tr></thead><tbody>`;
         h += `<tr style="height:${f * ROWH}px"></tr>`;
         for (let r = f; r < l; r++) {
           const i = i0 + r, t = s.t[i];
@@ -1942,7 +1951,7 @@ export default function (component) {
           const w = Math.round(Math.abs(q.r) * 60);
           const txt = Math.abs(q.r) < 0.15 ? X.cor_weak : q.lag > 0 ? X.cor_leads.replace("{s}", q.name).replace("{y}", S.cor.y).replace("{d}", fmtDur(q.lag, 3))
             : q.lag < 0 ? X.cor_lags.replace("{s}", q.name).replace("{y}", S.cor.y).replace("{d}", fmtDur(-q.lag, 3)) : X.cor_same;
-          return `<tr data-n="${esc(q.name)}" class="${q.name === corSel ? "sel" : ""}"><td><span style="color:${colorOf(q.name)};font-weight:600">${esc(q.name)}</span></td>` +
+          return `<tr data-n="${esc(q.name)}" class="${q.name === corSel ? "sel" : ""}"><td><span style="color:${inkOf(q.name)};font-weight:600">${esc(q.name)}</span></td>` +
             `<td><span class="pidv-bar2" style="width:${w}px;background:${q.r >= 0 ? "#16a34a" : "#dc2626"}"></span> ${fmtG(q.r, 3)}</td>` +
             `<td>${esc(fmtDur(q.lag, 3))}</td><td style="text-align:left">${esc(txt)}</td></tr>`;
         }).join("") + `</tbody>`;
@@ -1988,7 +1997,7 @@ export default function (component) {
       if (!S.cmp.sigs.length) S.cmp.sigs = [firstOf(roleSig("PV"), visible()[0], order[0])].filter(Boolean);
       const c = el("div", "pidv-row");
       c.innerHTML = `<span class="pidv-lab">${esc(X.cmp_sigs)}</span>` + order.filter((n) => panelOf(n) >= 0 || S.cmp.sigs.includes(n)).map((n) =>
-        `<label class="pidv-chk"><input type="checkbox" value="${esc(n)}" ${S.cmp.sigs.includes(n) ? "checked" : ""}> <span style="color:${colorOf(n)}">${esc(n)}</span></label>`).join("") +
+        `<label class="pidv-chk"><input type="checkbox" value="${esc(n)}" ${S.cmp.sigs.includes(n) ? "checked" : ""}> <span style="color:${inkOf(n)}">${esc(n)}</span></label>`).join("") +
         `<button class="pidv-btn" data-k="view">+ ${esc(X.cmp_add_view)}</button>` +
         `<button class="pidv-btn" data-k="cur" ${S.cur.on ? "" : "disabled"}>+ ${esc(X.cmp_add_cur)}</button>` +
         `<label class="pidv-chk"><input type="checkbox" data-k="rel" ${S.cmp.rel ? "checked" : ""}> ${esc(X.cmp_rel)}</label>`;

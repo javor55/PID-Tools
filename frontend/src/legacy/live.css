@@ -25,7 +25,7 @@
 .pidlive button { font:inherit; font-size:13px; color:var(--tx); background:var(--card); border:1px solid var(--ctl);
                   border-radius:6px; padding:6px 12px; cursor:pointer; }
 .pidlive button:hover { border-color:var(--acc); }
-.pidlive button.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+.pidlive button.primary { background:var(--acc); border-color:var(--acc); color:var(--pid-on-accent); font-weight:600; }
 .pidlive button.go { background:var(--go); border-color:var(--go); color:#fff; font-weight:600; }
 .pidlive .bar #run { font-size:14px; padding:7px 16px; border-radius:8px; }
 .pidlive button.trigger { color:var(--teal); border-color:var(--teal); font-weight:500; }
@@ -34,7 +34,7 @@
 .pidlive .segs { display:inline-flex; border:1px solid var(--ctl); border-radius:8px; overflow:hidden; max-width:100%; justify-self:start; }
 .pidlive .segs button { border:0; border-left:1px solid var(--ctl); border-radius:0; padding:5px 10px; font-size:12px; background:var(--card); }
 .pidlive .segs button:first-child { border-left:0; }
-.pidlive .segs button.on { background:var(--acc); color:#fff; font-weight:500; }
+.pidlive .segs button.on { background:var(--acc); color:var(--pid-on-accent); font-weight:500; }
 .pidlive #win { flex-wrap:wrap; }
 .pidlive .chip { font-size:12px; border-radius:999px; padding:3px 8px; border:1px solid #a8d5b5; background:#e6f4ea; color:#2f6f3e; white-space:nowrap; }
 .pidlive .chip.man { border-color:rgba(245,158,11,.5); background:rgba(245,158,11,.16); color:#8a4b00; }
@@ -60,7 +60,7 @@
 .pidlive details { background:var(--card); border:1px solid var(--ln); border-radius:10px; padding:14px; }
 .pidlive summary { cursor:pointer; padding:0; font-size:15px; font-weight:600; list-style:none; display:flex; align-items:center; gap:8px; }
 .pidlive summary::-webkit-details-marker { display:none; }
-.pidlive summary::before { content:"▾"; color:#9aa5b1; font-size:12px; width:12px; transition:transform .15s; }
+.pidlive summary::before { content:"▾"; color:var(--mut); font-size:12px; width:12px; transition:transform .15s; }
 .pidlive details:not([open]) > summary::before { transform:rotate(-90deg); }
 .pidlive details[open] > summary { margin-bottom:10px; }
 .pidlive details > section { padding:0; display:flex; flex-direction:column; gap:10px; }

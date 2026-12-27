@@ -22,7 +22,7 @@
 .apc-note { color: var(--pid-warn); }
 .apc-check { font-size: 13px; display: flex; align-items: center; gap: 6px; }
 .apc-check input { width: 16px; height: 16px; }
-.apc-pill { font-size: 10px; white-space: nowrap; color: #9aa5b1; border: 1px solid var(--pid-line); border-radius: 999px; padding: 0 6px; font-weight: 400; }
+.apc-pill { font-size: 10px; white-space: nowrap; color: var(--pid-muted); border: 1px solid var(--pid-line); border-radius: 999px; padding: 0 6px; font-weight: 400; }
 .apc-intro { margin: 0; }
 /* tabulka variant */
 .apc-tblwrap { overflow-x: auto; }

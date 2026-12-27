@@ -9,7 +9,7 @@
 .v-valve { color: var(--pid-err); border-color: var(--pid-err); background: color-mix(in srgb, var(--pid-err) 10%, transparent); }
 .v-foreign { color: var(--pid-warn); border-color: var(--pid-warn); background: color-mix(in srgb, var(--pid-warn) 12%, transparent); }
 .v-tune, .v-cascade { color: var(--pid-accent); border-color: var(--pid-accent); background: var(--pid-accent-bg); }
-.v-nonlinear { color: #7c3aed; border-color: #7c3aed; background: color-mix(in srgb, #7c3aed 10%, transparent); }
+.v-nonlinear { color: var(--pid-violet); border-color: var(--pid-violet); background: color-mix(in srgb, var(--pid-violet) 10%, transparent); }
 .v-ok { color: var(--pid-ok); border-color: var(--pid-ok); background: color-mix(in srgb, var(--pid-ok) 12%, transparent); }
 .v-low_auto { color: var(--pid-muted); border-color: var(--pid-ctl); background: var(--pid-soft); }
 .ltag.info { color: var(--pid-accent); border-color: var(--pid-accent); background: var(--pid-accent-bg); }

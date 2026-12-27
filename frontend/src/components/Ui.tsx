@@ -60,11 +60,12 @@ export function Help({ text }: { text: string }) {
 }
 
 /** Přepínač (segmented control): jedna volba z několika, aktivní modře. */
-export function Seg<V extends string | number>({ value, options, onChange, label, fmt, stretch, testid, small, titles, help, title }: {
+export function Seg<V extends string | number>({ value, options, onChange, label, fmt, stretch, testid, small, titles, help, title, disabled }: {
   value: V; options: readonly V[]; onChange: (v: V) => void; label: string; fmt?: (v: V) => ReactNode;
   stretch?: boolean; testid?: string; small?: boolean; titles?: (v: V) => string | undefined;
   help?: string;                      // klíč překladu / text nápovědy: „?“ za přepínačem (a title skupiny)
   title?: string;                     // jen title skupiny (když je „?“ jinde, např. v nadpisu karty)
+  disabled?: boolean;
 }) {
   const texts = useTexts();
   const ht = help ? (texts?.[help] ?? help) : title;
@@ -72,7 +73,7 @@ export function Seg<V extends string | number>({ value, options, onChange, label
     <div role="group" aria-label={label} title={ht} className={"seg" + (stretch ? " stretch" : "") + (small ? " small" : "")}
       data-testid={testid}>
       {options.map((o) => (
-        <button key={String(o)} type="button" aria-pressed={o === value} title={titles?.(o)}
+        <button key={String(o)} type="button" aria-pressed={o === value} title={titles?.(o)} disabled={disabled}
           data-value={String(o)} onClick={() => { if (o !== value) onChange(o); }}>
           {fmt ? fmt(o) : String(o)}
         </button>
