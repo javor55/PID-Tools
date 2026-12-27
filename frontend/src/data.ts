@@ -49,18 +49,20 @@ const editLines = new Map<string, EditLine>();
  * rychlá druhá změna tak nevrátí první. V rozhraní jsou vidět hned; odmítnutá změna zmizí a chyba se vyhodí volajícímu.
  * `send` dostane celý objekt se změnou; server, který umí přijmout jen změnu (PATCH), ho nepotřebuje. Vrátí-li `send` nový
  * stav objektu ze serveru, další změna vychází z něj (server může se změnou dopočítat i jiná pole, např. události předvolby).
+ * Klíč nesmí obsahovat nic, co se změnou samo mění (např. nastavení), jinak by druhá změna mířila na jiný dotaz.
+ * `groups` = které skupiny dotazů se po poslední změně načtou znovu (bez nich vše o prostoru).
  */
 export function useObjectEdit() {
   const wid = useUi((s) => s.wid);
   const qc = useQueryClient();
-  return async <T>(key: QueryKey, change: (cur: T) => T, send: (next: T) => Promise<T | void>) => {
-    await qc.cancelQueries({ queryKey: key, exact: true });      // rozběhnuté čtení by změnu v rozhraní přepsalo starým stavem
+  return async <T>(key: QueryKey, change: (cur: T) => T, send: (next: T) => Promise<T | void>, groups?: readonly Group[]) => {
     const id = hashKey(key);
+    // objekt ještě není načtený: počkat na něj, změnu nezahodit (chyba načtení se vyhodí volajícímu)
+    if (!editLines.has(id) && qc.getQueryData<T>(key) === undefined) await qc.fetchQuery<T>({ queryKey: key });
+    await qc.cancelQueries({ queryKey: key, exact: true });      // rozběhnuté čtení by změnu v rozhraní přepsalo starým stavem
     let line = editLines.get(id);
     if (!line) {
-      const base = qc.getQueryData<T>(key);
-      if (base === undefined) return;
-      line = { base, ops: [], tail: Promise.resolve() };
+      line = { base: qc.getQueryData<T>(key), ops: [], tail: Promise.resolve() };
       editLines.set(id, line);
     }
     const ln = line, op = change as (x: unknown) => unknown;
@@ -79,7 +81,8 @@ export function useObjectEdit() {
     });
     ln.tail = job.catch(() => undefined);
     try { await job; } finally {
-      if (!editLines.has(id)) await qc.invalidateQueries({ queryKey: ["ws", wid] });       // až po poslední změně v řadě
+      if (!editLines.has(id))                                       // až po poslední změně v řadě
+        await (groups ? invalidateGroups(qc, wid, groups) : qc.invalidateQueries({ queryKey: ["ws", wid] }));
     }
   };
 }

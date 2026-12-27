@@ -6,6 +6,7 @@ import { binary, request } from "../api/client";
 import type { components } from "../api/schema";
 import { unframe } from "../api/signals";
 import { LineChart, type Series } from "../components/LineChart";
+import { affected } from "../queryKeys";
 import { useLoopSettings, useObjectEdit, useSettings, useWs, useWsQuery, usePatchSettings } from "../data";
 import { useDec, useT } from "../i18n";
 import { useJobRunner } from "../jobs";
@@ -58,12 +59,13 @@ export function useSim() {
   return { sim, curves, preview, spread: sp, hasUnc: !!model.data?.uncertainty };
 }
 
-const scenarioKey = (wid: string | null, st: unknown) => ["ws", wid, "scenario", st];
+// bez nastavení v klíči: po jeho změně se scénář načte znovu zneplatněním (queryKeys.ts), klíč pro úpravy zůstává stejný
+const scenarioKey = (wid: string | null) => ["ws", wid, "scenario"];
+const SCEN_GROUPS = affected(["scen_kind"]);
 
 export function useScenario() {
   const wid = useUi((s) => s.wid);
-  const st = useSettings().data ?? {};
-  return useQuery({ queryKey: scenarioKey(wid, st), placeholderData: keepPreviousData,
+  return useQuery({ queryKey: scenarioKey(wid), placeholderData: keepPreviousData,
     queryFn: () => request<Scenario>("GET", `/workspaces/${wid}/scenario`) });
 }
 
@@ -91,13 +93,17 @@ const SC_COL: Record<number, string> = { 3: "sc_amp", 4: "sc_start", 5: "sc_end"
 /** Nápověda sloupců tabulky událostí (index sloupce řádku scénáře). */
 const HELP_COL: Record<number, string> = { 3: "h_sc_amp", 4: "h_sc_start", 5: "h_sc_end", 6: "h_sc_period", 7: "h_sc_tau" };
 
+const setCell = (r: Row[], i: number, j: number, v: unknown): unknown[][] =>
+  r.map((q, k) => (k === i ? q.map((x, m) => (m === j ? v : x)) : q));
+
 /** Změny scénáře: vidět jsou hned a každá vychází z poslední uložené podoby (rychlá druhá změna nevrátí první). */
 function useEditScenario() {
   const wid = useUi((s) => s.wid);
-  const st = useSettings().data ?? {};
   const edit = useObjectEdit();
+  const save = (change: (s: Scenario) => Scenario, send: (s: Scenario) => Promise<Scenario | void>) =>
+    void edit<Scenario>(scenarioKey(wid), change, send, SCEN_GROUPS).catch(toastError);
   const put = (change: (s: Scenario) => Scenario, body: (s: Scenario) => ScenarioSet) =>
-    void edit<Scenario>(scenarioKey(wid, st), change, (s) => request<Scenario>("PUT", `/workspaces/${wid}/scenario`, body(s))).catch(toastError);
+    save(change, (s) => request<Scenario>("PUT", `/workspaces/${wid}/scenario`, body(s)));
   const rows = (f: (rows: Row[]) => unknown[][]) =>            // úprava událostí = vlastní scénář
     put((s) => ({ ...s, kind: "custom", rows: f(s.rows as Row[]) }), (s) => ({ rows: s.rows, T_end: s.T_end }));
   return {
@@ -105,7 +111,10 @@ function useEditScenario() {
     sp: (k: 0 | 1, x: number) => put((s) => ({ ...s, sp_from_to: s.sp_from_to.map((v, i) => (i === k ? x : v)) }),
       (s) => ({ sp_from_to: s.sp_from_to })),
     rows,
-    cell: (i: number, j: number, v: unknown) => rows((r) => r.map((q, k) => (k === i ? q.map((x, m) => (m === j ? v : x)) : q))),
+    cell: (i: number, j: number, v: unknown) => rows((r) => setCell(r, i, j, v)),
+    /** Amplituda poruchy předvolby: ukládá se do nastavení (předvolba zůstane), ale ve stejné řadě jako ostatní změny scénáře. */
+    amp: (key: "scen_d_in" | "scen_d_pv", i: number, v: number) => save((s) => ({ ...s, rows: setCell(s.rows as Row[], i, 3, v) }),
+      async () => { await request("PATCH", `/workspaces/${wid}/settings`, { [key]: v }); }),
   };
 }
 
@@ -113,7 +122,6 @@ function useEditScenario() {
 export function ScenarioSide() {
   const T = useT();
   const st = useLoopSettings().data;
-  const patch = usePatchSettings();
   const edit = useEditScenario();
   const sc = useScenario();
   const { sim } = useSim();
@@ -129,13 +137,10 @@ export function ScenarioSide() {
   const [sp0, sp1] = s.sp_from_to;
   const setRow = edit.cell;
   const tm = (v: number | null) => (v === null ? null : +(v / mult).toPrecision(5));
-  // amplituda poruchy: uložená hodnota nastavení; dokud není zadaná (null), z řádku scénáře
-  const rowAmp = Number(rows[iDv]?.[3] ?? 0);
-  const dvAmp = s.kind === "in" || s.kind === "sp_in" ? (st.scen_d_in === null ? rowAmp : st.scen_d_in)
-    : s.kind === "pv" ? (st.scen_d_pv === null ? rowAmp : st.scen_d_pv) : rowAmp;
+  const dvAmp = Number(rows[iDv]?.[3] ?? 0);             // amplituda poruchy, se kterou se opravdu simuluje
   const setDv = (x: number) => {
-    if (s.kind === "in" || s.kind === "sp_in") void patch({ scen_d_in: x });
-    else if (s.kind === "pv") void patch({ scen_d_pv: x });
+    if (s.kind === "in" || s.kind === "sp_in") edit.amp("scen_d_in", iDv, x);
+    else if (s.kind === "pv") edit.amp("scen_d_pv", iDv, x);
     else setRow(iDv, 3, x);
   };
   const dvLabel = iDv >= 0 ? (rows[iDv][1] === "IN" ? uMv : rows[iDv][1] === "PV" ? uPv : "") : "";

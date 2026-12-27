@@ -154,6 +154,19 @@ def test_scenario_quick_changes(page, ws):
     page.locator('[data-testid="scen-add"]').click()
     s = _until(lambda: (lambda x: x if x["kind"] == "custom" else None)(_call(ws, page, "GET", B + "/scenario")))
     assert s["rows"][:-1] == want and s["rows"][-1][1] == "IN"
+    # amplituda poruchy předvolby (ukládá se do nastavení) a hned její čas (událost)
+    page.evaluate("() => { window.fetch = window.__f; }")
+    _call(ws, page, "PUT", B + "/scenario", {"kind": "in"})
+    page.reload(wait_until="networkidle")
+    page.locator('[data-testid="scen-dv"]').wait_for(timeout=30000)
+    page.evaluate(SLOW, DELAY)
+    _fill(page, "scen-dv", 9)
+    _fill(page, "scen-dv-t", 21)
+    assert [page.locator(f'[data-testid="{t}"]').input_value() for t in ("scen-dv", "scen-dv-t")] == ["9", "21"]
+    row = lambda: _call(ws, page, "GET", B + "/scenario")["rows"][0]                      # noqa: E731
+    _until(lambda: row()[1] == "IN" and row()[4] != want[0][4])
+    unit = page.locator('[data-testid="scen-len-unit"]').input_value()
+    assert row()[3] == 9 and row()[4] == 21 * {"s": 1, "min": 60, "h": 3600}[unit]
     page.evaluate("() => { window.fetch = window.__f; }")
 
 

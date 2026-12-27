@@ -56,6 +56,21 @@ describe("useObjectEdit", () => {
     expect(now()).toEqual({ a: 2, b: 11 });
   });
 
+  it("změna před prvním načtením objektu na něj počká a nezahodí se", async () => {
+    const { qc, edit, now } = setup();
+    qc.removeQueries({ queryKey: KEY });
+    const read = defer();
+    void qc.fetchQuery({ queryKey: KEY, queryFn: async () => { await read.p; return { a: 5, b: 5 }; } });
+    const send = vi.fn<Send>(() => Promise.resolve());
+    const e1 = edit<Obj>(KEY, (x) => ({ ...x, a: 6 }), send), e2 = edit<Obj>(KEY, (x) => ({ ...x, b: 7 }), send);
+    await tick();
+    expect(send).not.toHaveBeenCalled();
+    read.ok();
+    await Promise.all([e1, e2]);
+    expect(send.mock.calls.map((c) => c[0])).toEqual([{ a: 6, b: 5 }, { a: 6, b: 7 }]);
+    expect(now()).toEqual({ a: 6, b: 7 });
+  });
+
   it("rozběhnuté čtení se starým stavem změnu nepřepíše a dotazy se obnoví až po poslední změně", async () => {
     const { qc, edit, now } = setup();
     const read = defer();
