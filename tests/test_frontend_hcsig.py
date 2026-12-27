@@ -70,7 +70,7 @@ def test_hc_signal_selector(trends):
     sel.select_option(other)
     assert _state(trends)["hc"]["sig"] == other
     trends.wait_for_function(
-        "n => document.querySelector('%s .pidv-read .pidv-rhead span').innerText.trim() === n" % V, arg=other)
+        "n => document.querySelector('%s .pidv-read .pidv-rhead span')?.innerText.trim() === n" % V, arg=other)   # tabulka se překresluje
     assert trends.locator(f"{V} [data-testid=hc-sig]").input_value() == other
     # změna aktivního signálu jinak (štítek v panelu) se promítne do výběru
     chip = trends.locator(f"{V} .pidv-chip[data-n='{first}']")
