@@ -1,8 +1,8 @@
 """Identifikace modelů z dat, hodnocení modelu a nejistota parametrů."""
 import numpy as np
 
-from .models import (MODELS, dist_setup, dist_starts, dist_struct, n_free, model_dev, order_dists, predict, predict_full, stiction_valve,
-                     high_pass, spline_projector)
+from .models import (MODELS, dist_setup, dist_starts, dist_struct, n_free, model_dev, order_dists, pd_z, predict, predict_full,
+                     stiction_valve, high_pass, spline_projector)
 from .util import acf as _acf
 
 
@@ -104,8 +104,20 @@ def least_squares(*args, **kw):
     return _ls(*args, **kw)
 
 
+def _start_cands(start, nf, nb, tr, resid, clip, free_nt):
+    """Zadané počáteční odhady [(p, pdl)] → kandidáti fitu [(cena, x, θ)]; posun a drift dá lineární regrese reziduí."""
+    out = []
+    for p, pdl in start or ():
+        z = clip(np.r_[p[:nf], p[nf], [0.0] * nb, [v for d in pdl for v in pd_z(d)]])
+        if nb:
+            r = resid(z)
+            z[nf + 1:nf + 1 + nb] = np.linalg.lstsq(np.column_stack([np.ones(len(r)), tr][:nb]), r, rcond=None)[0]
+        out.append((0.5 * np.sum(resid(z) ** 2), z[free_nt], float(z[nf])))
+    return out
+
+
 def fit_model(code, t, pv, mv, h, dists=(), theta_max=None, n_grid=20, fixed=None, level="none", Th=None,
-              strength=4.0, stic=0.0, sign=0, dists_full=None, dstruct=None):
+              strength=4.0, stic=0.0, sign=0, dists_full=None, dstruct=None, start=None):
     """
     Nafituje model MV → PV (+ modely měřených poruch).
     fixed ..... zafixované parametry: {"p0": K, "p1": T1, …, "pθ" = poslední index procesu, "d{j}_{i}": parametry poruch}
@@ -115,6 +127,7 @@ def fit_model(code, t, pv, mv, h, dists=(), theta_max=None, n_grid=20, fixed=Non
     sign ...... znaménko zesílení procesu: 0 = automaticky, +1 / −1 = vynucené (jako „Positive/Negative gain“)
     dists_full  poruchy v celém záznamu (měřítko pro poznání poruchy, která se v úseku nemění); None = dists
     dstruct ... struktura přenosu každé poruchy jako u MV ("P0D" … "I1D"; None = 1. řád, typ podle procesu)
+    start ..... počáteční odhady [(p, pdl)] (např. z fitu na zředěných datech): hledání se vynechá, jen se doladí
     Postup: mřížka přes θ (je-li volné) + least squares ostatních volných parametrů na zředěných datech,
     pak společné doladění nejlepších kandidátů na plných datech.
     """
@@ -214,11 +227,12 @@ def fit_model(code, t, pv, mv, h, dists=(), theta_max=None, n_grid=20, fixed=Non
             z[th_idx] = theta
         return z
 
-    cands = []  # (cena, x, θ) z mřížky
+    # (cena, x, θ) z počátečních odhadů nebo z mřížky
+    cands = _start_cands(start, nf, nb, tr_, resid, lambda z: np.where(fixed_mask, zfix, np.clip(z, lb, ub)), free_nt)
     # u modelů se setrvačností je cena v θ hladká a stačí řidší mřížka (nejlepší θ se pak doladí);
     # u P0D (čisté zpoždění) je cena v θ zubatá → plná mřížka (P0D je levný)
     n_th = n_grid if code == "P0D" else max(3, round(n_grid * 0.6))
-    thetas = np.linspace(0, theta_max, n_th) if th_free else [zfix[th_idx]]
+    thetas = () if start else np.linspace(0, theta_max, n_th) if th_free else [zfix[th_idx]]
     for theta in thetas:
         for sp_, d0 in ((sp_, d0) for sp_ in starts_proc for d0 in dstarts):
             z0 = np.r_[sp_, 0.0, base0, d0]
@@ -254,7 +268,8 @@ def fit_model(code, t, pv, mv, h, dists=(), theta_max=None, n_grid=20, fixed=Non
         except Exception:
             return best_
 
-    cands += restarts(names, free_nt, cands, lb, ub, theta_max, th_free, resid_g, make_z)
+    if not start:
+        cands += restarts(names, free_nt, cands, lb, ub, theta_max, th_free, resid_g, make_z)
     # na zředěných datech se pořadí kandidátů může mírně lišit → doladit 3 nejlepší různá θ
     top, seen = [], set()
     for c_ in sorted(cands, key=lambda c_: c_[0]):
@@ -328,11 +343,30 @@ def fit_with_stiction(code, t, pv, mv, h, dists=(), theta_max=None, fixed=None, 
     return fit_S(best["stic"], 20)
 
 
+def refine_full(code, r, t, pv, mv, h, dists=(), theta_max=None, fixed=None, level="none", strength=4.0, sign=0, k=1,
+                dstruct=None):
+    """
+    Upřesnění výsledku fitu ze zředěných dat (krok k) na všech vzorcích. Zředěný vstup vidí skok MV až o k vzorků
+    později, takže zpoždění vychází větší až o desítky vzorků, i když shoda zůstane vysoká. Hledá se jen od nalezených
+    parametrů; u P0D je cena v θ zubatá, proto se nejdřív projde okolí ±k vzorků. Tvar výsledku jako `identify`.
+    """
+    p, S = [float(x) for x in r["p"]], float(r.get("stic") or 0.0)
+    shifts = [i * h for i in range(-k, k + 1)] if code == "P0D" and "p1" not in (fixed or {}) else [0.0]
+    v = stiction_valve(mv, S) if S else mv
+    q = fit_model(code, t, pv, v, h, dists, theta_max, fixed=fixed, level=level, Th=r.get("Th"), strength=strength,
+                  sign=sign, dstruct=dstruct, start=[(p[:-1] + [max(p[-1] + s, 0.0)], r["pdl"]) for s in shifts])
+    out = dict(r, p=q["p"], pdl=q["pdl"], dstruct=q["dstruct"], stic=S)
+    out["fit"] = predict_full(code, q["p"], q["pdl"], t, pv, mv, dists, h, S, level, r.get("Th"))["fit"]
+    out["fit_raw"] = predict(code, q["p"], q["pdl"], t, pv, mv, dists, h, S)[1]
+    return out
+
+
 def identify(code, t, pv, mv, h, dists=(), theta_max=None, fixed=None, level="none", strength=4.0, sign=0,
              id_stic=False, stic_fixed=None, k=1, dstruct=None):
     """
     Identifikace jednoho modelu podle nastavení na záložce Model: fit na každém k-tém vzorku (se současným
     odhadem stikce, je-li id_stic a stikce není zadaná), pak shoda na plných datech („fit“ efektivní, „fit_raw“ surová).
+    Při k > 1 jsou zpoždění a časové konstanty jen přibližné – konečné hodnoty dá `refine_full`.
     """
     if stic_fixed is not None or not id_stic:
         S = stic_fixed or 0.0
@@ -386,8 +420,11 @@ def model_metrics(y, yhat, u, h, dyn=None):
                 frac_acf=fa, frac_ccf=fc, status=int(st), lag_step=k * h)
 
 
-def bootstrap_models(code, t, pv, mv, h, dists, theta_max, base, n=15, seed=0, progress=None):
-    """Bootstrap reziduí po blocích: n refitů modelu → rozptyl parametrů."""
+def bootstrap_models(code, t, pv, mv, h, dists, theta_max, base, n=15, seed=0, progress=None, local=False):
+    """
+    Bootstrap reziduí po blocích: n refitů modelu → rozptyl parametrů. local = refity jen doladí model `base`
+    (dlouhé záznamy v plném rozlišení; na zředěných datech by měly varianty jiné zpoždění než model).
+    """
     rng = np.random.default_rng(seed)
     yhat, _ = predict(code, base["p"], base["pdl"], t, pv, mv, dists, h)
     r = pv - yhat
@@ -398,7 +435,8 @@ def bootstrap_models(code, t, pv, mv, h, dists, theta_max, base, n=15, seed=0, p
         starts = rng.integers(0, max(1, N - B), size=N // B + 1)
         rb = np.concatenate([r[s:s + B] for s in starts])[:N]
         try:
-            f = fit_model(code, t, yhat + rb, mv, h, dists, theta_max=theta_max, n_grid=10)
+            f = fit_model(code, t, yhat + rb, mv, h, dists, theta_max=theta_max, n_grid=10,
+                          start=[(base["p"], base["pdl"])] if local else None)
             res.append(f)
         except Exception:
             pass

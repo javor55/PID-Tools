@@ -280,13 +280,12 @@ class IdentMixin(WsBase):
         return code, p, pdl
 
     def bootstrap(self, n=15, progress=None):
-        """Nejistota modelu: bootstrap reziduí (n refitů na decimovaných datech)."""
+        """Nejistota modelu: bootstrap reziduí (n refitů; u dlouhých záznamů doladění od modelu na všech vzorcích)."""
         from ...core import bootstrap_models
         code, p, pdl = self.model
         ts, pv, mv, d = self.segment()
-        k = int(np.ceil(len(ts) / 1500))
-        bs = bootstrap_models(code, ts[::k], pv[::k], mv[::k], self.grid.Ts * k, [x[::k] for x in d],
-                              float(self.get("thmax")), {"p": p, "pdl": pdl}, n=n, progress=progress)
+        bs = bootstrap_models(code, ts, pv, mv, self.grid.Ts, d, float(self.get("thmax")), {"p": p, "pdl": pdl}, n=n,
+                              progress=progress, local=len(ts) > 1500)
         self.unc = dict(code=code, key=self.fit_key(), ps=[b["p"] for b in bs])
         return self.unc
 

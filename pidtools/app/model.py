@@ -27,6 +27,11 @@ class IdSettings:
     id_stic: bool = False
 
 
+# Upřesnění na všech vzorcích od tohoto kroku zředění (8 = nad 17 500 vzorků). Správně by byla 2 (nad 2 500 vzorků), to ale
+# změní zlaté případy demo_common, synth_closed a tic001_saved – čeká na schválení vlastníka (TICKET-026).
+REFINE_K = 8
+
+
 def decimation(n, target=2500):
     """Krok decimace pro fit (nejvýš ~target vzorků; shoda se počítá na plných datech)."""
     return int(np.ceil(n / target))
@@ -121,6 +126,35 @@ def fit_dists(fit, code, structs, metrics=None):
     return r
 
 
+def refine_dists(refine, r, metrics=None):
+    """
+    Upřesnění fitu ze zředěných dat na všech vzorcích: model, pak každá porovnaná struktura poruchy (model MV
+    a ostatní poruchy pevné), aby byla čísla v porovnání souměřitelná. refine(výsledek, struktury, zafixované) → výsledek.
+    """
+    cmp, structs = r.get("dv_cmp") or {}, list(r["dstruct"])
+    r = dict(refine(r, tuple(structs), None))
+    fx = {f"p{i}": float(v) for i, v in enumerate(r["p"])}
+    r["dv_cmp"] = {}
+    for j, rows in cmp.items():
+        others = {**fx, **{f"d{jj}_{i}": v for jj, d in enumerate(r["pdl"]) if jj != j for i, v in enumerate(core.pd_z(d))}}
+        r["dv_cmp"][j] = out = []
+        for row in rows:
+            q = r
+            if row[1] is not None and row[0] != structs[j]:
+                pdl, s2 = [list(d) for d in r["pdl"]], list(structs)
+                pdl[j], s2[j] = list(row[2]), row[0]
+                try:
+                    q = refine(dict(r, pdl=pdl), tuple(s2), others)
+                except Exception:                # nejde doladit → zůstane výsledek porovnání ze zředěných dat
+                    q = None
+            if row[1] is None or q is None:
+                out.append(row)
+                continue
+            nr, stt = metrics(q) if metrics else (None, None)
+            out.append((row[0], float(q["fit"]), core.pd_full(q["pdl"][j]), nr, stt))
+    return r
+
+
 def _dv_metrics(code, ts, pv, mv, d, Ts):
     """Hodnocení celého modelu s kandidátní strukturou poruchy (stejně jako summary): q → (NRMSE [%], hodnocení)."""
     def metrics(q):
@@ -136,16 +170,24 @@ def identify(code, ts, pv, mv, Ts, d, s, fixed=None, stic_fixed=None, fn=core.id
     Identifikace jednoho modelu podle nastavení s (fn = core.identify nebo jeho varianta s cache). d_full – poruchy
     v celém záznamu: porucha, která se v úseku prakticky nemění, dostane nulový účinek (jinak by její parametry
     vyšly libovolné); její index je ve výsledku v „dv_flat“. dkinds – typ přenosu každé poruchy (DIST_CHOICES).
+    Dlouhý záznam: hledání na zředěných datech (`decimation`), konečné parametry ze všech vzorků (`REFINE_K`).
     """
     flat = core.flat_inputs(d, d_full) if d_full is not None else []
     fx = {k: 0.0 for j in flat for k in (f"d{j}_0", f"d{j}_1", f"d{j}_2", f"d{j}_3")}
-    base = {**fx, **(fixed or {})}
+    base, k = {**fx, **(fixed or {})}, decimation(len(ts))
 
     def fit(structs, fx2):
         return fn(code, ts, pv, mv, Ts, d, s.th_max, fixed={**base, **(fx2 or {})} or None, stic_fixed=stic_fixed,
                   level=s.dist_level, strength=float(s.dist_strength), sign=SIGN[s.gain_sign], id_stic=s.id_stic,
-                  k=decimation(len(ts)), dstruct=structs)
-    r = fit_dists(fit, code, dist_structs(code, dkinds, len(d)), _dv_metrics(code, ts, pv, mv, d, Ts))
+                  k=k, dstruct=structs)
+
+    def refine(q, structs, fx2):
+        return core.refine_full(code, q, ts, pv, mv, Ts, d, s.th_max, fixed={**base, **(fx2 or {})}, level=s.dist_level,
+                                strength=float(s.dist_strength), sign=SIGN[s.gain_sign], k=k, dstruct=structs)
+    metrics = _dv_metrics(code, ts, pv, mv, d, Ts)
+    r = fit_dists(fit, code, dist_structs(code, dkinds, len(d)), metrics)
+    if k >= REFINE_K:
+        r = refine_dists(refine, r, metrics)
     return dict(r, dv_flat=flat) if flat else r
 
 
