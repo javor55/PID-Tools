@@ -66,9 +66,11 @@ compared with the measured PV. The dead time is searched on a grid and then refi
 
 **Known limits** (December 2026, tickets in [cs/audit-2026-12.md](cs/audit-2026-12.md), Czech):
 
-- **Long records:** with a common segment above 2 500 samples the fit uses every k-th sample and the dead time comes out
-  larger, although FIT stays high (process T 8 s, θ 3 s at 1 s: 4.6 s from 4 hours, 14 s from a day). The proposed Gain is
-  then too cautious. Select only the part with MV steps, or use segments *per input*.
+- **Long records:** with a common segment of 2 500 to 17 500 samples the fit uses every k-th sample and the dead time comes
+  out larger by up to about 4 samples, although FIT stays high (process T 8 s, θ 3 s at 1 s: 4.6 s from 4 hours). The proposed
+  Gain is then more cautious. Select only the part with MV steps, or use segments *per input*. Above 17 500 samples the found
+  models are refined on all samples, and this error is gone. The inner loop of a cascade and the operating points of gain
+  scheduling are not refined yet (dead time 26 s instead of 10 s from a day at 1 s) – use a shorter record there.
 - **Coarse sampling:** the dead time is overestimated by about one sample.
 - **Stiction test:** the MV–PV correlation is a hint, not a proof – confirm it with a small-step test of the valve in manual.
 

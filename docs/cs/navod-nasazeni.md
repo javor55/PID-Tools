@@ -16,7 +16,8 @@ nasazuje se z větve `streamlit` a tento návod se jí netýká.
 
 ## 1. Než začnete (společné)
 
-1. **Vyřešte tickety, které brání nasazení** – seznam je v [audit-2026-12.md](audit-2026-12.md#přehled-ticketů).
+1. **Zkontrolujte otevřené tickety** v [audit-2026-12.md](audit-2026-12.md#přehled-ticketů): žádný nesmí mít ve sloupci *Brání
+   nasazení* „ano“ (stav 27. 12. 2026: žádný).
 2. **Zelené CI** nad commitem, který nasazujete: *Tests*, *Desktop (Windows)*, *Sidecar*. Záložka *Actions* na GitHubu.
 3. **Slučte pull request do `main`.** Větev `deploy` i vydání desktopu vycházejí z `main`; bez sloučení nasadíte starý kód.
 4. **Zkouška kontejneru na vašem PC** (volitelná, potřebuje Docker; první sestavení trvá několik minut):

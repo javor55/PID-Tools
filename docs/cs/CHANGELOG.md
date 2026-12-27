@@ -2,6 +2,14 @@
 
 ## Nevydáno
 
+- **Dopravní zpoždění z dlouhých záznamů:** modely ze záznamu nad 17 500 vzorků se dopočítají na všech vzorcích. Dřív vyšlo
+  zpoždění i několikrát větší (z celého dne po 1 s 14 s místo 3 s) a navržený Gain příliš malý.
+- **Paralelní tvar regulátoru se záporným zesílením** neztratí integraci (vlastní profily a předvolba *ISA parallel PID*;
+  PIDConL a ostatní předvolby Siemens chybu neměly).
+- **Přehled smyček:** jako problém hlásí nízký Harrisův index, ne vysoký – stejné pravidlo a práh jako *Všechny smyčky*.
+- **Na pomalém připojení se neztratí změna:** dvě rychlé změny po sobě (přiřazení sloupce, časová mřížka, scénář, vyřazená data,
+  regulátor ze záznamu) se uloží obě; odmítnutá se vrátí s hlášením. Číslo rozepsané v poli úseku přežije obnovení ze serveru.
+- **Log veřejného režimu:** zprávy o úlohách obsahují jen otisk relace, nikdy její ID.
 - **Webový kontejner:** `Dockerfile.web` jde zase sestavit (ve stupni s UI chyběla složka `pidtools/i18n`, kterou potřebuje
   kontrola typů).
 - **Dokumentace:** nový [návod k nasazení](navod-nasazeni.md), příručka podle dnešních obrazovek, opravené údaje o záchranných

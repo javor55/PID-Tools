@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Dead time from long records:** models found on a record above 17 500 samples are refined on all samples. Before, the dead
+  time came out several times larger (14 s instead of 3 s from a one-day record at 1 s) and the proposed Gain too small.
+- **Parallel controller form with a negative gain** keeps its integral action (custom profiles and the *ISA parallel PID*
+  preset; PIDConL and the other Siemens presets were not affected).
+- **Loop overview:** a low Harris index is now reported as a problem, not a high one – the same rule and threshold as in
+  *All loops*.
+- **No lost changes on a slow connection:** two quick changes (column assignment, time grid, scenario, excluded data, controller
+  from the record) are both kept; a refused one returns with a message. A number typed into a segment field survives a refresh
+  from the server.
+- **Public mode log:** job messages contain only a fingerprint of the session, never its ID.
 - **Web container:** `Dockerfile.web` can be built again (the UI stage lacked `pidtools/i18n`, needed by the type check).
 - **Documentation:** new step-by-step deployment guide ([docs/cs/navod-nasazeni.md](docs/cs/navod-nasazeni.md), Czech), user
   guide updated to the current screens, corrected facts about recovery copies and stored data, known limits of the

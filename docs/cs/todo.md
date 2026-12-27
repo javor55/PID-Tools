@@ -1,6 +1,6 @@
 # Úkoly
 
-**Před nasazením (prosinec 2026): [audit-2026-12.md](audit-2026-12.md)** – TICKET-022 … 039 s prioritami a pořadím; postup nasazení
+**Před nasazením (prosinec 2026): [audit-2026-12.md](audit-2026-12.md)** – TICKET-022 … 040 s prioritami a pořadím; postup nasazení
 je v [navod-nasazeni.md](navod-nasazeni.md).
 
 **Hlavní plán od 11. 11. 2026: [plan-v2.md](plan-v2.md)** – nové UI v2 (Data se zdroji a diagnostikou, knihovna
@@ -66,7 +66,7 @@ regulátorů, deník ladění) po etapách E1–E11. Body níže jsou zbytky sla
       smyčky (dlaždice-filtry, Kde začít, tabulka, společná oscilace, detail s důkazy, prahy v panelu), verdikty ve výběru
       smyčky v hlavičce, v Detailu smyčky zadání θ pro Harrise (G1) a odkaz zpět. Zbývá: šrafování MAN v grafu detailu,
       výsledek triáže se neukládá do projektu (jen v paměti relace), kaskáda se pozná jen podle `SP` podřazené = `MV`
-      řídicí smyčky, `audit.py` označuje Harris > 0,8 jako problém (opačně než η v triáži) – sjednotit.
+      řídicí smyčky.
 - [x] **E3 – datová vrstva: více zdrojů a skládání smyček** (11. 11. 2026): `app/domain` (Project, Source, LoopSpec,
       TimeGrid, verze formátu 3), registr zdrojů (CSV, TXT, XLSX, OPC), společná časová mřížka (posun, časové pásmo,
       vlastní vzorkování, překryv / sjednocení, ruční perioda, mezery), návrh smyček z názvů tagů a import mapování z CSV,
@@ -140,9 +140,9 @@ na čistém Windows bez sítě – ruční test), M27 (pilot), M28 (vypnutí sta
 
 ## Zjištěno při E5
 
-- [ ] **Harrisův index v Přehledu smyček (`app/audit.py`) je vyhodnocený obráceně:** jádro počítá η = σ²_MV / σ²_e
-      (blízko 1 = regulace na hranici možností), ale audit hlásí jako problém η > 0,8 (`harris_hi`) a η > 0,5 (`harris`).
-      Triáž (E5) bere správně nízké η jako špatné. Sjednotit (oprava změní pořadí v přehledu smyček).
+- [x] **Harrisův index v Přehledu smyček (`app/audit.py`) byl vyhodnocený obráceně** (opraveno 27. 12. 2026): jádro počítá
+      η = σ²_MV / σ²_e (blízko 1 = regulace na hranici možností), ale audit hlásil jako problém η > 0,8 (`harris_hi`) a η > 0,5 (`harris`).
+      Triáž (E5) bere správně nízké η jako špatné.
       → TICKET-025 v [audit-2026-12.md](audit-2026-12.md).
 - [ ] **Všechny smyčky:** sloupec Ventil ukazuje surovou hodnotu stikce („stic 0.000078“) – zobrazit v % rozsahu MV
       a s textem; šrafování MAN v grafu Detailu smyčky; uložit výsledek triáže do projektu; prahy i v Nastavení ›
