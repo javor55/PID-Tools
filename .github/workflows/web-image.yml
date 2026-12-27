@@ -77,8 +77,9 @@ jobs:
           docker compose down
 
       - name: Trivy scan (fails on CRITICAL with a fix available)
-        if: github.ref == 'refs/heads/deploy'
-        uses: aquasecurity/trivy-action@0.33.1
+        if: github.event_name != 'pull_request'          # a new CVE must not fail unrelated pull requests
+        # pinned to a commit: tags of this action were hijacked in March 2026 (GHSA-69fq-xp46-6x23), 0.33.1 among them
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           image-ref: pid-tools-web:smoke
           severity: CRITICAL
