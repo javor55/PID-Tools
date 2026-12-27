@@ -14,6 +14,12 @@
   from the server.
 - **Public mode log:** job messages contain only a fingerprint of the session, never its ID.
 - **Web container:** `Dockerfile.web` can be built again (the UI stage lacked `pidtools/i18n`, needed by the type check).
+- **Dropping files:** a file dropped anywhere in *Data* or on the start screen is added next to the existing ones (several at once
+  too); elsewhere a message says where it belongs and the browser no longer opens the file instead of the application. In *Data
+  quality* a dropped file used to replace the whole project.
+- **Advanced structures in *Tuning*:** the hint names only what the *APC* tab recommends for the loop.
+- **Readable text:** contrast of at least 4.5 : 1 in both themes, including signal names and axis numbers in charts.
+- **Public mode:** the default number of parallel jobs follows the CPU limit of the container (`APP_CPUS`).
 - **Documentation:** new step-by-step deployment guide ([docs/cs/navod-nasazeni.md](docs/cs/navod-nasazeni.md), Czech), user
   guide updated to the current screens, corrected facts about recovery copies and stored data, known limits of the
   identification. Findings of the pre-deployment review with tickets: [docs/cs/audit-2026-12.md](docs/cs/audit-2026-12.md).
