@@ -376,7 +376,7 @@ def _reset_layout(pg, name):
 def test_contrast_menus(chart, theme):
     """Kontrast textu tlačítek lišty a položek nabídek ≥ 4,5 : 1 (světlý i tmavý vzhled; zvýrazněné tlačítko i nabídka)."""
     _tf._settings(chart)
-    chart.select_option('select[aria-label="theme"]', theme)
+    chart.select_option('select[data-theme-select]', theme)
     root = _go(chart, "model")
     chart.wait_for_function("([s, t]) => document.querySelector(s + ' .pidv').classList.contains('dark') === (t === 'dark')", arg=[root, theme], timeout=20000)
     menu(chart, root, "cur")
@@ -405,4 +405,4 @@ def test_contrast_menus(chart, theme):
     chart.locator(f'{root} [data-a="hcur"]').click()
     menu(chart, root, "cur", False)
     _tf._settings(chart)
-    chart.select_option('select[aria-label="theme"]', "light")
+    chart.select_option('select[data-theme-select]', "light")

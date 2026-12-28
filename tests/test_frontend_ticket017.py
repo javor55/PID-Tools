@@ -58,7 +58,7 @@ def _demo(page):
 
 def _theme(page, theme):
     _tf._settings(page)
-    page.select_option('select[aria-label="theme"]', theme)
+    page.select_option('select[data-theme-select]', theme)
     page.locator('[data-testid="settings"] summary').click()
     page.wait_for_function(f"() => document.documentElement.dataset.theme === '{theme}'")
 

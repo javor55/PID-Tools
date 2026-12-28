@@ -35,6 +35,7 @@
 import createSpans from "./viewer_spans.js";
 import createModel from "./viewer_model.js";
 import createLod, { localProbe } from "./viewer_lod.js";
+import { dayText } from "../lib/locale";
 import { readable } from "../lib/palette";
 
 export default function (component) {
@@ -100,7 +101,7 @@ export default function (component) {
     const d = new Date(D.clock + s * 1000);
     const hms = `${d.getUTCHours()}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`;
     const ms = d.getUTCMilliseconds();
-    if (mode === "full") return `${d.getUTCDate()}.${d.getUTCMonth() + 1}.${d.getUTCFullYear()} ${hms}` + (ms ? dc("." + String(ms).padStart(3, "0")) : "");
+    if (mode === "full") return `${dayText(d, true)} ${hms}` + (ms ? dc("." + String(ms).padStart(3, "0")) : "");
     return hms;
   }
   function fmtT(s) {                         // čas bodu (kurzor, tabulka)
@@ -1253,7 +1254,7 @@ export default function (component) {
         let lastDay = null;
         for (let v = Math.ceil((S.view[0] + off) / st) * st - off; v <= S.view[1] + 1e-9; v += st) {
           const d = new Date(D.clock + v * 1000);
-          const day = `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`;
+          const day = dayText(d);
           let s = st >= 86400 ? day : st >= 60 ? `${d.getUTCHours()}:${pad2(d.getUTCMinutes())}` :
             `${d.getUTCHours()}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}` + (st < 1 ? dc("." + String(d.getUTCMilliseconds()).padStart(3, "0")) : "");
           if (st < 86400 && (lastDay === null ? span > 43200 : day !== lastDay)) s = day + " " + s;

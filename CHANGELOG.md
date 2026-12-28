@@ -3,8 +3,12 @@
 ## Unreleased
 
 - **Dead time from long records:** models found on a record above 2 500 samples are refined on all samples. Before, the dead
-  time came out larger (14 s instead of 3 s from a one-day record at 1 s, 4 s from 4 hours) and the proposed Gain too small.
+  time came out larger (10.6 s instead of 3 s from a one-day record at 1 s, 4 s from 4 hours) and the proposed Gain too small.
   Results for such records change; identify them again to get the new values.
+- **Short segment of a long file:** identification, validation, diagnostics and the loop overview read the selected segment at
+  the original data step. Before, the whole file was thinned to 30 000 samples (a week at 1 s = a step of 20 s), so a two-hour
+  test inside a week file gave a dead time of 18 s instead of 10 s and a Gain of 0.95 instead of 1.57. Above 200 000 samples in
+  the segment the step grows and the application says so. Identify models from long files again.
 - **Parallel controller form with a negative gain** keeps its integral action (custom profiles and the *ISA parallel PID*
   preset; PIDConL and the other Siemens presets were not affected).
 - **Loop overview:** a low Harris index is now reported as a problem, not a high one – the same rule and threshold as in
@@ -20,6 +24,15 @@
 - **Advanced structures in *Tuning*:** the hint names only what the *APC* tab recommends for the loop.
 - **Readable text:** contrast of at least 4.5 : 1 in both themes, including signal names and axis numbers in charts.
 - **Public mode:** the default number of parallel jobs follows the CPU limit of the container (`APP_CPUS`).
+- **Faster identification:** the models are calculated in parallel on free processor cores and partial simulations are reused. A day
+  of data (86 400 samples, one disturbance, 5 models): 5.5 s on 4 cores, 7.6 s on 2 (17 s before); the results are the same. The
+  *Model* panel shows finished models with their FIT during the calculation.
+- **OPT proposal on a scenario** runs as a job with progress and can be cancelled.
+- **Waiting is always visible:** a running calculation shows a spinner and the elapsed time on its button and in the status bar;
+  a job waiting for a free place on the server says so. A lost connection or a busy server ends the waiting with a message (the
+  *Identify model* button could stay disabled before).
+- **Several users at once:** parallel calculations no longer slow each other down (two identifications at once on 4 cores: 6 and
+  9 s instead of 24 s each). `PIDTOOLS_JOB_PROCS` limits the processes of all calculations together.
 - **Documentation:** new step-by-step deployment guide ([docs/cs/navod-nasazeni.md](docs/cs/navod-nasazeni.md), Czech), user
   guide updated to the current screens, corrected facts about recovery copies and stored data, known limits of the
   identification. Findings of the pre-deployment review with tickets: [docs/cs/audit-2026-12.md](docs/cs/audit-2026-12.md).
@@ -34,6 +47,14 @@
   is shown. Cursor values, the table, CSV export, the event list and the analyses (step response, correlation, XY, segment
   comparison) always use all samples (computed on the server or from exact samples of the range, with a clear message when
   the range is too long).
+- **OPT on a scenario and *All loops* use all free processor cores.** OPT for a PID on the demo data takes 5 s on 4 cores (13 s
+  before); identification of 8 loops with a disturbance 27 s (87 s before). The results are the same. The progress shows the number of
+  finished loops and those being calculated. Every simulation of the loop is about 1.7× faster.
+- **One language at a time.** English is the base language; in any other language the messages of the server, failed calculations, a lost
+  connection, names and notes of the built-in controllers, the export for the control system and all labels are now translated too.
+  API errors carry a stable code in `detail` and a sentence for the user in `message`. Numbers and dates follow the language too
+  (1.5 and 8 Oct 2024 in English, 1,5 and 8.10.2024 in Czech) in tables, charts, messages and reports.
+- **Demo data:** the disturbance signal is now called `FI100.Inflow` (was `FI100.Pritok`). Saved projects keep their names.
 
 ## 4.0.0 beta 6 – one time-series chart, consistent model tables
 

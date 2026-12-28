@@ -110,6 +110,9 @@ def test_data_adds_file(page, csv, sub):
 def test_data_refuses_other_type(page, csv):
     page.locator('[data-tab="data"]').click()
     page.locator('[data-sub="trends"]').click()
+    # puštění ve chvíli, kdy se Trendy teprve kreslí, může přijít na právě odstraněný prvek a ztratit se
+    page.locator('[data-testid="trends-main"] canvas').first.wait_for()
+    page.wait_for_load_state("networkidle")
     before = _sources(page)
     _drag(page, [csv("obrazek.png")])
     _toast(page, "err", "obrazek.png")

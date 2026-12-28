@@ -64,15 +64,15 @@ def slow(page):
 
 
 def test_two_quick_role_changes_are_both_saved(page, ws, slow):
-    page.select_option('[data-testid="src-pv-0"]', label="FI100.Pritok")
+    page.select_option('[data-testid="src-pv-0"]', label="FI100.Inflow")
     page.wait_for_timeout(120)
     # změna je vidět hned, ne až po zpožděné odpovědi
-    assert page.locator('[data-testid="src-pv-0"]').input_value().endswith("FI100.Pritok")
+    assert page.locator('[data-testid="src-pv-0"]').input_value().endswith("FI100.Inflow")
     page.select_option('[data-testid="src-sp-0"]', "")
-    _until(lambda: _roles(ws, page, 0) == {"pv": "FI100.Pritok", "sp": None, "mv": "LIC101.MV"})
+    _until(lambda: _roles(ws, page, 0) == {"pv": "FI100.Inflow", "sp": None, "mv": "LIC101.MV"})
     page.wait_for_timeout(2 * DELAY + 500)                       # doběhne obnovení: nic se nevrátí
-    assert _roles(ws, page, 0) == {"pv": "FI100.Pritok", "sp": None, "mv": "LIC101.MV"}
-    assert page.locator('[data-testid="src-pv-0"]').input_value().endswith("FI100.Pritok")
+    assert _roles(ws, page, 0) == {"pv": "FI100.Inflow", "sp": None, "mv": "LIC101.MV"}
+    assert page.locator('[data-testid="src-pv-0"]').input_value().endswith("FI100.Inflow")
     assert page.locator('[data-testid="src-sp-0"]').input_value() == ""
     page.select_option('[data-testid="src-pv-0"]', label="LIC101.PV")
     page.select_option('[data-testid="src-sp-0"]', label="LIC101.SP")
@@ -93,17 +93,17 @@ def test_rejected_change_is_reverted_and_reported(page, ws, slow):
 
 def test_new_loop_keeps_chosen_pv_when_mv_is_picked_at_once(page, ws, slow):
     src = _call(ws, page, "GET", B + "/sources")["sources"][0]["id"]
-    page.locator(f'[data-testid="src-col-{src}-FI100.Pritok"]').click()
+    page.locator(f'[data-testid="src-col-{src}-FI100.Inflow"]').click()
     page.select_option('[data-testid="src-assign-loop"]', "-1")
     page.locator('[data-testid="src-assign-pv"]').click()
     mv = page.locator('[data-testid="src-mv-1"]')
     mv.wait_for(timeout=30000)                                   # karta se objeví rovnou se správnou PV
-    assert page.locator('[data-testid="src-pv-1"]').input_value().endswith("FI100.Pritok")
+    assert page.locator('[data-testid="src-pv-1"]').input_value().endswith("FI100.Inflow")
     page.select_option('[data-testid="src-mv-1"]', label="LIC101.SP")
     _until(lambda: _roles(ws, page, 1)["mv"] == "LIC101.SP")
     page.wait_for_timeout(2 * DELAY + 500)
     r = _roles(ws, page, 1)
-    assert (r["pv"], r["mv"]) == ("FI100.Pritok", "LIC101.SP")
+    assert (r["pv"], r["mv"]) == ("FI100.Inflow", "LIC101.SP")
     assert _call(ws, page, "GET", B + "/loops")["active"] == 1
 
 

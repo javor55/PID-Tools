@@ -32,7 +32,7 @@ from ..app.autosave import NullUserData, UserData
 from ..app.jobs import FINAL
 from ..controllers import Library
 from ..app import undo
-from . import (analysis, apc, apc_loops, apc_more, appsettings, audit, controllers, data, deploy, guide, journal, lod,
+from . import (analysis, apc, apc_loops, apc_more, appsettings, audit, controllers, data, deploy, errors, guide, journal, lod,
                mapping, model, opcua, projects, sources, triage, tuning, tuning_profile)
 from .common import JobInfo
 from .data import WorkspaceInfo, info
@@ -241,6 +241,7 @@ def create_app(token=None, cors_origins=(), workspace_ttl=3600.0, max_workspaces
         finally:
             _LANG.reset(tok)
 
+    errors.install(app, _request_lang)
     _serialize_workspaces(app)
 
     app.state.jobs = jobs
@@ -313,13 +314,13 @@ def create_app(token=None, cors_origins=(), workspace_ttl=3600.0, max_workspaces
 
     @system.get("/jobs/{jid}", response_model=JobInfo, tags=["jobs"], dependencies=[Depends(auth)])
     def job_get(jid: str):
-        return JobInfo(**job(jid))
+        return JobInfo.of(job(jid))
 
     @system.post("/jobs/{jid}/cancel", response_model=JobInfo, tags=["jobs"], dependencies=[Depends(auth)])
     def job_cancel(jid: str):
         job(jid)
         app.state.jobs.cancel(jid)
-        return JobInfo(**job(jid))
+        return JobInfo.of(job(jid))
 
     @system.get("/jobs/{jid}/result", tags=["jobs"], dependencies=[Depends(auth)])
     def job_result(jid: str):
@@ -344,7 +345,7 @@ def create_app(token=None, cors_origins=(), workspace_ttl=3600.0, max_workspaces
                 st = app.state.jobs.status(jid)
                 cur = (st["state"], round(st["progress"], 3), st["text"])
                 if cur != last:
-                    yield f"data: {json.dumps(JobInfo(**st).model_dump())}\n\n"
+                    yield f"data: {json.dumps(JobInfo.of(st).model_dump())}\n\n"
                     last = cur
                 if st["state"] in FINAL or await request.is_disconnected():
                     return

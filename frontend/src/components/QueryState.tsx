@@ -1,8 +1,16 @@
 // Jednotné vykreslení stavu dotazu: načítání (kostra), chyba (+ Zkusit znovu), prázdno (+ odkaz na chybějící krok), data.
 import type { ReactNode } from "react";
-import { ApiError } from "../api/client";
+import { ApiError, errText } from "../api/client";
 import { useT } from "../i18n";
 import "../styles/state.css";
+
+/** Kostra místo obsahu, který se teprve načítá. */
+export function LoadingSkeleton() {
+  const T = useT();
+  return (
+    <div className="qs-skeleton" role="status" aria-live="polite" data-testid="qs-skeleton">
+      <span className="qs-vh">{T("qs_loading")}</span><i /><i /><i /></div>);
+}
 
 /** Ze `useQuery` stačí tato pole. */
 export interface QueryLike<T> {
@@ -22,12 +30,10 @@ export function QueryState<T>({ q, empty, emptyText, action, children }: {
     if (q.isError) {
       if (q.error instanceof ApiError && q.error.status === 409) return emptyBox(T_("need_model"));
       return (
-        <div className="qs-msg qs-err" data-testid="qs-error"><span>{q.error?.message}</span>
+        <div className="qs-msg qs-err" data-testid="qs-error"><span>{T_(errText(q.error))}</span>
           <button type="button" data-testid="qs-retry" onClick={() => { void q.refetch(); }}>{T_("qs_retry")}</button></div>);
     }
-    return (
-      <div className="qs-skeleton" role="status" aria-live="polite" data-testid="qs-skeleton">
-        <span className="qs-vh">{T_("qs_loading")}</span><i /><i /><i /></div>);
+    return <LoadingSkeleton />;
   }
   if (empty?.(q.data)) return emptyBox(emptyText ?? "");
   return (

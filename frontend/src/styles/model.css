@@ -1,6 +1,7 @@
 /* Záložka Model: panel podle návrhu (hlavní tlačítko, karty přenosů s barvou vstupu, tabulka parametrů). */
 .side-primary { display: flex; flex-direction: column; gap: 8px; }
 .side-primary .small { font-size: 12px; }
+.ms-parts { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .mformula { margin: 0; font-family: var(--pid-mono); font-size: 13px; }
 .mlabel { display: flex; align-items: center; gap: 6px; }
 .mcard details.scard { border-top: 4px solid var(--mc); }

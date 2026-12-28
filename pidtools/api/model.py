@@ -3,7 +3,7 @@ API – model (M9): úseky podle vstupů a vyřazení dat, identifikace (úloha 
 ruční úpravy a dofitování, křížové ověření, nejistota (bootstrap) a průběhy modelu pro graf.
 
 Výpočty běží jako úlohy (app.jobs) na odlehčené kopii pracovního prostoru (Workspace.lean); po dokončení se
-výsledek zapíše do prostoru (api.tasks.apply). Nastavení identifikace (chosen, thmax, dist_level, id_mode,
+výsledek zapíše do prostoru (app.tasks.apply). Nastavení identifikace (chosen, thmax, dist_level, id_mode,
 win_mode, ed|…, fx|…) se mění přes PATCH /settings.
 """
 from typing import Annotated, Literal
@@ -12,12 +12,12 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
+from .. import i18n
 from ..app import loopmode as lm
 from ..core import DIST_FIELDS, pd_z, step_response
 from ..app import model as mdl
-from ..app import signalpack
+from ..app import signalpack, tasks
 from ..app import windows as wn
-from . import tasks
 from .data import _plain
 from .common import JobInfo, job_info, model_params
 
@@ -232,7 +232,7 @@ def _f(x):
 def _dist_info(ws, c, r, j, nm):
     """Porucha j výsledku r: zvolená a identifikovaná struktura, porovnání struktur s FIT."""
     sel = wn.dsel(ws.get, c, r, j)
-    cmp_ = [DistCmp(struct=st_, fit=_f(f_), error=None if f_ is not None else str(pd_), nrmse=_f(nr),
+    cmp_ = [DistCmp(struct=st_, fit=_f(f_), error=None if f_ is not None else i18n.T(str(pd_)), nrmse=_f(nr),
                     status=None if stt is None else int(stt),
                     p=[] if f_ is None else [float(pd_z(pd_)[i]) for _, i in DIST_FIELDS[st_]],
                     names=[str(n) for n, _ in DIST_FIELDS[st_]])
@@ -248,7 +248,7 @@ def model_state(ws):
     out = []
     try:
         ts, pv, mv, d = ws.segment()
-        summ = {q["code"]: q for q in mdl.summary(res, ts, pv, mv, d, ws.grid.Ts)}
+        summ = {q["code"]: q for q in mdl.summary(res, ts, pv, mv, d, ws.seg.Ts)}
         live = ws.live_fits()
     except Exception:                                   # data se od identifikace změnila (jiné sloupce)
         summ, live = {}, {}
@@ -263,7 +263,7 @@ def model_state(ws):
             method=r.get("method"), mixed=bool(r.get("mixed")), fit_cl_pv=_f(r.get("fit_cl_pv")),
             fit_cl_mv=_f(r.get("fit_cl_mv")), p_open=r.get("p_open"), stic=_f(r.get("stic")) or 0.0, structs=list(wn.structs(c, r)),
             window_fits=[_f(x) for x in wf],
-            checks=[Check(key=k, args=_plain(a)) for k, a in lm.model_checks(c, r["p"], ws.grid.Ts)]))
+            checks=[Check(key=k, args=_plain(a)) for k, a in lm.model_checks(c, r["p"], ws.id_step)]))
     m = ws.model
     cur = dict(code=m[0], p=[float(x) for x in m[1]], pdl=[[float(x) for x in d_] for d_ in m[2]]) if m else None
     cv = ws.cv["res"] if ws.cv and ws.cv.get("key") == ws.fit_key() else None
@@ -289,6 +289,9 @@ def _set_windows(ws, body):
         ws.excl_tol = float(body.tol)
 
 
+CURVE_NAMES = {"all": "model", "mv": "model_mv", "dv": "model_dv", "full_all": "full"}
+
+
 def curves_columns(ws):
     """
     Průběhy modelu na mřížce smyčky v inženýrských jednotkách (jako /signals?source=grid): pv, mv, model (all), model_mv,
@@ -296,19 +299,41 @@ def curves_columns(ws):
     """
     c = ws.model_curves()
     cols = {"pv": ws.EP(ws.pv), "mv": ws.EM(ws.mv)}
-    names = {"all": "model", "mv": "model_mv", "dv": "model_dv", "full_all": "full"}
     for k, v in c.items():
-        if k in names and v is not None:
-            cols[names[k]] = ws.EP(np.asarray(v, float))
+        if k in CURVE_NAMES and v is not None:
+            cols[CURVE_NAMES[k]] = ws.EP(np.asarray(v, float))
     if "model" in cols:
         cols["residual"] = cols["pv"] - cols["model"]
     return cols
+
+
+def curves_axes(ws):
+    """
+    Průběhy modelu pro graf {název: (čas, hodnoty v inženýrských jednotkách, osa)}: názvy jako `curves_columns`, každá
+    část ve svém kroku (úseky dlouhého záznamu v kroku dat, celý záznam zhuštěný).
+    """
+    parts, _ = ws.curve_parts()
+    g = ws.grid
+    out = {"pv": (g.t, g.pv_e, "grid"), "mv": (g.t, g.mv_e, "grid")}
+    for k, name in CURVE_NAMES.items():
+        if k in parts:
+            t, y = parts[k]
+            out[name] = (t, ws.EP(np.asarray(y, float)), "full" if k.startswith("full") else "win")
+    t, y, _axis = out["model"]
+    out["residual"] = (t, (ws.win_grid if ws.win_fit else ws.seg).pv_e - y, "win")
+    return out
 
 
 def _curves_frame(ws):
     """Průběhy modelu (`curves_columns`) → binární balík."""
     cols = curves_columns(ws)
     return signalpack.frame(signalpack.pack(list(cols), ws.t, cols.__getitem__, cap=None))
+
+
+def _part_fit(code, out):
+    """Hotový model pro stav úlohy: FIT, nebo None, když se nepodařil."""
+    r = out[0].get(code)
+    return dict(name=code, value=None if r is None else float(r["fit"]))
 
 
 def router(get_proj, jobs):
@@ -326,8 +351,8 @@ def router(get_proj, jobs):
             raise HTTPException(409, "no model")
         return ws
 
-    def submit(wid, ws, method, args=(), kwargs=None, steps=1, key=None, timeout=1800):
-        """Úloha nad kopií prostoru; výsledek se po dokončení zapíše do prostoru (pokud mezitím nezmizel)."""
+    def writer(wid):
+        """Zápis výsledku úlohy do prostoru (pokud mezitím nezmizel)."""
         def done(out):
             try:
                 proj = get_proj(wid)
@@ -335,8 +360,11 @@ def router(get_proj, jobs):
                 return
             proj.undo_clear()                       # výsledek úlohy mění model a nastavení: zpět / znovu by neplatilo
             tasks.apply(proj.state, out)
-        jid = jobs.submit(tasks.run, ws.lean(), method, args, kwargs, steps, key=key, timeout=timeout,
-                          on_done=done)
+        return done
+
+    def submit(wid, ws, method, args=(), kwargs=None, steps=1, timeout=1800):
+        """Úloha nad kopií prostoru; výsledek se po dokončení zapíše do prostoru."""
+        jid = jobs.submit(tasks.run, ws.lean(), method, args, kwargs, steps, timeout=timeout, on_done=writer(wid))
         return job_info(jobs, jid)
 
     @r.get("/windows", response_model=WindowsInfo)
@@ -362,10 +390,16 @@ def router(get_proj, jobs):
 
     @r.post("/identify", response_model=JobInfo)
     def identify(wid: str):
-        """Identifikace zvolených modelů (úloha). Výsledek: GET /model."""
+        """
+        Identifikace zvolených modelů (úloha): každý model se počítá zvlášť, na volných jádrech souběžně. Stav úlohy
+        průběžně hlásí hotové modely a jejich FIT (`parts`). Výsledek: GET /model.
+        """
         ws = need_data(wid)
-        steps = len(ws.get("chosen")) * (2 if ws.id_closed and not ws.inputs_mode else 1)
-        return submit(wid, ws, "identify", steps=steps, key=(wid, "identify", repr(ws.fit_key())))
+        lean, order = ws.lean(), tasks.identify_parts(ws)
+        jid = jobs.submit(tasks.identify_one, lean, parts=order, finish=lambda out: tasks.identify_join(lean, order, out),
+                          on_part=_part_fit, key=(wid, "identify", repr(ws.fit_key())), timeout=1800,
+                          on_done=writer(wid))
+        return job_info(jobs, jid)
 
     @r.get("/model", response_model=ModelState)
     def get_model(wid: str):

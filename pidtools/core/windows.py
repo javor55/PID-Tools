@@ -13,7 +13,7 @@ Přenos poruchy má stejné struktury jako MV (P0D … I1D, parametr dstruct); p
 import numpy as np
 
 from .identification import flat_inputs, least_squares, restarts
-from .models import MODELS, dist_setup, dist_starts, dist_struct, model_dev, n_free, order_dists
+from .models import MODELS, SimMemo, dist_setup, dist_starts, dist_struct, model_dev, n_free, order_dists
 
 
 def merge_windows(wins, n):
@@ -67,7 +67,7 @@ def _pdl_of(z, nf, nd, dkind):
 
 
 def fit_windows(code, t, pv, mv, h, dists=(), wins=(), valid=None, theta_max=None, fixed=None, sign=0, dsign=None,
-                dkind=None, n_grid=12, dstruct=None):
+                dkind=None, n_grid=12, dstruct=None, d_full=None):
     """
     Společný fit modelu MV → PV a modelů poruch přes úseky `wins` [(i0, i1)] (indexy do t).
     valid ..... bool pole délky t – vzorky, které se počítají do ceny (None = všechny)
@@ -75,6 +75,7 @@ def fit_windows(code, t, pv, mv, h, dists=(), wins=(), valid=None, theta_max=Non
     sign ...... znaménko zesílení MV (0 auto, ±1 vynucené); dsign – totéž pro každou poruchu
     dkind ..... typ přenosu každé poruchy (0 podle procesu, 1 samoregulační, 2 integrační)
     dstruct ... struktura přenosu každé poruchy jako u MV ("P0D" … "I1D"; None = 1. řád, typ podle dkind)
+    d_full .... poruchy v celém záznamu, když t obsahuje jen úseky (rozhodnutí, zda se porucha v úsecích mění)
     Vrací dict(code, p, pdl, fit, fits (každý úsek), wins, level="none", Th=None, stic=0, fixed).
     """
     t, pv, mv = np.asarray(t, float), np.asarray(pv, float), np.asarray(mv, float)
@@ -96,7 +97,8 @@ def fit_windows(code, t, pv, mv, h, dists=(), wins=(), valid=None, theta_max=Non
     tmin, Tmax = 0.2 * h, 20 * total
     any_integ = integ or any(d_integ)
     W = _windows(t, pv, mv, dists, valid, wins, 1, any_integ)
-    dv_flat = [j for j in flat_inputs([np.concatenate([w.dD[j][w.v] for w in W]) for j in range(nd)], dists)
+    dv_flat = [j for j in flat_inputs([np.concatenate([w.dD[j][w.v] for w in W]) for j in range(nd)],
+                                       dists if d_full is None else d_full)
                if f"d{j}_0" not in fixed]
     dist_setup(fixed, nd, dstruct, dkind, dv_flat)      # porucha se v úsecích nemění → nulový účinek
     if all(np.allclose(w.du, 0) for w in W) and all(np.allclose(d, 0) for w in W for d in w.dD):
@@ -145,10 +147,12 @@ def fit_windows(code, t, pv, mv, h, dists=(), wins=(), valid=None, theta_max=Non
     th_free = not fixed_mask[th_idx]
 
     def make_resid(Ws, hk):
+        pairs = [(w, SimMemo(len(w.t), 2_000_000 // len(Ws))) for w in Ws]
+
         def resid(z):
             p = [float(v) for v in z[:nf + 1]]
             pdl = _pdl_of(z, nf, nd, dkind)
-            return np.concatenate([w.proj(w.y - model_dev(code, p, pdl, w.t, w.du, w.dD, hk)) for w in Ws])
+            return np.concatenate([w.proj(w.y - model_dev(code, p, pdl, w.t, w.du, w.dD, hk, m)) for w, m in pairs])
         return resid
 
     n_all = sum(b - a for a, b in wins)

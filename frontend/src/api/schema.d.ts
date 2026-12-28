@@ -1642,7 +1642,8 @@ export interface paths {
         put?: never;
         /**
          * Batch Start
-         * @description Hromadná akce nad vybranými smyčkami jako jedna úloha (průběh „3 / 12 · název“, zrušení zachová hotové smyčky):
+         * @description Hromadná akce nad vybranými smyčkami jako jedna úloha; smyčky se počítají současně na volných jádrech (průběh
+         *     „hotovo / celkem · počítané smyčky“, zrušení zachová hotové smyčky):
          *     `identify` (výchozí nastavení smyčky), `tune` (návrh uložený u smyčky, Set 2 se nemění), `accept` (návrhy →
          *     Set 2). Smyčka bez použitelných dat se přeskočí s důvodem. Výsledek po smyčkách: GET /batch/{jid}.
          */
@@ -1965,7 +1966,8 @@ export interface paths {
         put?: never;
         /**
          * Identify
-         * @description Identifikace zvolených modelů (úloha). Výsledek: GET /model.
+         * @description Identifikace zvolených modelů (úloha): každý model se počítá zvlášť, na volných jádrech souběžně. Stav úlohy
+         *     průběžně hlásí hotové modely a jejich FIT (`parts`). Výsledek: GET /model.
          */
         post: operations["identify_api_v1_workspaces__wid__identify_post"];
         delete?: never;
@@ -3435,6 +3437,26 @@ export interface paths {
          * @description Návrh ladění metodou (výchozí: metoda uložená u modelu) s upozorněními a kontrolami věrohodnosti.
          */
         post: operations["suggest_api_v1_workspaces__wid__tuning_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{wid}/tuning/suggest/job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Job
+         * @description Návrh jako úloha – pro optimalizaci na scénáři, která trvá sekundy (výsledek: GET /jobs/{id}/result = Suggestion).
+         */
+        post: operations["suggest_job_api_v1_workspaces__wid__tuning_suggest_job_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5338,6 +5360,8 @@ export interface components {
             finished?: number | null;
             /** Id */
             id: string;
+            /** Parts */
+            parts?: components["schemas"]["JobPart"][];
             /** Progress */
             progress: number;
             /** Started */
@@ -5346,6 +5370,16 @@ export interface components {
             state: string;
             /** Text */
             text: string;
+        };
+        /**
+         * JobPart
+         * @description Hotová část úlohy (u identifikace model a jeho FIT [%]; None = nepodařilo se).
+         */
+        JobPart: {
+            /** Name */
+            name: string;
+            /** Value */
+            value?: number | null;
         };
         /** JournalList */
         JournalList: {
@@ -8343,6 +8377,10 @@ export interface components {
         WorkspaceInfo: {
             /** Ts */
             Ts?: number | null;
+            /** Ts Id */
+            Ts_id?: number | null;
+            /** Ts Src */
+            Ts_src?: number | null;
             /** Columns */
             columns: string[];
             /**
@@ -8370,6 +8408,11 @@ export interface components {
              * @default 0
              */
             n: number;
+            /**
+             * N Src
+             * @default 0
+             */
+            n_src: number;
             /** Origin */
             origin?: string | null;
             /** Pos */
@@ -15645,6 +15688,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Suggestion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_job_api_v1_workspaces__wid__tuning_suggest_job_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-pid-token"?: string | null;
+            };
+            path: {
+                wid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestReq"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
                 };
             };
             /** @description Validation Error */

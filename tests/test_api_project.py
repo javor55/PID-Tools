@@ -70,10 +70,10 @@ def test_project_without_data_uses_loaded_data(client):
 def test_loops(client):
     wid = _ws(client)
     client.post(f"/api/v1/workspaces/{wid}/data/demo")
-    lp = client.post(f"/api/v1/workspaces/{wid}/loops", json={"name": "FIC100", "pv": "FI100.Pritok",
+    lp = client.post(f"/api/v1/workspaces/{wid}/loops", json={"name": "FIC100", "pv": "FI100.Inflow",
                                                         "mv": "LIC101.MV"}).json()
     assert lp["active"] == 1 and [x["name"] for x in lp["loops"]] == ["LIC101.PV", "FIC100"]
-    assert client.get(f"/api/v1/workspaces/{wid}").json()["pv"] == "FI100.Pritok"        # aktivní smyčka
+    assert client.get(f"/api/v1/workspaces/{wid}").json()["pv"] == "FI100.Inflow"        # aktivní smyčka
     proj = client.get(f"/api/v1/workspaces/{wid}/project").json()
     assert len(proj["loops"]) == 2 and proj["active"] == 2
     other = _ws(client)
@@ -112,7 +112,7 @@ def test_audit_loops_analyse_and_overview(client):
     assert win["t"][-1] == pytest.approx(1000, abs=2) and win["kpis"]["std_e"] != r0["kpis"]["std_e"]
     short = client.post(f"/api/v1/workspaces/{wid}/audit/analyse", json={"a": 0, "b": 10}).json()["results"][0]
     assert short["ok"] is False and short["err"] == "err_short"
-    two = [dict(al["loops"][0], name="A"), dict(al["loops"][0], name="B", mv="FI100.Pritok")]
+    two = [dict(al["loops"][0], name="A"), dict(al["loops"][0], name="B", mv="FI100.Inflow")]
     assert len(client.post(f"/api/v1/workspaces/{wid}/audit/analyse", json={"loops": two}).json()["results"]) == 2
     assert client.post(f"/api/v1/workspaces/{wid}/audit/analyse", json={"loops": [dict(two[0], pv="X")]}).status_code == 422
     assert client.post(f"/api/v1/workspaces/{wid}/audit/analyse", json={"loops": []}).status_code == 422
@@ -122,7 +122,7 @@ def test_audit_loops_analyse_and_overview(client):
     d = audit.LoopDef(name="x", pv="LIC101.PV", mv="LIC101.MV", sp="LIC101.SP")
     assert ov["loops"][0]["health"]["score"] == audit.analyse_loop(ws.sig, d)["score"] and ov["loops"][0]["health"]["ok"]
     assert ov["loops"][0]["set1"]["gain"] == pytest.approx(ws.get("set1_gain"))
-    client.post(f"/api/v1/workspaces/{wid}/loops", json={"name": "FIC100", "pv": "FI100.Pritok", "mv": "LIC101.MV"})
+    client.post(f"/api/v1/workspaces/{wid}/loops", json={"name": "FIC100", "pv": "FI100.Inflow", "mv": "LIC101.MV"})
     ov = client.get(f"/api/v1/workspaces/{wid}/loops/overview").json()
     assert [x["name"] for x in ov["loops"]] == ["LIC101.PV", "FIC100"] and ov["active"] == 1
     assert [x["active"] for x in ov["loops"]] == [False, True] and ov["loops"][1]["sp"] is None

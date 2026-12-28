@@ -46,6 +46,7 @@ export function QualityMain() {
   const T = useT();
   const texts = useTexts();
   const dec = useDec();
+  const lang = useUi((s) => s.lang);
   const wid = useUi((s) => s.wid);
   const setTab = useUi((s) => s.setTab);
   const qc = useQueryClient();
@@ -93,7 +94,7 @@ export function QualityMain() {
                   <tr key={i} className="pick" data-testid="dq-event" title={T("dq_events_h")} {...rowPick(() => goto(e.t))}>
                     <td className="mono">{t(e.t)}</td>
                     <td>{T(`dq_ev_${e.kind}`, { m: e.text ?? "" })}{e.size != null ? (e.size > 0 ? " ↑" : " ↓") : ""}</td>
-                    <td className="r mono">{e.size != null ? (+e.size.toPrecision(3)).toLocaleString() : ""}</td></tr>))}</tbody>
+                    <td className="r mono">{e.size != null ? (+e.size.toPrecision(3)).toLocaleString(lang) : ""}</td></tr>))}</tbody>
               </table></div>)}
           </Card>
           <Card title={T("dq_segs")} help="dq_segs_h" testid="dq-segs">

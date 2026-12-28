@@ -7,10 +7,11 @@ import type { components } from "../api/schema";
 import { Help } from "../components/Ui";
 import { toastError } from "../components/Toasts";
 import { useSettings, useWsQuery } from "../data";
-import { useT } from "../i18n";
-import { useJobRunner } from "../jobs";
+import { N, useT } from "../i18n";
 import { useUi } from "../store";
 import { ModelResiduals } from "./ModelResiduals";
+import { LoadingSkeleton } from "../components/QueryState";
+import { JobButton } from "../components/Waiting";
 
 type ModelState = components["schemas"]["ModelState"];
 type ModelRes = components["schemas"]["ModelRes"];
@@ -50,10 +51,10 @@ export function DistCompare({ code, j, d }: { code: string; j: number; d: ModelR
               onChange={() => void use(c.struct).catch(toastError)} aria-label={T("model_" + c.struct)}
               title={c.fit == null ? c.error ?? undefined : T("ui_dist_use")} data-testid={`dist-use-${j}-${c.struct}`} /></td>
             <td>{T("model_" + c.struct)}{c.struct === d.ident ? ` · ${T("ms_dist_ident")}` : ""}</td>
-            <td className="mono" data-testid={`dist-fit-${j}-${c.struct}`}>{c.fit == null ? "–" : c.fit.toFixed(1)}</td>
-            <td className="mono">{c.nrmse == null ? "–" : c.nrmse.toFixed(2)}</td>
+            <td className="mono" data-testid={`dist-fit-${j}-${c.struct}`}>{c.fit == null ? "–" : N(c.fit.toFixed(1))}</td>
+            <td className="mono">{c.nrmse == null ? "–" : N(c.nrmse.toFixed(2))}</td>
             <td>{c.status == null ? "–" : T("st_" + c.status)}</td>
-            <td className="mono small">{(c.p ?? []).map((x, i) => `${c.names?.[i] ?? "p" + (i + 1)} = ${+x.toPrecision(4)}`).join(" · ")}</td>
+            <td className="mono small">{(c.p ?? []).map((x, i) => `${c.names?.[i] ?? "p" + (i + 1)} = ${N(+x.toPrecision(4))}`).join(" · ")}</td>
           </tr>))}
       </tbody></table>
     </div>
@@ -62,7 +63,6 @@ export function DistCompare({ code, j, d }: { code: string; j: number; d: ModelR
 
 export function ModelDetails({ model }: { model: ModelState }) {
   const T = useT();
-  const run = useJobRunner();
   const st = useSettings().data ?? {};
   const val = useWsQuery<Validation>("validation", "/model/validation", !!model.current && !model.stale);
   const [n, setN] = useState(15);
@@ -80,22 +80,21 @@ export function ModelDetails({ model }: { model: ModelState }) {
         <h3>{T("val_sum_title")}</h3>
         {m ? (
           <table className="tbl"><tbody>
-            <tr><td>FIT</td><td className="mono">{m.FIT?.toFixed(1)} %</td></tr>
-            <tr><td>NRMSE</td><td className="mono">{m.NRMSE?.toFixed(2)} %</td></tr>
-            <tr><td>R²</td><td className="mono">{m.R2?.toFixed(4)}</td></tr>
+            <tr><td>FIT</td><td className="mono">{m.FIT == null ? "–" : N(m.FIT.toFixed(1))} %</td></tr>
+            <tr><td>NRMSE</td><td className="mono">{m.NRMSE == null ? "–" : N(m.NRMSE.toFixed(2))} %</td></tr>
+            <tr><td>R²</td><td className="mono">{m.R2 == null ? "–" : N(m.R2.toFixed(4))}</td></tr>
             <tr><td>{T("resid")} · ACF</td><td className="mono">{(100 * (m.frac_acf ?? 0)).toFixed(0)} %</td></tr>
             <tr><td>{T("resid")} · CCF (MV)</td><td className="mono">{(100 * (m.frac_ccf ?? 0)).toFixed(0)} %</td></tr>
             <tr><td>{T("col_status")}</td><td>{T("st_" + m.status)}</td></tr>
           </tbody></table>
-        ) : <div className="muted small">…</div>}
+        ) : <LoadingSkeleton />}
         {model.crossval && (
           <div className="small" data-testid="crossval">{T("ms_cmp_cv")}: {Object.entries(model.crossval).map(([c, v]) =>
             `${c} ${v.map((x) => (x === null ? "–" : x.toFixed(0))).join(" / ")}`).join(" · ")}</div>
         )}
         <div className="row">
           {st.win_mode === "inputs" && <Help text={T("h_cv")} />}
-          {st.win_mode === "inputs" && <button className="btn" data-testid="crossval-run"
-            onClick={() => void run("/model/crossval", undefined, T("cv_run"))}>{T("cv_run")}</button>}
+          {st.win_mode === "inputs" && <JobButton kind="/model/crossval" label={T("cv_run")} data-testid="crossval-run">{T("cv_run")}</JobButton>}
         </div>
       </div>
       <div className="card" data-testid="uncertainty">
@@ -103,16 +102,15 @@ export function ModelDetails({ model }: { model: ModelState }) {
         <div className="row">
           <label className="small">{T("unc_n")} <Help text={T("h_unc_n")} /> <input className="num" type="number" min={3} max={100} value={n}
             onChange={(e) => setN(Math.max(3, Math.min(100, +e.target.value || 15)))} /></label>
-          <button className="btn" data-testid="unc-run"
-            onClick={() => void run("/model/uncertainty", { n }, T("unc_running"))}>{T("unc_run")}</button>
+          <JobButton kind="/model/uncertainty" body={{ n }} label={T("unc_title")} data-testid="unc-run">{T("unc_run")}</JobButton>
         </div>
         {unc && unc.code === code && unc.ps.length > 0 && (
           <table className="tbl" data-testid="unc-table"><thead><tr><th /><th>{T("unc_nominal")}</th><th>{T("unc_p05")}</th>
             <th>{T("unc_p95")}</th><th>{T("unc_rel")}</th></tr></thead><tbody>
             {r.names.map((nm, i) => {
               const col = unc.ps.map((p) => p[i]);
-              return <tr key={nm}><td>{nm}</td><td className="mono">{cur.p[i].toPrecision(4)}</td>
-                <td className="mono">{q(col, 0.05).toPrecision(4)}</td><td className="mono">{q(col, 0.95).toPrecision(4)}</td>
+              return <tr key={nm}><td>{nm}</td><td className="mono">{N(cur.p[i].toPrecision(4))}</td>
+                <td className="mono">{N(q(col, 0.05).toPrecision(4))}</td><td className="mono">{N(q(col, 0.95).toPrecision(4))}</td>
                 <td className="mono" data-testid={`unc-rel-${i}`}>± {(100 * (q(col, 0.95) - q(col, 0.05)) / 2 / Math.max(Math.abs(cur.p[i]), 1e-12)).toFixed(0)} %</td></tr>;
             })}
           </tbody></table>

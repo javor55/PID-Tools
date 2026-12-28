@@ -6,6 +6,7 @@ import { useT } from "../../i18n";
 import { Bold, num, useApc } from "./common";
 import { Checks, g } from "./moreCommon";
 import { ACard, Impl } from "./parts";
+import { LoadingSkeleton } from "../../components/QueryState";
 
 type RgaInfo = components["schemas"]["RgaInfo"];
 
@@ -29,7 +30,7 @@ export function RgaMain() {
   const ws = useWs().data;
   const q = useApc<RgaInfo>("rga", "/apc/rga");
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
-  if (!q.data) return <div className="card muted">{q.isError ? T("need_model") : "…"}</div>;
+  if (!q.data) return <div className="card muted">{q.isError ? T("need_model") : <LoadingSkeleton />}</div>;
   const d = q.data;
   if (!d.ready) {
     return (

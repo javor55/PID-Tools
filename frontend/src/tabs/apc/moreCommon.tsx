@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { binary, request } from "../../api/client";
 import type { components } from "../../api/schema";
 import { unframe } from "../../api/signals";
-import { useT } from "../../i18n";
+import { N, useT } from "../../i18n";
 import { TABS, useUi } from "../../store";
 import { NumInput, num } from "./common";
 import { InGuide } from "./parts";
@@ -133,4 +133,4 @@ export function ValueTable({ rows, testid }: { rows: { key: string; name: string
 }
 
 /** Číslo na n platných číslic (jako `:.3g` v Pythonu) pro texty výsledků. */
-export const g = (x: number, n = 3) => String(+x.toPrecision(n));
+export const g = (x: number, n = 3) => N(+x.toPrecision(n));

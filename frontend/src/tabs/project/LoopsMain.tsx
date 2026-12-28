@@ -15,6 +15,7 @@ import { useUi } from "../../store";
 import { useLoopsOverview } from "../LoopsTab";
 import { fnum } from "../TuningMore";
 import { type BatchParams, type BatchRow, useBatchOut, useBatchRun, useBatchUi } from "./batch";
+import { Waiting } from "../../components/Waiting";
 
 type Row = components["schemas"]["LoopRow"];
 type Reason = components["schemas"]["BatchReason"];
@@ -132,7 +133,7 @@ function Summary() {
               <span data-testid="batch-counts" data-ok={n("ok")} data-skipped={n("skipped")} data-error={n("error")}>
                 {T("bt_res_counts", { ok: n("ok"), skipped: n("skipped"), error: n("error") })}</span></div>
             {d.job.state === "cancelled" && <div className="small" role="status" data-testid="batch-cancelled">{T("bt_res_cancelled")}</div>}
-            {(d.job.state === "error" || d.job.state === "timeout") && <div className="err small" role="alert">{T("bt_res_failed", { text: d.job.error ?? d.job.state })}</div>}
+            {(d.job.state === "error" || d.job.state === "timeout") && <div className="err small" role="alert">{T("bt_res_failed", { text: T(d.job.error ?? "job_lost") })}</div>}
             {bad.length > 0 && (
               <ul className="bt-reasons" data-testid="batch-reasons">{bad.map((r) => (
                 <li key={r.loop} data-testid={`batch-reason-${r.loop}`} data-status={r.status}>
@@ -178,6 +179,7 @@ export function LoopsMain() {
         <button type="button" className="btn" disabled={none} title={picked.length ? T("bt_export_h") : T("bt_need_sel")}
           onClick={() => setDlg("export")} data-testid="batch-export">{T("bt_export")}</button>
         <span className="muted small" data-testid="batch-selected">{T("bt_selected", { n: picked.length })}</span>
+        {running && <Waiting kind="/batch" />}
         <label className="small bt-filter" title={T("bt_only_problems_h")}>
           <input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} data-testid="batch-only-problems" />{" "}
           {T("bt_only_problems")}</label>

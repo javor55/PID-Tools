@@ -14,8 +14,9 @@ import re
 
 import numpy as np
 
+from .. import i18n
 from ..core import harris_index, oscillation
-from .dataset import to_grid
+from .dataset import loop_grid
 from .diagnostics import valve
 from .guess import ROLE_WORDS, guess_roles, loop_tag, tokens
 
@@ -116,17 +117,16 @@ def analyse_loop(sig, d, Ts_user=None, window=None, harris_min=HARRIS_MIN):
     """
     out = dict(name=d.name, ok=False, err=None, problems=[], score=0)
     try:
-        g = to_grid(sig, d.pv, d.mv, d.sp, (), Ts_user)
+        g = loop_grid(sig, d.pv, d.mv, d.sp, Ts_user, window)
     except Exception as ex:
-        out["err"] = str(ex)
+        out["err"] = i18n.err_text(ex)
         return out
-    t, h = g.t, g.Ts
-    m = np.ones_like(t, bool) if not window else (t >= window[0]) & (t <= window[1])
-    if m.sum() < 50:
+    h = g.Ts
+    if len(g.t) < 50:
         out["err"] = "err_short"
         return out
-    t, pv_e, mv_e = t[m] - t[m][0], g.pv_e[m], g.mv_e[m]
-    sp_e = g.sp_e[m] if g.has_sp else None
+    t, pv_e, mv_e = g.t - g.t[0], g.pv_e, g.mv_e
+    sp_e = g.sp_e if g.has_sp else None
     plo, phi = _rng(np.r_[pv_e, sp_e if sp_e is not None else pv_e], d.pv_rng)
     mlo, mhi = d.mv_rng if d.mv_rng and d.mv_rng[1] > d.mv_rng[0] else (0.0, 100.0)
     P = lambda x: (np.asarray(x, float) - plo) / (phi - plo) * 100          # noqa: E731

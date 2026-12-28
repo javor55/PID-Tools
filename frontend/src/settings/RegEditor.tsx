@@ -2,15 +2,17 @@
 // rychlé kontroly a přepočet návrhu. Ukládá do knihovny (PUT /controllers/{id}).
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { ApiError } from "../api/client";
+import { errText } from "../api/client";
 import { LabelHelp, Seg } from "../components/Ui";
-import { useT } from "../i18n";
+import { N, useT } from "../i18n";
 import { type CompileResult, ctlApi, type MapResult, type Part, type Profile, useParts, useProfile } from "./ctlApi";
 import {
   equationText, isProgram, markersByLine, NEW_PROGRAM, offsetOf, problemText, selectedPart, setPart, SNIPPETS, syncParams,
 } from "./ctlHelpers";
 import { BlockChain } from "./RegLibrary";
 import { useSettingsUi } from "./settingsStore";
+import { LoadingSkeleton } from "../components/QueryState";
+import { Spinner } from "../components/Waiting";
 
 type Mode = "compose" | "text";
 
@@ -87,7 +89,7 @@ function Body({ profile }: { profile: Profile }) {
 
   const recompute = () => {
     setMapErr("");
-    ctlApi.map(id, { Kc: 2, Ti: 60, Td: 10, b: 1, c: 1, N: 10 }).then(setMapRes).catch((e) => { setMapRes(null); setMapErr(problemText(e instanceof ApiError ? e.message : String(e))); });
+    ctlApi.map(id, { Kc: 2, Ti: 60, Td: 10, b: 1, c: 1, N: 10 }).then(setMapRes).catch((e) => { setMapRes(null); setMapErr(T(problemText(errText(e)))); });
   };
   useEffect(() => { ctlApi.map(id, { Kc: 2, Ti: 60, Td: 10, b: 1, c: 1, N: 10 }).then(setMapRes).catch(() => setMapRes(null)); }, [id]);
 
@@ -114,7 +116,7 @@ function Body({ profile }: { profile: Profile }) {
       recompute();
       return true;
     } catch (e) {
-      setMsg({ ok: false, text: problemText(e instanceof ApiError ? e.message : String(e)) });
+      setMsg({ ok: false, text: T(problemText(errText(e))) });
       return false;
     }
   };
@@ -184,7 +186,7 @@ function Body({ profile }: { profile: Profile }) {
               <div className="rg-text-head">
                 <h3>{T("rg_ui_prog")}</h3>
                 <span className={"rg-status " + (res ? (res.ok ? "ok" : "bad") : "")} data-testid="rg-compile-status">
-                  {!res ? "…" : res.ok ? `✓ ${T("rg_ui_compiled")}` : `✕ ${T("rg_ui_errors_n", { n: res.errors.length })}`}</span>
+                  {!res ? <Spinner /> : res.ok ? `✓ ${T("rg_ui_compiled")}` : `✕ ${T("rg_ui_errors_n", { n: res.errors.length })}`}</span>
               </div>
               <div className="rg-snip">
                 <span>{T("rg_ui_insert")}</span>
@@ -227,7 +229,7 @@ function Body({ profile }: { profile: Profile }) {
                   <th title={T("rg_ui_col_value_h")}>{T("rg_ui_col_value")}</th></tr></thead>
                 <tbody>{Object.entries(mapRes.values).map(([k, v]) => (
                   <tr key={k}><td>{unitOf(k)?.name ?? k}</td><td>{unitOf(k)?.unit ?? ""}</td>
-                    <td>{typeof v === "number" ? +v.toPrecision(5) : String(v)}</td></tr>))}</tbody>
+                    <td>{typeof v === "number" ? N(+v.toPrecision(5)) : String(v)}</td></tr>))}</tbody>
               </table>)}
             {mapRes?.warnings.map((w, i) => <p key={i} className="rg-warn">{w.text}</p>)}
             {mapErr && <p className="rg-warn">{mapErr}</p>}
@@ -241,6 +243,6 @@ function Body({ profile }: { profile: Profile }) {
 export function RegEditor() {
   const { id } = useSettingsUi();
   const prof = useProfile(id);
-  if (!prof.data) return <p className="rg-note">…</p>;
+  if (!prof.data) return <LoadingSkeleton />;
   return <Body key={id} profile={prof.data} />;
 }

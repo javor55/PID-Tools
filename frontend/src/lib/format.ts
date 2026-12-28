@@ -20,18 +20,26 @@ function fmtG(x: number, prec: number): string {
   return s;
 }
 
+// Hotové číslo jako text: „12.5“, „-0.3 %“, „1.5–2.5 min“; ne verze, datum, adresa ani jméno. Stejný výraz má pidtools/i18n.
+const NUMBER = "[-+−±]?\\d+(?:\\.\\d+)?(?:e[-+]?\\d+)?";
+const NUMBERS = new RegExp(`^${NUMBER}(?:\\s?[–/×]\\s?${NUMBER})*(?:\\s?[^\\s.\\d]{1,8})?$`);
+
+/** Číslo zapsané textem s desetinnou tečkou → s oddělovačem `dec`; jiný text beze změny. */
+export const num = (s: string, dec: string): string => (dec !== "." && NUMBERS.test(s) ? s.replaceAll(".", dec) : s);
+
 export function formatValue(v: unknown, spec: string): string {
   if (!spec) return String(v);
   const m = /^\.?(\d*)([fg])?$/.exec(spec);
   if (!m || typeof v !== "number") return String(v);
-  const prec = m[1] === "" ? (m[2] === "f" ? 6 : 6) : parseInt(m[1], 10);
+  const prec = m[1] === "" ? 6 : parseInt(m[1], 10);
   if (m[2] === "f") return v.toFixed(prec);
   return fmtG(v, prec);
 }
 
-export function format(text: string, args: Record<string, unknown> = {}): string {
+/** Doplní hodnoty do textu; čísla dostanou desetinný oddělovač `dec` (jako `T` v Pythonu). */
+export function format(text: string, args: Record<string, unknown> = {}, dec = "."): string {
   return text.replace(/\{(\w+)(?::([^}]*))?\}/g, (whole, name: string, spec?: string) =>
-    name in args ? formatValue(args[name], spec ?? "") : whole,
+    name in args ? num(formatValue(args[name], spec ?? ""), dec) : whole,
   );
 }
 

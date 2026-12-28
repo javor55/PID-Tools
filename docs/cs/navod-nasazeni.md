@@ -204,6 +204,7 @@ a znovu spusťte `docker compose up -d`. Desktop: odinstalujte a nainstalujte st
 | Chyba 1033 nebo 502 od Cloudflare | `docker compose ps`; služba tunelu musí být `http://app:8080` |
 | Každý požadavek vrací 401 (tým) | nesedí `PIDTOOLS_CF_TEAM` nebo `PIDTOOLS_CF_AUD` |
 | „Server je právě vytížený“, 503 (veřejný web) | plno relací nebo úloh; zvyšte limity v `.env` podle paměti a CPU |
+| Výpočet skončí „process exited (-9)“ | došla paměť kontejneru; zvyšte `APP_MEM_LIMIT`, nebo snižte `PIDTOOLS_JOB_PROCS` (jeden proces zabere 150–250 MB) |
 | 429 | limit požadavků na IP; kolegové za jednou firemní adresou ho sdílejí – `PIDTOOLS_RATE_LIMIT`, `PIDTOOLS_RATE_UPLOAD` |
 | 413 při nahrání | soubor nad `PIDTOOLS_MAX_UPLOAD_MB` (veřejný web 20, tým 100) |
 

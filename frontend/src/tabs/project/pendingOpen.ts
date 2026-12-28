@@ -3,7 +3,7 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { create } from "zustand";
-import { ApiError, bytes, rawRequest } from "../../api/client";
+import { bytes, rawRequest, errText } from "../../api/client";
 import { useT } from "../../i18n";
 import { useUi } from "../../store";
 import { useReport } from "./state";
@@ -11,19 +11,22 @@ import { useReport } from "./state";
 const PENDING_EVENT = "pidtools:pending-open";      // okno desktopu ho vyvolá po uložení souboru k otevření
 
 interface ProjMsg { err: boolean; text: string }
-export const useProjMsg = create<{ msg: ProjMsg | null; set: (m: ProjMsg | null) => void }>((set) => ({ msg: null, set: (msg) => set({ msg }) }));
+/** Hlášení a průběh otevírání projektu (`opening`). */
+export const useProjMsg = create<{ msg: ProjMsg | null; opening: boolean; set: (m: ProjMsg | null) => void }>((set) => ({
+  msg: null, opening: false, set: (msg) => set({ msg }),
+}));
 
 /** Nahraje projekt (bajty souboru) do prostoru a zneplatní jeho dotazy. */
 export async function openProject(wid: string, raw: ArrayBuffer | Blob, qc: QueryClient, T: (k: string) => string) {
-  useProjMsg.getState().set(null);
+  useProjMsg.setState({ msg: null, opening: true });
   try {
     await rawRequest("PUT", `/workspaces/${wid}/project`, raw);
     await qc.invalidateQueries({ queryKey: ["ws", wid] });
     useReport.getState().set({ html: null, err: null });
     useProjMsg.getState().set({ err: false, text: T("ui_proj_opened") });
   } catch (e) {
-    useProjMsg.getState().set({ err: true, text: e instanceof ApiError ? T(e.message) : String(e) });
-  }
+    useProjMsg.getState().set({ err: true, text: T(errText(e)) });
+  } finally { useProjMsg.setState({ opening: false }); }
 }
 
 /** Projekt otevřený poklepem na soubor v okně desktopu: při startu a po události od okna se vyzvedne z `/pending-open`. */

@@ -227,7 +227,7 @@ def test_ab_label_contrast(chart, server, theme):
     chart.locator('[data-testid="diag-cmp"]').check()
     chart.wait_for_function("() => document.querySelectorAll('%s [data-testid=\"mw-chip\"]').length === 2" % D, timeout=20000)
     _tf._settings(chart)
-    chart.select_option('select[aria-label="theme"]', theme)
+    chart.select_option('select[data-theme-select]', theme)
     chart.locator('[data-testid="settings"] summary').click()
     chart.wait_for_function("t => document.querySelector('%s .pidv').classList.contains('dark') === (t === 'dark')" % D, arg=theme, timeout=20000)
     chart.wait_for_timeout(400)
@@ -241,7 +241,7 @@ def test_ab_label_contrast(chart, server, theme):
         chart.locator(D).screenshot(path=os.path.join(SHOT, f"diagchart-ab-{theme}.png"))
     if theme == "dark":
         _tf._settings(chart)
-        chart.select_option('select[aria-label="theme"]', "light")
+        chart.select_option('select[data-theme-select]', "light")
         chart.locator('[data-testid="settings"] summary').click()
     chart.locator('[data-testid="diag-cmp"]').uncheck()
 

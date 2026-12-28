@@ -5,6 +5,7 @@ Optimalizace se volají přes funkce opt_migo / opt_time / opt_scenario s hashov
 aby si je frontend mohl uložit do cache (web: st.cache_data). Návrh `suggest` je bere jako parametr `solvers`.
 """
 from dataclasses import dataclass
+from functools import lru_cache
 from types import SimpleNamespace
 
 import numpy as np
@@ -28,13 +29,15 @@ def opt_time(code, p, ctype, samp, dg, crit, target, ms, hf, starts, extra=(), o
 
 
 def opt_scenario(code, p, pdl, ctype, ctrl_base, crit, h, sp, pv0, mv0, dmeas, dist_mv, dist_pv, ms, hf, starts,
-                 extra=(), ovs=0.02):
-    return core.optimize_scenario(code, list(p), [list(d) for d in pdl], ctype, dict(ctrl_base), crit, h,
+                 extra=(), ovs=0.02, fn=core.optimize_scenario):
+    return fn(code, list(p), [list(d) for d in pdl], ctype, dict(ctrl_base), crit, h,
                                   np.asarray(sp), pv0, mv0, [np.asarray(d) for d in dmeas], np.asarray(dist_mv),
                                   np.asarray(dist_pv), ms, hf, starts, [list(e) for e in extra], ovs)
 
 
 SOLVERS = SimpleNamespace(opt_migo=opt_migo, opt_time=opt_time, opt_scenario=opt_scenario)
+# části optimalizace na scénáři v jednom procesu úlohy: společné mezivýsledky se nepočítají znovu
+_MEMO = SimpleNamespace(opt_migo=lru_cache(8)(opt_migo), opt_time=lru_cache(8)(opt_time))
 
 
 # ---- metody a nastavení
@@ -96,35 +99,80 @@ def suggest(code, p, pdl, base_ctrl, req, robust=(), scen=None, solvers=SOLVERS)
     Návrh parametrů {Kc, Ti, Td, notes}. base_ctrl = konfigurace bloku (SampleTime, DiffGain, PropFacSP, …);
     scen = sestavený scénář (dict h, sp, pv0, mv0, dmeas, dmv, dpv, plant, sp_amp, d_amp) pro cíl „scen“.
     """
-    samp, dg = base_ctrl["SampleTime"], base_ctrl["DiffGain"]
-    ct = req.ctype
+    samp, dg, ct = base_ctrl["SampleTime"], base_ctrl["DiffGain"], req.ctype
     if req.method != "OPT":
         tc = req.tc if req.tc else default_tc(code, p, samp, req.method, ct, dg)
         return tune(code, p, req.method, tc, ct, samp, req.avg)
-    pvf = base_ctrl.get("PVFilt", 0.0) or 0.0
-    starts = []
-    for m0 in ("SIMC", "AMIGO"):
-        r0 = tune(code, p, m0, default_tc(code, p, samp, m0, ct, dg), ct, samp)
-        starts.append((r0["Kc"], r0["Ti"], r0["Td"]))
-    mg = solvers.opt_migo(code, tuple(p), ct, samp, dg, req.ms, req.hf, tuple(starts), robust, pvf)
+    starts = _rule_starts(code, p, base_ctrl, ct)
+    mg = _migo(code, p, base_ctrl, req, robust, starts, solvers)
     if req.crit == "MIGO":
         return mg
     starts.append((mg["Kc"], mg["Ti"], mg["Td"]))
-    sp_amp, d_amp = (scen["sp_amp"], scen["d_amp"]) if scen else (5.0, 5.0)
-    tg_lin = "both" if req.target == "scen" else req.target
-    lin = solvers.opt_time(code, tuple(p), ct, samp, dg, req.crit, tg_lin, req.ms, req.hf, tuple(starts), robust,
-                           req.ovs, core.propfac(base_ctrl), base_ctrl.get("DiffFbk", True), pvf,
-                           base_ctrl.get("MVRate", 0.0), sp_amp, d_amp)
+    lin = _linear(code, p, base_ctrl, req, robust, scen, starts, solvers)
     if req.target != "scen":
         return lin
     if scen is None:
         return dict(lin, notes=lin["notes"] + [("note_scen_missing", {})])
     starts.append((lin["Kc"], lin["Ti"], lin["Td"]))
-    cb = dict(base_ctrl, **scen["plant"])
-    return solvers.opt_scenario(code, tuple(p), tuple(tuple(d) for d in pdl), ct, cb, req.crit, scen["h"], scen["sp"],
-                                scen["pv0"], scen["mv0"], tuple(scen["dmeas"]), scen["dmv"], scen["dpv"], req.ms, req.hf,
-                                tuple(starts), robust, req.ovs)
+    return solvers.opt_scenario(*_scen_args(code, p, pdl, base_ctrl, req, robust, scen, starts))
 
+
+def _rule_starts(code, p, base_ctrl, ct):
+    """Výchozí body optimalizace z pravidel SIMC a AMIGO."""
+    samp, dg = base_ctrl["SampleTime"], base_ctrl["DiffGain"]
+    out = []
+    for m0 in ("SIMC", "AMIGO"):
+        r0 = tune(code, p, m0, default_tc(code, p, samp, m0, ct, dg), ct, samp)
+        out.append((r0["Kc"], r0["Ti"], r0["Td"]))
+    return out
+
+
+def _migo(code, p, base_ctrl, req, robust, starts, solvers):
+    return solvers.opt_migo(code, tuple(p), req.ctype, base_ctrl["SampleTime"], base_ctrl["DiffGain"], req.ms, req.hf,
+                            tuple(starts), robust, base_ctrl.get("PVFilt", 0.0) or 0.0)
+
+
+def _linear(code, p, base_ctrl, req, robust, scen, starts, solvers):
+    """Optimalizace na skok SP a poruchy (u cíle „scen“ dává poslední výchozí bod)."""
+    sp_amp, d_amp = (scen["sp_amp"], scen["d_amp"]) if scen else (5.0, 5.0)
+    tg_lin = "both" if req.target == "scen" else req.target
+    return solvers.opt_time(code, tuple(p), req.ctype, base_ctrl["SampleTime"], base_ctrl["DiffGain"], req.crit, tg_lin, req.ms,
+                            req.hf, tuple(starts), robust, req.ovs, core.propfac(base_ctrl), base_ctrl.get("DiffFbk", True),
+                            base_ctrl.get("PVFilt", 0.0) or 0.0, base_ctrl.get("MVRate", 0.0), sp_amp, d_amp)
+
+
+def _scen_args(code, p, pdl, base_ctrl, req, robust, scen, starts):
+    return (code, tuple(p), tuple(tuple(d) for d in pdl), req.ctype, dict(base_ctrl, **scen["plant"]), req.crit, scen["h"],
+            scen["sp"], scen["pv0"], scen["mv0"], tuple(scen["dmeas"]), scen["dmv"], scen["dpv"], req.ms, req.hf, tuple(starts),
+            robust, req.ovs)
+
+
+# ---- optimalizace na scénáři ve více procesech (TICKET-044): každý výchozí bod je jedna část úlohy
+SCEN_STARTS = 4                         # SIMC, AMIGO, MIGO, optimalizace na skok – pořadí jako v `suggest`
+
+
+def splits(req):
+    """Skládá se návrh z nezávislých částí? (jen optimalizace na scénáři)"""
+    return req.method == "OPT" and req.target == "scen" and req.crit != "MIGO"
+
+
+def suggest_part(code, p, pdl, base_ctrl, req, robust, scen, i):
+    """
+    Hledání z i-tého výchozího bodu; výsledky všech složí `core.scenario_best` na stejný návrh jako `suggest`. Body
+    z optimalizací (2, 3) se dopočítají, jen když jsou potřeba: pro hledání z nich, nebo když se simulace s předchozími
+    body nezdaří a není k čemu vztáhnout kritérium.
+    """
+    starts = _rule_starts(code, p, base_ctrl, req.ctype)
+    while True:
+        if len(starts) > i:
+            try:
+                return opt_scenario(*_scen_args(code, p, pdl, base_ctrl, req, robust, scen, starts), fn=core.scenario_search)(i)
+            except ValueError:
+                if len(starts) >= SCEN_STARTS:
+                    raise
+        r = _migo(code, p, base_ctrl, req, robust, starts, _MEMO) if len(starts) == 2 else \
+            _linear(code, p, base_ctrl, req, robust, scen, starts, _MEMO)
+        starts.append((r["Kc"], r["Ti"], r["Td"]))
 
 def compare(code, p, pdl, base_ctrl, req, avg=None, sigma_pv=0.0, robust=(), solvers=SOLVERS, robustness_fn=robustness):
     """

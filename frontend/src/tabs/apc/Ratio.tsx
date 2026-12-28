@@ -8,6 +8,7 @@ import { useT } from "../../i18n";
 import { Bold, type CurveDef, curveSeries, useApc } from "./common";
 import { ACard, VariantTable } from "./parts";
 import { Checks, g, mergeBody, ModelEditor, NumField, useDesign, useEdits, useSim, ValueTable } from "./moreCommon";
+import { LoadingSkeleton } from "../../components/QueryState";
 
 type RatioIn = components["schemas"]["RatioIn"];
 type RatioInfo = components["schemas"]["RatioInfo"];
@@ -55,7 +56,7 @@ export function RatioMain() {
   const { q, body, design: d } = useRatio();
   const { sim, curves } = useSim<RatioSim>("ratio", body);
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
-  if (!q.data || !body || !d) return <div className="card muted">{q.isError ? T("need_model") : "…"}</div>;
+  if (!q.data || !body || !d) return <div className="card muted">{q.isError ? T("need_model") : <LoadingSkeleton />}</div>;
   const flows: Series[] = curveSeries(curves, [{ name: T("ra_demand"), key: "demand", color: "#9aa5b1", dash: "5 4" },
     { name: T("ra_fuel"), key: "fuel", color: "#1f5fa8" }, { name: T("ra_air_r"), key: "air_r", color: "#0891b2" },
     { name: `${T("ra_air_r")} – ${T("ra_plain")}`, key: "air_r_plain", color: "#9aa5b1", dash: "5 4" }]);

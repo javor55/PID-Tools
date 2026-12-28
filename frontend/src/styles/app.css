@@ -119,9 +119,10 @@ details.scard:not([open]) > summary .chev { transform: rotate(-90deg); }
 .status { display: flex; gap: 16px; align-items: center; padding: 4px 16px; background: var(--pid-card);
   border-top: 1px solid var(--pid-line); color: var(--pid-muted); font-size: 12px; }
 .status .ok { color: var(--pid-ok); } .status .err { color: var(--pid-err); }
-.jobs { display: flex; gap: 10px; margin-left: auto; }
-.job { display: flex; gap: 6px; align-items: center; }
-.job progress { width: 120px; height: 6px; }
+.jobs { display: flex; gap: 16px; margin-left: auto; min-width: 0; }
+.job { display: flex; gap: 6px; align-items: center; min-width: 0; color: var(--pid-text); }
+.job-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job progress { width: 120px; height: 6px; accent-color: var(--pid-accent); }
 .job button { border: 0; background: transparent; color: var(--pid-err); cursor: pointer; padding: 0 4px; }
 
 @media (max-width: 900px) { .body { grid-template-columns: 1fr; } .side { border-left: 0; border-top: 1px solid var(--pid-line); } }

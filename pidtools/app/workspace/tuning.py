@@ -168,12 +168,19 @@ class TuningMixin(WsBase):
         return tun.Request(m, self.get("ctype"), tc, avg, float(self.get("opt_ms")), hf, self.get("opt_crit"),
                            self.get("opt_target"), float(self.get("opt_ovs")) / 100)
 
-    def suggest(self, method=None, tc=None, solvers=tun.SOLVERS):
+    def _suggest_args(self, method, tc) -> dict[str, Any]:
         code, p, pdl = self.model
         robust = tun.robust_models(p, self.unc_models(), bool(self.get("opt_robust")))
         req = self.request(method, tc)
         scen = self.scen_built() if (req.method == "OPT" and req.target == "scen") else None
-        return tun.suggest(code, p, pdl, self.base_ctrl(), req, robust, scen, solvers)
+        return dict(code=code, p=p, pdl=pdl, base_ctrl=self.base_ctrl(), req=req, robust=robust, scen=scen)
+
+    def suggest(self, method=None, tc=None, solvers=tun.SOLVERS):
+        return tun.suggest(**self._suggest_args(method, tc), solvers=solvers)
+
+    def suggest_part(self, method, tc, i):
+        """Část návrhu OPT na scénáři: hledání z i-tého výchozího bodu (viz `tuning.suggest_part`)."""
+        return tun.suggest_part(**self._suggest_args(method, tc), i=i)
 
     def d_advice(self):
         """Doporučení D složky (PI / PID) podle poměru zpoždění a časových konstant."""

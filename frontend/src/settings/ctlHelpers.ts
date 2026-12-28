@@ -4,10 +4,11 @@ import type { CompileResult, Param, Part, Profile, Summary } from "./ctlApi";
 export type GroupId = "siemens" | "other" | "mine";
 export interface Group { id: GroupId; items: Summary[] }
 
-/** Seznam knihovny → skupiny Předvolby – Siemens / ostatní a obecné / Moje regulátory (podle hledaného textu; prázdné skupiny se vynechají). */
-export function groupControllers(list: Summary[], query = ""): Group[] {
+/** Seznam knihovny → skupiny Předvolby – Siemens / ostatní a obecné / Moje regulátory (podle hledaného textu, i v přeloženém názvu;
+ *  prázdné skupiny se vynechají). */
+export function groupControllers(list: Summary[], query = "", T: Tr = (k) => k): Group[] {
   const q = query.trim().toLowerCase();
-  const hit = (c: Summary) => !q || `${c.name} ${c.vendor} ${c.id}`.toLowerCase().includes(q);
+  const hit = (c: Summary) => !q || `${c.name} ${c.vendor} ${c.id} ${ctlName(T, c.name)} ${ctlName(T, c.vendor)}`.toLowerCase().includes(q);
   const by = (f: (c: Summary) => boolean) => list.filter((c) => hit(c) && f(c));
   const groups: Group[] = [
     { id: "siemens", items: by((c) => c.tag !== "custom" && c.vendor.toLowerCase().includes("siemens")) },
@@ -37,6 +38,22 @@ export function markersByLine(source: string, res: Pick<CompileResult, "errors" 
   add(res.warnings, "warning");
   add(res.errors, "error");
   return out;
+}
+
+/** Obecné názvy z vestavěných profilů (v profilu anglicky) → klíč textu; názvy výrobců a bloků zůstávají. */
+const NAMES: Record<string, string> = {
+  Generic: "ctl_generic", "ISA ideal PID": "ctl_name_isa_ideal", "ISA parallel PID": "ctl_name_isa_parallel",
+  "ISA series (interacting) PID": "ctl_name_isa_series", "ideal (non-interacting)": "ctl_block_ideal",
+  parallel: "ctl_block_parallel", series: "ctl_block_series",
+};
+type Tr = (key: string, args?: Record<string, unknown>) => string;
+export const ctlName = (T: Tr, s: string | null | undefined): string => (s ? (NAMES[s] ? T(NAMES[s]) : s) : "");
+
+/** Poznámka k ověření: u vestavěných a nově vytvořených profilů přeložená, jinak text z profilu. */
+export function verifNote(T: Tr, id: string, note: string): string {
+  if (note.startsWith("Custom profile")) return T("ctl_note_custom");
+  if (id.startsWith("isa_") && note.startsWith("Generic controller")) return T("ctl_note_isa");
+  return ["pcs7_pidconl", "siemens_cont_c", "siemens_pid_compact"].includes(id) ? T(`ctl_note_${id}`) : note;
 }
 
 /** Chyby kontroly profilu z API (422: detail.problems[{path, message}], případně text) → jeden text. */

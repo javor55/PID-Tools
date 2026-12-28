@@ -10,6 +10,7 @@ import { useUi } from "../store";
 import { Bold, useApc } from "./apc/common";
 import { useGuideSlot, useOthers } from "./apc/parts";
 import { technique, TECHNIQUES } from "./apc";
+import { LoadingSkeleton } from "../components/QueryState";
 
 type Recommendation = components["schemas"]["Recommendation"];
 type Loops = components["schemas"]["Loops"];
@@ -41,7 +42,7 @@ function RecoCard() {
     <section className="card apc-card" data-testid="apc-reco" aria-label={T("dk_sec_reco")}>
       <div className="apc-card-h"><h2>{T("g_reco_for", { n: name })}<Help text={T("h_g_reco")} /></h2></div>
       {q.isError ? <div className="muted small">{T("need_model")}</div>
-        : !q.data ? <div className="muted small">…</div>
+        : !q.data ? <LoadingSkeleton />
         : (
           <>
             {!q.data.some((r) => r.status === "rec") && <div className="muted small" data-testid="apc-reco-none">{T("g_reco_none")}</div>}

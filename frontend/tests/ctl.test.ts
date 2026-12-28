@@ -32,6 +32,12 @@ describe("groupControllers", () => {
     expect(groupControllers(L, "kotel").map((g) => g.id)).toEqual(["mine"]);
     expect(groupControllers(L, "zzz")).toEqual([]);
   });
+  it("finds a preset by its translated name too", () => {
+    const L2 = [{ ...L[1], name: "ISA ideal PID", vendor: "Generic" }];
+    const T = (k: string) => (k === "ctl_name_isa_ideal" ? "ISA ideální PID" : k);
+    expect(groupControllers(L2, "ideální", T).map((g) => g.id)).toEqual(["other"]);
+    expect(groupControllers(L2, "ideal pid", T).map((g) => g.id)).toEqual(["other"]);
+  });
   it("tags: verified / unverified plus custom", () => {
     expect(tagsOf(L[0])).toEqual(["verified"]);
     expect(tagsOf(L[2])).toEqual(["unverified", "custom"]);

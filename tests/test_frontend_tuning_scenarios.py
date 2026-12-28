@@ -126,7 +126,7 @@ def test_scenario_survives_reload_and_loop_switch(tuning, server):
     _until(lambda: pg.locator('[data-testid="scen-kind"]').input_value() == k)
     _until(lambda: _chart(pg) == want["chart"], 20)
     # druhá smyčka bez modelu a zpět: scénář první smyčky zůstane
-    _call(server, pg, "POST", B + "/loops", {"name": "FIC100", "pv": "FI100.Pritok", "mv": "LIC101.MV"})
+    _call(server, pg, "POST", B + "/loops", {"name": "FIC100", "pv": "FI100.Inflow", "mv": "LIC101.MV"})
     n = len(_call(server, pg, "GET", B + "/loops")["loops"])
     _call(server, pg, "PUT", B + "/loops/active", {"index": n - 1})
     _call(server, pg, "PUT", B + "/loops/active", {"index": 0})

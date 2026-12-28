@@ -1,6 +1,8 @@
 // Formát textů jako Python str.format (hodnoty ověřené v Pythonu).
 import { describe, expect, it } from "vitest";
-import { dur, format, formatValue } from "../src/lib/format";
+import { dur, format, formatValue, num } from "../src/lib/format";
+import { dayText, N } from "../src/lib/locale";
+import { useUi } from "../src/store";
 
 describe("formatValue", () => {
   it.each([
@@ -14,6 +16,27 @@ describe("formatValue", () => {
 describe("format", () => {
   it("fills names and keeps unknown placeholders", () => {
     expect(format("Gain {g} · TI {ti:.4g} s · {x}", { g: 2, ti: 210.123456 })).toBe("Gain 2 · TI 210.1 s · {x}");
+  });
+  it("writes numbers with the separator of the language, names stay", () => {
+    expect(format("{a:.2f} · {b} · {c} · {d}", { a: 1.5, b: 0.25, c: "-0.3 %", d: "LIC101.PV" }, ",")).toBe("1,50 · 0,25 · -0,3 % · LIC101.PV");
+  });
+});
+
+// stejné případy ověřuje tests/test_ticket045.py pro Python
+describe("num", () => {
+  it.each([["12.5", "12,5"], ["-0.3 %", "-0,3 %"], ["1.5–2.5 min", "1,5–2,5 min"], ["1.2e-05", "1,2e-05"], ["-11.9 %/%", "-11,9 %/%"], ["5", "5"],
+    ["4.0.0", "4.0.0"], ["13.2.2024", "13.2.2024"], ["10.0.0.1", "10.0.0.1"], ["LIC101.PV", "LIC101.PV"], ["2024.5 data.csv", "2024.5 data.csv"]])(
+    "%s → %s", (s, out) => { expect(num(s, ",")).toBe(out); expect(num(s, ".")).toBe(s); });
+});
+
+describe("language of the interface", () => {
+  it("numbers and dates", () => {
+    const d = new Date(Date.UTC(2024, 9, 8, 7)), was = useUi.getState().lang;
+    useUi.setState({ lang: "en" });
+    expect([N(0.5), dayText(d), dayText(d, true)]).toEqual(["0.5", "8 Oct", "8 Oct 2024"]);
+    useUi.setState({ lang: "cs" });
+    expect([N(0.5), dayText(d), dayText(d, true)]).toEqual(["0,5", "8.10.", "8.10.2024"]);
+    useUi.setState({ lang: was });
   });
 });
 

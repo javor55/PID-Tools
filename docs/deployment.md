@@ -69,8 +69,8 @@ Without sign-in the API is meant for one user (token on the command line). To sh
 reverse proxy with authentication (e.g. company SSO) and HTTPS.
 
 **Requirements (indicative):** one session takes on the order of hundreds of MB of memory (more for large exports);
-optimization and gain scheduling briefly load one CPU core. 2 cores and 2–4 GB RAM should be enough for a small
-team.
+identification, optimization on a scenario and batch actions briefly load all CPU cores of the container (identification of a
+day of data: about 5.5 s on 4 cores), gain scheduling one. 2 cores and 2–4 GB RAM should be enough for a small team.
 
 ## Team web (new UI, container)
 
@@ -105,7 +105,8 @@ docker run -d --name pid-tools-web --restart unless-stopped -p 127.0.0.1:8080:80
 - **One process only** (workspaces and jobs are in memory): do not run several replicas behind a load balancer and
   do not use several uvicorn workers. A restart drops the workspaces – users save their work as a project file
   (the recovery copy is offered only with persistent storage).
-- Sizing: a job is a separate process (identification, optimization) that loads one CPU core; 2–4 cores and 4 GB
+- Sizing: every job has at least one process of its own; identification, optimization on a scenario and batch actions spread to
+  the cores that are free at the moment, and a job of another user always gets its own process; 2–4 cores and 4 GB
   RAM suit a small team with `PIDTOOLS_MAX_JOBS=2`.
 - Without the container: `pip install -r requirements-api.txt`, build the UI (`cd frontend && npx -y npm@11.21.0 ci
   && npm run build`, it writes `pidtools/api/ui`) and run `python -m pidtools.api.serve` with the same variables.
@@ -163,7 +164,9 @@ case. Prefer the Cloudflare mode when you can.
 | `PIDTOOLS_MAX_WORKSPACES_USER` | 5 | workspaces per user; a new one frees the user's least recently used workspace |
 | `PIDTOOLS_MAX_WORKSPACES` | 20 | workspaces in total; when full, the longest idle one (of any user) is dropped – set it to at least *users × per-user limit* |
 | `PIDTOOLS_MAX_JOBS_USER` | 2 | queued + running jobs per user; more → **429** |
-| `PIDTOOLS_MAX_JOBS` | 2 | jobs running at the same time (processes); the rest wait in the queue |
+| `PIDTOOLS_MAX_JOBS` | 2 | jobs running at the same time; the rest wait in the queue |
+| `PIDTOOLS_JOB_PROCS` | CPUs available to the container | processes of all jobs together: an identification calculates its models in parallel on free processes; every running job gets at least one. A process takes 150–250 MB of memory – lower the value when memory is short |
+| `OPENBLAS_NUM_THREADS` | 1 in every job | threads of the matrix library in one job; leave it unset – more threads make parallel jobs slow each other down |
 | `PIDTOOLS_MAX_UPLOAD_MB` | 100 | largest uploaded file; bigger → **413** (from `Content-Length`, before the body is read; a proxy in front may have its own lower limit) |
 | `PIDTOOLS_WORKSPACE_TTL` | 3600 | idle expiry of a workspace in seconds (every request to it renews it) |
 | `PIDTOOLS_CONFIG_DIR`, `PIDTOOLS_DATA_DIR` | `/tmp/pidtools/…` in the image | app settings; recovery copies and recent projects |
@@ -251,7 +254,8 @@ replaced. Writes with an `Origin` header that differs from `Host` get **403** (C
 | `PIDTOOLS_MAX_WORKSPACES_USER` | 3 | workspaces per session (a new one frees the least recently used one) |
 | `PIDTOOLS_MAX_WORKSPACES` | 100 | workspaces in total |
 | `PIDTOOLS_MAX_JOBS_USER` | 2 | queued + running jobs per session; more gives **429** |
-| `PIDTOOLS_MAX_JOBS` | CPUs available to the container | jobs running at once (processes); follows the CPU limit (`cpus`, `--cpus`) rounded down, otherwise the CPUs of the host |
+| `PIDTOOLS_MAX_JOBS` | CPUs available to the container | jobs running at once; follows the CPU limit (`cpus`, `--cpus`) rounded down, otherwise the CPUs of the host |
+| `PIDTOOLS_JOB_PROCS` | CPUs available to the container | processes of all jobs together: an identification calculates its models in parallel on free processes; every running job gets at least one. A process takes 150–250 MB of memory – lower the value when memory is short |
 | `PIDTOOLS_MAX_QUEUE` | 4 | jobs waiting beyond the running ones, server-wide; when running + waiting is full: **503** `pub_busy` with `Retry-After` |
 | `PIDTOOLS_RATE_LIMIT` | 300 | API requests per minute and client IP (token bucket, burst = 1/6 of it; `/health` is exempt); over: **429** |
 | `PIDTOOLS_RATE_UPLOAD` | 10 | uploads of 256 kB or more and job submissions per minute and client IP (burst = half) |

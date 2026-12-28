@@ -26,7 +26,8 @@ type T = (key: string, args?: Record<string, unknown>) => string;
 export function useChartTexts(): { T: T; dec: string } {
   const lang = useUi((st) => st.lang);
   const texts = useQuery({ queryKey: ["i18n", lang], queryFn: () => api.texts(lang), staleTime: Infinity }, queryClient).data;
-  return { T: (key, args) => format(texts?.[key] ?? key, args), dec: decOf(lang, texts) };
+  const dec = decOf(lang, texts);
+  return { T: (key, args) => format(texts?.[key] ?? key, args, dec), dec };
 }
 
 export function Readout({ host, svgRef, geo, logX, series, xName, dec, T }: {

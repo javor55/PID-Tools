@@ -48,7 +48,7 @@ s naměřenou PV. Dopravní zpoždění se prohledává po krocích a pak upřes
 - **Úseky** – jeden společný, nebo vlastní pro MV a každou poruchu; všechny přenosy se pak fitují najednou, každý hlavně
   ze svých úseků.
 - **Smyčka v AUTO** – když MV mění regulátor, je prostý fit MV → PV zkreslený. Aplikace pak porovnává záznam se simulací
-  celé smyčky (nepřímá metoda); regulátor v Set 1 musí odpovídat tomu v záznamu. Ruční úseky a úseky v AUTO jde
+  celé smyčky (nepřímá metoda); regulátor v sadě 1 musí odpovídat tomu v záznamu. Ruční úseky a úseky v AUTO jde
   spojit do jednoho modelu.
 - **Neměřené poruchy**
   - *žádné* – čistá data ze skokového testu;
@@ -67,6 +67,8 @@ s naměřenou PV. Dopravní zpoždění se prohledává po krocích a pak upřes
 - **Dlouhé záznamy v kaskádě a gain schedulingu:** vnitřní smyčka a pracovní body se u záznamu nad 2 500 vzorků fitují jen na
   každém k-tém vzorku a dopravní zpoždění vyjde větší (z celého dne po 1 s 26 s místo 10 s, ze 4 hodin 12 s). Použijte tam kratší
   záznam. Identifikace v záložce Model tuto chybu nemá: nalezené modely se dopočítají na všech vzorcích.
+- **Velmi dlouhý úsek:** nad 200 000 vzorků se úsek počítá s hrubším krokem (týden po 1 s = 3 s), aplikace to ukáže u tlačítka
+  *Identifikovat model*. Kratší úsek dá přesnější zpoždění.
 - **Hrubé vzorkování:** zpoždění vychází asi o jeden vzorek větší.
 - **Test stikce:** korelace MV–PV je podnět, ne důkaz – ověřte ho malými kroky ventilu v ručním režimu.
 

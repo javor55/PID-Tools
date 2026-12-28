@@ -2,12 +2,13 @@
 // historie jako úloha (/opc/history). Po úspěchu jsou v prostoru nová data; vybrané role se nastaví jako sloupce.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ApiError, request } from "../api/client";
+import { request, errText } from "../api/client";
 import type { components } from "../api/schema";
 import { useJobRunner } from "../jobs";
 import { useT } from "../i18n";
 import { usePublic } from "../deploy";
 import { useUi } from "../store";
+import { RunButton } from "../components/Waiting";
 
 type OpcNode = components["schemas"]["Node"];
 type Pick = { path: string; role: string };
@@ -87,7 +88,7 @@ export function OpcDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => { ref.current?.showModal(); }, []);
 
   const server = { url: url.trim(), user: user.trim() || null, password: pw || null };
-  const fail = (e: unknown) => setMsg({ err: true, text: T("opc_failed", { e: e instanceof ApiError ? e.message : String(e) }) });
+  const fail = (e: unknown) => setMsg({ err: true, text: T("opc_failed", { e: T(errText(e)) }) });
 
   async function connect() {
     setMsg(null);
@@ -129,7 +130,7 @@ export function OpcDialog({ onClose }: { onClose: () => void }) {
       const nodes = Object.fromEntries(ids.map((i) => [i, sel[i].path]));
       const j = await run("/opc/history", { ...server, nodes, start: new Date(from).toISOString(), end: new Date(to).toISOString() },
         T("opc_history"));
-      if (j.state !== "done") { setMsg({ err: true, text: T(j.error ?? j.state) }); return; }
+      if (j.state !== "done") { setMsg({ err: true, text: T(j.error ?? "job_lost") }); return; }
       const tag = (role: string) => ids.map((i) => sel[i]).filter((p) => p.role === role).map((p) => p.path);
       const [pv, mv] = [tag("PV")[0], tag("MV")[0]];
       if (pv && mv) {
@@ -197,8 +198,8 @@ export function OpcDialog({ onClose }: { onClose: () => void }) {
             <input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} data-testid="opc-to" /></label>
         </div>
         <div className="row">
-          <button className="btn primary" disabled={!connected || busy || !Object.keys(sel).length} onClick={() => void load()}
-            data-testid="opc-history">{T("opc_history")}</button>
+          <RunButton className="btn primary" busy={busy} kind="/opc/history" wait={T("qs_loading")} disabled={!connected || !Object.keys(sel).length}
+            onClick={() => void load()} data-testid="opc-history">{T("opc_history")}</RunButton>
           <button className="btn" onClick={() => ref.current?.close()} data-testid="opc-close">{T("ui_close")}</button>
         </div>
       </div>

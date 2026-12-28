@@ -95,11 +95,11 @@ def test_language_and_theme(page):
     page.select_option('select[aria-label="Language"]', "cs")
     page.wait_for_function("() => document.querySelector('[data-tab=\"tuning\"]').innerText.includes('Ladění')")
     assert page.evaluate("document.documentElement.lang") == "cs"
-    page.select_option('select[aria-label="theme"]', "dark")
+    page.select_option('select[data-theme-select]', "dark")
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
     assert bg == "rgb(11, 18, 32)"
-    page.select_option('select[aria-label="theme"]', "light")
+    page.select_option('select[data-theme-select]', "light")
     page.select_option('select[aria-label="Jazyk"]', "en")
     page.locator('[data-testid="settings"] summary').click()
 
@@ -215,9 +215,9 @@ def test_data_tab_design_structure(page, server):
     page.wait_for_selector('[data-testid="dataquality"] li.dt-check', timeout=30000)
     titles = page.locator("aside.side details.scard > summary h2").all_inner_texts()
     assert [t.strip("? ") for t in titles][:3] == ["Loop", "Statistics", "Units and ranges"]
-    # smyčka jen pro čtení (úpravy ve Zdrojích a smyčkách), DV FI100.Pritok
+    # smyčka jen pro čtení (úpravy ve Zdrojích a smyčkách), DV FI100.Inflow
     ro = page.locator('[data-testid="loop-ro"]').inner_text()
-    assert "LIC101.PV" in ro and "FI100.Pritok" in ro and page.locator('aside.side select').count() == 0
+    assert "LIC101.PV" in ro and "FI100.Inflow" in ro and page.locator('aside.side select').count() == 0
     assert page.locator('[data-testid="card-src"], [data-testid="card-signals"]').count() == 0
     assert page.locator('[data-testid="stats"] tbody tr').count() >= 4
     assert page.locator('[data-testid="to-model"]').is_visible()
@@ -1027,7 +1027,7 @@ def test_apc_override_decouple_second_loop(page, server):
     modelu vazby ukáže vysvětlení, výběr druhé smyčky."""
     _track(page)
     base, sets = "/api/v1/workspaces/{wid}", "/api/v1/workspaces/{wid}/settings"
-    _api_send(server, "POST", base + "/loops", {"name": "FIC", "pv": "FI100.Pritok", "mv": "LIC101.MV"}, page)
+    _api_send(server, "POST", base + "/loops", {"name": "FIC", "pv": "FI100.Inflow", "mv": "LIC101.MV"}, page)
     _api_send(server, "PUT", base + "/loops/active", {"index": 1}, page)
     _api_send(server, "PATCH", sets, {"chosen": ["P1D"]}, page)
     _job_done(server, page, _api_post(server, base + "/identify", {}, page))
@@ -1439,14 +1439,14 @@ def test_loops_overview_add_switch_delete(page, server):
         assert (page.locator(f'[data-testid="loop-row-{i}"]').get_attribute("data-active") == "true") == r["active"]
         assert page.locator(f'[data-testid="loop-health-{i}"]').inner_text().strip()
     assert "LIC101.PV" in page.locator('[data-testid="loops-table"]').inner_text()
-    # nová smyčka ze sloupce FI100.Pritok (Zdroje a smyčky, nabídka u sloupce), MV doplnit výběrem v kartě smyčky
+    # nová smyčka ze sloupce FI100.Inflow (Zdroje a smyčky, nabídka u sloupce), MV doplnit výběrem v kartě smyčky
     page.locator('[data-testid="loops-edit"]').click()
     src = _api(server, base + "/sources", page)["sources"][0]["id"]
-    page.locator(f'[data-testid="src-col-{src}-FI100.Pritok"]').click()
+    page.locator(f'[data-testid="src-col-{src}-FI100.Inflow"]').click()
     page.select_option('[data-testid="src-assign-loop"]', "-1")
     page.locator('[data-testid="src-assign-pv"]').click()
-    lp = _until(lambda: (lambda x: x if len(x["loops"]) == n0 + 1 and x["loops"][n0]["pv"] == "FI100.Pritok" else None)(_api(server, base + "/loops", page)))
-    assert lp["active"] == n0 and lp["loops"][n0]["name"] == "FI100" and lp["loops"][n0]["pv"] == "FI100.Pritok"
+    lp = _until(lambda: (lambda x: x if len(x["loops"]) == n0 + 1 and x["loops"][n0]["pv"] == "FI100.Inflow" else None)(_api(server, base + "/loops", page)))
+    assert lp["active"] == n0 and lp["loops"][n0]["name"] == "FI100" and lp["loops"][n0]["pv"] == "FI100.Inflow"
     page.wait_for_selector(f'[data-testid="src-mv-{n0}"]', timeout=30000)
     page.select_option(f'[data-testid="src-mv-{n0}"]', label="LIC101.MV")
     _until(lambda: _api(server, base + "/loops", page)["loops"][n0]["mv"] == "LIC101.MV")
@@ -1460,7 +1460,7 @@ def test_loops_overview_add_switch_delete(page, server):
     page.locator(f'[data-testid="loop-activate-{act0}"]').click()
     _until(lambda: _api(server, base + "/loops", page)["active"] == act0)
     pv0 = _api(server, base, page)["pv"]
-    assert pv0 != "FI100.Pritok"
+    assert pv0 != "FI100.Inflow"
     page.wait_for_selector(f'[data-testid="loop-row-{act0}"][data-active="true"]', timeout=30000)
     page.locator('[data-sub="quality"]').click()
     page.wait_for_function("(v) => document.querySelector('[data-testid=\"loop-ro\"]')?.innerText.includes(v)", arg=pv0, timeout=30000)
@@ -1469,7 +1469,7 @@ def test_loops_overview_add_switch_delete(page, server):
     page.locator(f'[data-testid="loop-activate-{n0}"]').click()
     _until(lambda: _api(server, base + "/loops", page)["active"] == n0)
     page.locator('[data-sub="quality"]').click()
-    page.wait_for_function("() => document.querySelector('[data-testid=\"loop-ro\"]')?.innerText.includes('FI100.Pritok')", timeout=30000)
+    page.wait_for_function("() => document.querySelector('[data-testid=\"loop-ro\"]')?.innerText.includes('FI100.Inflow')", timeout=30000)
     # analýza: všechny smyčky projektu, každá nad svými daty = API
     page.locator('[data-sub="diag"]').click()
     page.locator('[data-testid="diag-sub"] [data-value="diag-all"]').click()

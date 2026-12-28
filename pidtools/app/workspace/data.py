@@ -14,7 +14,10 @@ from .. import windows as wn
 from ..dataio import read_table
 from ..guess import guess_roles
 from ..loop import range_for
-from .base import WsBase
+from .base import WinData, WsBase
+
+AUTO_LEAD = 6 * 3600.0      # náběh před úsekem MV v AUTO, který kombinovaná identifikace může použít [s] (app.closedloop)
+MAX_PARTS = 4               # kolik naposledy čtených úseků v původním vzorkování se drží v paměti
 
 
 class DataMixin(WsBase):
@@ -105,6 +108,7 @@ class DataMixin(WsBase):
 
     def update_grid(self, reset_range=False):
         self.grid = ds.to_grid(self.sig, self.c_pv, self.c_mv, self.c_sp, self.c_d, self.ts_user)
+        self._parts = {}
         for k, x in (("pv", self.grid.pv_e), ("mv", self.grid.mv_e)):      # rozsah PIDConL podle dat, dokud není zadán
             lo, hi = range_for((self.get(f"{k}_lo", 0.0), self.get(f"{k}_hi", 100.0)), x, bool(self.get(f"{k}_rng_user")))
             self.settings[f"{k}_lo"], self.settings[f"{k}_hi"] = lo, hi
@@ -133,6 +137,77 @@ class DataMixin(WsBase):
     def sp(self):
         return self.P(self.grid.sp_e)
 
+    # ---- úseky v původním vzorkování (TICKET-041): mřížka celého záznamu je u dlouhých souborů zhuštěná (nejvýš 30 001
+    # vzorků), takže skok MV vidí až o celý krok později – výpočty v úseku proto čtou jeho data přímo ze signálů
+    def _part(self, spans):
+        """Úseky [(od, do) s] zhuštěného záznamu v kroku dat (nejvýš ds.MAX_PART vzorků); naposledy čtené se drží."""
+        key = tuple((float(a), float(b)) for a, b in spans)
+        p = self._parts.get(key)
+        if p is None:
+            if self.sig is None:                    # kopie pro úlohu nese jen úseky identifikace (Workspace.lean)
+                raise RuntimeError("segment not in the job copy")
+            p = ds.part_grid(self.sig, self.grid, self.c_pv, self.c_mv, self.c_sp, self.c_d, key,
+                             ds.part_step(self.grid, key))
+            while len(self._parts) >= MAX_PARTS:
+                self._parts.pop(next(iter(self._parts)), None)
+            self._parts[key] = p
+        return p
+
+    def piece(self, a, b):
+        """Souvislý úsek (od, do) [s] v kroku dat jako mřížka; u nezhuštěného záznamu část společné mřížky."""
+        g = self.grid
+        return self._part([(a, b)]) if g.thinned else g.cut((g.t >= a) & (g.t <= b))
+
+    @property
+    def seg(self):
+        """Data úseku identifikace (`id_rng`) v kroku dat."""
+        return self.piece(*self.id_rng)
+
+    def _win_spans(self):
+        """Úseky podle vstupů, které se čtou v kroku dat (s okrajem a u MV v AUTO s náběhem), sloučené a oříznuté."""
+        end, W, lim = float(self.t[-1]), self.wins_s, self.win_min
+        sp = [(w[0] - (AUTO_LEAD if m == "auto" else 0.0), w[1]) for w, m in zip(W.get("MV", []), self.mv_modes())
+              if w[1] - w[0] > lim]
+        sp += [(a, b) for c in self.c_d for a, b in W.get(str(c), []) if b - a > lim]
+        pad = 2 * ds.part_step(self.grid, sp)       # aspoň dva vzorky mezi úseky, jinak by se sousední úseky sloučily
+        out: list[tuple[float, float]] = []
+        for a, b in sorted((max(0.0, a - pad), min(end, b + pad)) for a, b in sp):
+            if out and a <= out[-1][1]:
+                out[-1] = (out[-1][0], max(out[-1][1], b))
+            else:
+                out.append((a, b))
+        return out
+
+    @property
+    def win_grid(self):
+        """Mřížka, na které se počítají úseky podle vstupů (indexy `win_idx`): celý záznam, u zhuštěného jen úseky."""
+        if not self.grid.thinned:
+            return self.grid
+        spans = self._win_spans()
+        return self._part(spans) if spans else self.grid
+
+    @property
+    def win_min(self):
+        """Kratší úsek podle vstupů se nepočítá [s]."""
+        g = self.grid
+        low = float(self.t[-1] / 1000)
+        return max(g.Ts0, min(low, 30 * g.Ts0)) if g.thinned else float(max(g.Ts, low))
+
+    @property
+    def id_step(self):
+        """Krok, se kterým se identifikuje [s]: krok dat, u příliš dlouhého úseku hrubší (nejvýš ds.MAX_PART vzorků)."""
+        g = self.grid
+        if not g.thinned:
+            return float(g.Ts)
+        spans = self._win_spans() if self.inputs_mode else [self.id_rng]
+        return float(ds.part_step(g, spans)) if spans else float(g.Ts)
+
+    @property
+    def n_src(self):
+        """Počet vzorků záznamu v kroku dat (před zhuštěním mřížky)."""
+        g = self.grid
+        return int(np.floor(g.t[-1] / g.Ts0 + 1e-6)) + 1 if g.thinned else len(g.t)
+
     # ---- úsek identifikace (společný úsek, nebo úseky podle vstupů – pak rozpětí všech úseků)
     @property
     def win_mode(self):
@@ -154,19 +229,24 @@ class DataMixin(WsBase):
 
     @property
     def win_idx(self):
-        return wn.indices(self.t, self.wins_s, self.c_d, float(max(self.grid.Ts, self.t[-1] / 1000)))[0]
+        """Úseky podle vstupů jako indexy do `win_grid`."""
+        return wn.indices(self.win_grid.t, self.wins_s, self.c_d, self.win_min)[0]
 
     @property
     def id_rng(self):
         """Rozpětí dat identifikace: společný úsek, nebo od začátku prvního do konce posledního úseku podle vstupů."""
         if self.inputs_mode:
-            span = wn.indices(self.t, self.wins_s, self.c_d, float(max(self.grid.Ts, self.t[-1] / 1000)))[1]
+            if self.grid.thinned:               # začátek a konec přesně, ne na vzorek zhuštěné mřížky
+                span = wn.span(self.wins_s, self.c_d, self.win_min, float(self.t[-1]))
+            else:
+                span = wn.indices(self.t, self.wins_s, self.c_d, self.win_min)[1]
             if span:
                 return span
         return self.rng
 
     @property
     def sel_mask(self):
+        """Úsek identifikace na mřížce celého záznamu (pro přehledy; data k výpočtům dává `seg`)."""
         a, b = self.id_rng
         return (self.t >= a) & (self.t <= b)
 
@@ -184,18 +264,23 @@ class DataMixin(WsBase):
                         (hi - lo) if hi > lo else 1.0))
         return out
 
-    def _excl_signals(self):
-        g = self.grid
-        return [g.pv_e, g.mv_e] + list(g.dists)
-
-    @property
-    def valid(self):
-        """Vzorky, které se počítají do fitu (úseky podle vstupů; mimo meze vyřazeno); None = všechny."""
+    def valid_in(self, g):
+        """Vzorky mřížky g, které se počítají do fitu (úseky podle vstupů; mimo meze vyřazeno); None = všechny."""
         if not self.inputs_mode:
             return None
         rows = self.excl_rows()
-        return mdl.valid_mask(len(self.t), [(x, r[4]) for x, r in zip(self._excl_signals(), rows)],
+        return mdl.valid_mask(len(g.t), [(x, r[4]) for x, r in zip([g.pv_e, g.mv_e] + list(g.dists), rows)],
                               [(r[1], r[2], r[3]) for r in rows], float(self.excl_tol))
+
+    @property
+    def valid(self):
+        """Platné vzorky na mřížce celého záznamu (graf)."""
+        return self.valid_in(self.grid)
+
+    def win_data(self) -> WinData:
+        """Podklady výpočtů z úseků podle vstupů: (t, PV, MV v %, krok, poruchy, indexy úseků, platné vzorky)."""
+        g = self.win_grid
+        return g.t, self.P(g.pv_e), self.M(g.mv_e), g.Ts, list(g.dists), self.win_idx, self.valid_in(g)
 
     @property
     def excl_key(self):
@@ -214,17 +299,17 @@ class DataMixin(WsBase):
 
     def segment(self):
         """(ts, pv, mv, poruchy) úseku identifikace v %; čas od začátku úseku."""
-        m = self.sel_mask
-        ts = self.t[m] - self.t[m][0]
-        return ts, self.pv[m], self.mv[m], [d[m] for d in self.grid.dists]
+        g = self.seg
+        return g.t - g.t[0], self.P(g.pv_e), self.M(g.mv_e), list(g.dists)
 
     def quality(self, a=None, b=None):
         """Kvalita dat úseku (výchozí: úsek identifikace) včetně stopy komprese historianu."""
         a, b = (self.rng if a is None else (a, b))
+        g = self.piece(a, b)
         try:
-            return sg.quality(self.t, self.pv, self.mv, self.sp, self.grid.Ts, self.grid.has_sp,
+            return sg.quality(g.t, self.P(g.pv_e), self.M(g.mv_e), self.P(g.sp_e), g.Ts, g.has_sp,
                               float(self.M(self.get("mvl_lo", self.mv_lo))), float(self.M(self.get("mvl_hi", self.mv_hi))),
-                              a, b, sg.rep_frac(self.sig.t_all, self.sig.get(self.c_pv), self.grid.T0, a, b),
+                              a, b, sg.rep_frac(self.sig.t_all, self.sig.get(self.c_pv), g.T0, a, b),
                               self.model[:2] if self.model else None)
         except Exception:
             return None
@@ -240,7 +325,7 @@ class DataMixin(WsBase):
         g = self.grid
         df = self.df
         if df is None:
-            raise ValueError("preview: tabulka není načtena")
+            raise ValueError("ui_no_data")
         out: dict[str, Any] = {"t [s]": g.t}
         if self.sig.origin is not None:
             out["datetime"] = self.sig.origin + pd.to_timedelta(g.t + g.T0, unit="s")

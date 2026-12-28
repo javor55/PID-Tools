@@ -76,7 +76,7 @@ def ready(page):
     while _call(page, "GET", f"/api/v1/jobs/{j['id']}")["state"] in ("queued", "running"):
         assert time.time() < end
         time.sleep(0.3)
-    _call(page, "POST", f"{B}/loops", {"name": "FIC102", "pv": "FI100.Pritok", "mv": "LIC101.MV"})
+    _call(page, "POST", f"{B}/loops", {"name": "FIC102", "pv": "FI100.Inflow", "mv": "LIC101.MV"})
     _call(page, "PUT", f"{B}/loops/active", {"index": 0})
     page.reload(wait_until="networkidle")
     page.wait_for_selector('[data-testid="api-ok"]', timeout=20000)

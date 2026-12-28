@@ -88,7 +88,7 @@ def test_identify_all_progress_and_summary(page, three):
     page.locator('[data-testid="batch-pick-all"]').check()
     assert page.locator('[data-testid="batch-selected"]').inner_text().strip() == "3 selected"
     page.locator('[data-testid="batch-identify"]').click()
-    # průběh ve stavovém řádku: „k / 3 · název smyčky“ a tlačítko zrušení
+    # průběh ve stavovém řádku: „hotovo / 3 · počítané smyčky“ a tlačítko zrušení
     page.wait_for_function(r"() => /\d \/ 3 · FIC\d/.test(document.querySelector('.status .jobs')?.innerText || '')", timeout=60000,
                            polling=50)
     assert page.locator(".status .job progress").count() == 1 and page.locator(".status .job button").count() == 1
@@ -174,11 +174,13 @@ def test_click_name_activates_loop(page, three):
 
 
 def test_cancel_keeps_finished_loops(page, three):
-    # všechny smyčky znovu: po první hotové smyčce úlohu zrušit
+    # všechny smyčky znovu: FIC1 (jeden model) je hotová hned, FIC2 (všechny modely) ještě počítá – v té chvíli úlohu zrušit
+    for i, codes in ((1, ["P0D", "P1D", "P2D", "I0D", "I1D"]), (0, ["P1D"])):
+        _call(page, "PUT", "/api/v1/workspaces/{wid}/loops/active", {"index": i})
+        _call(page, "PATCH", "/api/v1/workspaces/{wid}/settings", {"chosen": codes})
     page.locator('[data-testid="batch-pick-all"]').check()
     page.locator('[data-testid="batch-identify"]').click()
-    page.wait_for_function(r"() => /1 \/ 3 · FIC1/.test(document.querySelector('.status .jobs')?.innerText || '')", timeout=60000, polling=50)
-    page.wait_for_function(r"() => /2 \/ 3 · FIC2/.test(document.querySelector('.status .jobs')?.innerText || '')", timeout=120000, polling=20)
+    page.wait_for_function(r"() => /2 \/ 3 · FIC2/.test(document.querySelector('.status .jobs')?.innerText || '')", timeout=120000, polling=50)
     page.locator(".status .job button").click()
     page.wait_for_selector('[data-testid="batch-cancelled"]', timeout=30000)
     assert page.locator(".status .job").count() == 0

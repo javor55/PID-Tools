@@ -104,7 +104,7 @@ def test_hc_label_contrast_and_screenshot(trends):
     if SHOT:
         trends.locator(V).screenshot(path=SHOT)
     _tf._settings(trends)
-    trends.select_option('select[aria-label="theme"]', "dark")
+    trends.select_option('select[data-theme-select]', "dark")
     trends.wait_for_function("() => document.querySelector('%s .pidv').classList.contains('dark')" % V, timeout=20000)
     assert _label_contrast(trends) >= 4.5
-    trends.select_option('select[aria-label="theme"]', "light")
+    trends.select_option('select[data-theme-select]', "light")

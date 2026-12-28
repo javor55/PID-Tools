@@ -49,6 +49,7 @@ class Workspace(DataMixin, IdentMixin, TuningMixin, AnalysisMixin, ProjectMixin,
         self.merged_df = None        # tabulka složená ze zdrojů na společné mřížce (None = přímo tabulka zdroje)
         self.extra = {}              # popis smyčky, signál režimu a kaskáda (domain.LoopSpec): description, mode, cascade_to
         self.grid = None  # type: ignore[assignment]  # bez dat None; has_data hlídá všechny přístupy
+        self._parts = {}             # naposledy čtené úseky v kroku dat (DataMixin._part)
         self.c_pv = self.c_mv = None
         self.c_sp, self.c_d, self.c_pos = "—", [], "—"
         self.rng = (0.0, 0.0)
@@ -89,6 +90,9 @@ class Workspace(DataMixin, IdentMixin, TuningMixin, AnalysisMixin, ProjectMixin,
         """
         import copy
         c = copy.copy(self)
+        if self.has_data and self.grid.thinned:          # dlouhý záznam: s kopií jdou i data úseků v původním vzorkování
+            used = (self.seg, self.win_grid) if self.inputs_mode else (self.seg,)
+            c._parts = {k: v for k, v in self._parts.items() if any(v is u for u in used)}
         c.df = c.merged_df = None
         c.sig = None  # type: ignore[assignment]  # kopie bez dat (viz Workspace.__init__); počítá se jen z převzorkovaných dat
         c.settings = dict(self.settings)

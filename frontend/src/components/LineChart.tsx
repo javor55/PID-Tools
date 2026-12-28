@@ -1,4 +1,5 @@
 // Jednoduchý graf průběhů (SVG) – odezvy ladění, frekvenční charakteristiky. Řady se zředí na ~1500 bodů.
+import { N } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useUi } from "../store";
 import { ChartMenu, Readout, useChartTexts, type Geo } from "./LineChartTools";
@@ -93,9 +94,9 @@ export function LineChart({ series, height: heightProp, xLabel, yLabel, logX, te
             </g>) : null;
         })}
         {ticks(y0, y1).map((v) => <g key={v}><line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} className="grid" />
-          <text x={L - 4} y={sy(v) + 3} textAnchor="end">{+v.toPrecision(4)}</text></g>)}
+          <text x={L - 4} y={sy(v) + 3} textAnchor="end">{N(+v.toPrecision(4))}</text></g>)}
         {xt.map((v) => <g key={v}><line x1={sx(v)} x2={sx(v)} y1={Tm} y2={H - B} className="grid" />
-          <text x={sx(v)} y={H - B + 14} textAnchor="middle">{+v.toPrecision(4)}</text></g>)}
+          <text x={sx(v)} y={H - B + 14} textAnchor="middle">{N(+v.toPrecision(4))}</text></g>)}
         {series.map((s, i) => !hidden.has(hkey(s, i)) && <path key={i} d={paths[i]} fill="none" stroke={s.color} strokeWidth={s.width ?? (s.dots ? 4 : 1.6)}
           strokeDasharray={s.dash} strokeLinecap={s.dots ? "round" : undefined} vectorEffect="non-scaling-stroke" />)}
         {xLabel && <text x={W - R} y={H - 2} textAnchor="end" className="lab">{xLabel}</text>}

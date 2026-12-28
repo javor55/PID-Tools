@@ -1,4 +1,5 @@
 // Prvky nastavení smyčky navázané na klíče projektu (PATCH /settings): číslo, výběr, zaškrtnutí.
+import { errText } from "../api/client";
 import { useId, useState } from "react";
 import { usePatchSettings, useSettings } from "../data";
 import { useT } from "../i18n";
@@ -46,7 +47,7 @@ export function NumSetting({ k, label, def, title, help, min, max, integer, minE
     if (e) { setErr(T(e[0], e[1])); return; }           // text zůstane v poli, nic se neposílá
     setErr(null);
     // Chyba serveru (422) se ukáže u pole; text zůstane, ať jde opravit. Toast zobrazí `usePatchSettings`.
-    patch({ [k]: parseNum(v), ...extra }).then(() => setV(null), (ex: unknown) => setErr(ex instanceof Error ? ex.message : String(ex)));
+    patch({ [k]: parseNum(v), ...extra }).then(() => setV(null), (ex: unknown) => setErr(T(errText(ex))));
   };
   return (
     <label className="field">

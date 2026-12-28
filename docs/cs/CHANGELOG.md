@@ -3,8 +3,12 @@
 ## Nevydáno
 
 - **Dopravní zpoždění z dlouhých záznamů:** modely ze záznamu nad 2 500 vzorků se dopočítají na všech vzorcích. Dřív vyšlo
-  zpoždění větší (z celého dne po 1 s 14 s místo 3 s, ze 4 hodin 4 s) a navržený Gain příliš malý. Výsledky takových záznamů
+  zpoždění větší (z celého dne po 1 s 10,6 s místo 3 s, ze 4 hodin 4 s) a navržený Gain příliš malý. Výsledky takových záznamů
   se změní; nové hodnoty dostanete novou identifikací.
+- **Krátký úsek v dlouhém souboru:** identifikace, ověření, diagnostika i přehled smyček čtou zvolený úsek v původním kroku dat.
+  Dřív se celý soubor zhustil na 30 000 vzorků (týden po 1 s = krok 20 s), takže dvouhodinový test v týdenním souboru dal zpoždění
+  18 s místo 10 s a Gain 0,95 místo 1,57. Nad 200 000 vzorků v úseku se krok zvětší a aplikace na to upozorní. Model z dlouhého
+  souboru identifikujte znovu.
 - **Paralelní tvar regulátoru se záporným zesílením** neztratí integraci (vlastní profily a předvolba *ISA parallel PID*;
   PIDConL a ostatní předvolby Siemens chybu neměly).
 - **Přehled smyček:** jako problém hlásí nízký Harrisův index, ne vysoký – stejné pravidlo a práh jako *Všechny smyčky*.
@@ -18,6 +22,15 @@
 - **Pokročilé struktury v *Ladění*:** nápověda jmenuje jen to, co záložka *APC* u smyčky doporučuje.
 - **Čitelnost:** kontrast textu aspoň 4,5 : 1 v obou vzhledech, i u názvů signálů a čísel os v grafech.
 - **Veřejný režim:** výchozí počet souběžných úloh se řídí limitem CPU kontejneru (`APP_CPUS`).
+- **Rychlejší identifikace:** modely se počítají souběžně na volných jádrech a dílčí simulace se neopakují. Den dat (86 400 vzorků,
+  1 porucha, 5 modelů): 5,5 s na 4 jádrech, 7,6 s na 2 (dřív 17 s), výsledky jsou stejné. Panel *Model* během výpočtu ukazuje
+  hotové modely s FIT.
+- **Návrh OPT na scénáři** běží jako úloha s průběhem a dá se zrušit.
+- **Čekání je vždy vidět:** běžící výpočet ukazuje na tlačítku i ve stavovém řádku kolečko a uplynulý čas; úloha, která čeká na
+  volné místo na serveru, to napíše. Přerušené spojení nebo vytížený server ukončí čekání hlášením (dřív mohlo *Identifikovat
+  model* zůstat zašedlé).
+- **Víc uživatelů najednou:** souběžné výpočty se navzájem nezpomalují (dvě identifikace najednou na 4 jádrech: 6 a 9 s místo
+  24 s každá). `PIDTOOLS_JOB_PROCS` omezí procesy všech výpočtů dohromady.
 - **Dokumentace:** nový [návod k nasazení](navod-nasazeni.md), příručka podle dnešních obrazovek, opravené údaje o záchranných
   kopiích a ukládání dat, známá omezení identifikace. Nálezy z kontroly před nasazením a tickety: [audit-2026-12.md](audit-2026-12.md).
 - **Dlouhé záznamy v grafech:** Trendy, Model › Identifikace a Diagnostika už nestahují celý záznam. Načtou přehled v rozlišení
@@ -28,6 +41,14 @@
   na zkušebním stroji načte za 1,4 s místo 3,3 s se stejným výsledkem.
 - **Lišta grafu v jednom řádku:** méně používané ovládání všech tří grafů je v nabídkách *Tažení myší*, *Zobrazení*, *Kurzory* a
   *Export*; panel má jednu nabídku *⋯*.
+- **OPT na scénáři a *Všechny smyčky* využijí všechna volná jádra procesoru.** OPT pro PID na ukázkových datech trvá na 4 jádrech
+  5 s (dřív 13 s), identifikace 8 smyček s poruchou 27 s (dřív 87 s). Výsledky jsou stejné. Průběh ukazuje počet hotových smyček
+  a ty, které se právě počítají. Každá simulace smyčky je asi 1,7× rychlejší.
+- **Vždy jen jeden jazyk.** Základem je angličtina; ve zvoleném jazyce jsou teď i hlášení serveru, nepodařené výpočty, výpadek
+  spojení, názvy a poznámky vestavěných regulátorů, export pro řídicí systém a všechny popisky. Česky se říká „Sada 1“ a „Sada 2“.
+  Chyby API nesou stálý kód v `detail` a větu pro uživatele v `message`. Jazykem se řídí i čísla a data (česky 1,5 a 8.10.2024,
+  anglicky 1.5 a 8 Oct 2024) v tabulkách, grafech, hlášeních i ve zprávě.
+- **Ukázková data:** signál poruchy se jmenuje `FI100.Inflow` (dřív `FI100.Pritok`). Uložené projekty si drží svá jména.
 
 ## 4.0.0 beta 6 – jeden graf průběhů, jednotné tabulky modelů
 

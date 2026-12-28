@@ -457,6 +457,30 @@ def optimize_scenario(code, p, pdl, ctype, ctrl_base, crit, h, sp, pv0, mv0, dme
     Optimalizace na celém scénáři simulace (skoky/rampy/sinus/pulzy SP a poruch) včetně nelineárních prvků
     smyčky (limity a rychlost MV, deadband, rampa SP, filtr PV, stikce, charakteristika ventilu).
     Kritérium se počítá z odchylky SP − PV; podmínky Ms (lineární model), TD ≤ TI/4, šum MV a limit rychlosti MV.
+    Hledá se nezávisle z každého výchozího bodu a vybere se nejlepší; body jdou počítat i ve více procesech najednou
+    (`scenario_search` pro každý bod, `scenario_best` z jejich výsledků) se stejným výsledkem.
+    """
+    find = scenario_search(code, p, pdl, ctype, ctrl_base, crit, h, sp, pv0, mv0, dmeas, dist_mv, dist_pv, Ms_max, hf_max,
+                           starts, extra_ps, ovs_lim)
+    return scenario_best([find(i) for i in range(len(starts))], Ms_max)
+
+
+def scenario_best(runs, Ms_max):
+    """Nejlepší z výsledků `scenario_search` v pořadí výchozích bodů (při shodě první)."""
+    best = None
+    for r in runs:
+        if r is not None and (best is None or r["fun"] < best["fun"]):
+            best = r
+    if best is None or best["fun"] >= 1e6:
+        raise ValueError("err_opt_failed")
+    return dict(Kc=best["Kc"], Ti=best["Ti"], Td=best["Td"], notes=[("note_scen", dict(ms=Ms_max))])
+
+
+def scenario_search(code, p, pdl, ctype, ctrl_base, crit, h, sp, pv0, mv0, dmeas=(), dist_mv=None, dist_pv=None,
+                    Ms_max=1.6, hf_max=None, starts=(), extra_ps=(), ovs_lim=0.02):
+    """
+    Příprava optimalizace na scénáři (viz `optimize_scenario`): vrací funkci find(i) → výsledek hledání z i-tého výchozího
+    bodu {fun, Kc, Ti, Td}, nebo None (bod nejde použít). Kritérium se vztahuje k prvnímu bodu, se kterým simulace projde.
     """
     from scipy.optimize import minimize
     sgn = 1.0 if p[0] >= 0 else -1.0
@@ -507,20 +531,18 @@ def optimize_scenario(code, p, pdl, ctype, ctrl_base, crit, h, sp, pv0, mv0, dme
             pen += 200 * max(0.0, dem / rate - 1) ** 2
         return np.log(max(J / J0, 1e-12)) + pen
 
-    best = None
-    for Kc0, Ti0, Td0 in starts:
+    def find(i):
+        Kc0, Ti0, Td0 = starts[i]
         if not (np.isfinite(Kc0) and np.isfinite(Ti0) and Kc0 != 0 and Ti0 > 0):
-            continue
+            return None
         x0 = [np.log(abs(Kc0)), np.log(Ti0)] + ([np.log(max(Td0, 0.05 * Ti0))] if pid else [])
         if cost(x0) >= 1e6:
-            continue
+            return None
         r = minimize(cost, x0, method="Nelder-Mead", options=dict(maxiter=250, xatol=2e-3, fatol=1e-3))
-        if best is None or r.fun < best.fun:
-            best = r
-    if best is None or best.fun >= 1e6:
-        raise ValueError("err_opt_failed")
-    Kc, Ti, Td = unpack(best.x)
-    return dict(Kc=float(Kc), Ti=float(Ti), Td=float(Td), notes=[("note_scen", dict(ms=Ms_max))])
+        Kc, Ti, Td = unpack(r.x)
+        return dict(fun=float(r.fun), Kc=float(Kc), Ti=float(Ti), Td=float(Td))
+
+    return find
 
 
 def outer_with_inner(code, p, tc_i, th_i):

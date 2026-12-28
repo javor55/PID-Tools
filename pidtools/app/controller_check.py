@@ -18,6 +18,7 @@ from ..controllers import canonical_to_profile, profile_to_canonical, validate_p
 from ..core.controller import Controller, Profile, make_profile, nonlinear_parts, preset_profile
 from ..core.program import ProgramProfile
 from ..core.simulation import pidconl_sim_full
+from .messages import problems, sentence
 
 __all__ = ["CHECKS", "run_check"]
 
@@ -94,7 +95,7 @@ def _res(status, key, args=None, severity="info", **extra):
 
 # ================================================================ kontroly
 def c_translation(X):
-    bad = validate_profile(X["data"])
+    bad = problems(validate_profile(X["data"]))
     if bad:
         return _res("fail", "ctl_m_invalid", dict(problems="; ".join(f"{b['path']} {b['message']}" for b in bad)), "critical")
     prof = X["prof"]
@@ -363,7 +364,7 @@ def run_check(profile, only=None):
         if compile_err is not None and cid != "translation":
             r = _res("fail", "ctl_m_skipped", severity="critical")
         elif compile_err is not None:
-            r = _res("fail", "ctl_m_invalid", dict(problems=str(compile_err)), "critical")
+            r = _res("fail", "ctl_m_invalid", dict(problems=sentence(str(compile_err))), "critical")
         else:
             try:
                 r = fn(X)

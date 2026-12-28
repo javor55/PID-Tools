@@ -2,9 +2,10 @@
 Hromadné akce nad smyčkami projektu (FEATURE-007): identifikace, návrh ladění a převzetí návrhů do Setu 2, plus
 hromadný export sad pro řídicí systém.
 
-Model běhu (viz app.jobs): úloha běží v jiném procesu nad odlehčenými kopiemi smyček (`Workspace.lean`). Z procesu
-úlohy se nic nezapisuje do prostoru; po každé zpracované smyčce proces pošle částečný výsledek (`partial`) a hlavní
-proces ho zapíše do smyčky (`on_partial` v API). Zrušení úlohy tak zachová už hotové smyčky.
+Model běhu (viz app.jobs): úloha běží v jiných procesech nad odlehčenými kopiemi smyček (`Workspace.lean`), smyčky
+současně na volných jádrech (`groups` → `run_group`, TICKET-044). Z procesu úlohy se nic nezapisuje do prostoru; po každé
+zpracované smyčce proces pošle částečný výsledek (`partial`) a hlavní proces ho zapíše do smyčky (`on_partial` v API).
+Zrušení úlohy tak zachová už hotové smyčky.
 
 Návrhy ladění se drží v nastavení smyčky pod klíčem `batch_sug|<kód modelu>` = [Kc, Ti, Td, metoda] (prefix je v
 app.project.STATE_PREFIX, typ a meze hlídá `project.sug_ok`). Klíč nese kód modelu, takže návrh pro jiný model, než
@@ -79,7 +80,7 @@ def plan(proj, loops, action, params):
 
 # ---- zpracování jedné smyčky (v procesu úlohy; vrací (stav, důvod, změna k zapsání do smyčky))
 def _identify(ws, runner, prog):
-    steps = len(ws.get("chosen")) * (2 if ws.id_closed and not ws.inputs_mode else 1)
+    steps = len(ws.get("chosen"))
     before = ws.fit
     out = runner(ws, "identify", steps=steps, progress=prog)
     if ws.fit is before:                      # nový výsledek nevznikl: žádný model se nepodařilo identifikovat
@@ -106,18 +107,45 @@ def _accept(ws):
     return "ok", None, dict(drop=sug_keys(ws), set={k: ws.settings[k] for k in keys})
 
 
+def groups(items, action):
+    """
+    Části úlohy: smyčky, které se počítají, každá zvlášť. Přeskočené a pouhé převzetí návrhů (bez výpočtu) jdou najednou,
+    aby na ně nečekal start dalších procesů.
+    """
+    quick = [it for it in items if it["skip"] is not None or action == "accept"]
+    return ([quick] if quick else []) + [[it] for it in items if not any(it is q for q in quick)]
+
+
+def run_group(action, params, runner, items, progress=None, partial=None):
+    """Část úlohy (app.jobs, `parts=groups(…)`)."""
+    return run(items, action, params, runner, progress, partial)
+
+
+def ordered(rows, order):
+    """Řádky výsledku v pořadí, ve kterém si uživatel smyčky vybral (`order` = indexy smyček)."""
+    return sorted(rows, key=lambda r: order.index(r["loop"]))
+
+
+def note(names, done, running):
+    """Text průběhu: „hotovo / celkem · právě počítané smyčky“; na konci poslední smyčka."""
+    n = len(names)
+    who = running[:2] if running else ([names[-1]] if done >= n else [])
+    more = f" +{len(running) - 2}" if len(running) > 2 else ""
+    return " · ".join([f"{done} / {n}"] + ([", ".join(who) + more] if who else []))
+
+
 def run(items, action, params, runner, progress=None, partial=None):
     """
-    Úloha (app.jobs): smyčky postupně. `runner` = api.tasks.run (metoda prostoru + stav k přenosu). Po každé smyčce
+    Smyčky postupně v jednom procesu. `runner` = app.tasks.run (metoda prostoru + stav k přenosu). Po každé smyčce
     `partial({loop, name, status, reason, delta})`; návratová hodnota = seznam řádků výsledku bez `delta`.
     Chyba jedné smyčky (ValueError, RuntimeError …) ji označí jako error s textem a úloha pokračuje dalšími.
     """
     n = len(items)
     rows = []
     for i, it in enumerate(items):
-        label = f"{i + 1} / {n} · {it['name']}"
+        name = it["name"]
         if progress:
-            progress(i / n, label)
+            progress(i / n, name)
         delta = None
         if it["skip"] is not None:
             status, reason = "skipped", it["skip"]
@@ -125,8 +153,8 @@ def run(items, action, params, runner, progress=None, partial=None):
             ws = it["ws"]
             try:
                 if action == "identify":
-                    status, reason, delta = _identify(ws, runner, lambda f, t="", i=i, label=label:
-                                                      progress((i + f) / n, label) if progress else None)
+                    status, reason, delta = _identify(ws, runner, lambda f, t="", i=i, name=name:
+                                                      progress((i + f) / n, name) if progress else None)
                 elif action == "tune":
                     status, reason, delta = _tune(ws, params)
                 else:
@@ -138,8 +166,6 @@ def run(items, action, params, runner, progress=None, partial=None):
         if partial:
             partial(dict(row, delta=delta))
         rows.append(row)
-    if progress and items:
-        progress(1.0, f"{n} / {n} · {items[-1]['name']}")
     return rows
 
 

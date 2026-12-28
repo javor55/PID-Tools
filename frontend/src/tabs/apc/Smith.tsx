@@ -2,7 +2,7 @@
 // hodnoty pro šablonu a simulace PID (sada 2) vs. Smith na procesu s chybou modelu.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { binary, request } from "../../api/client";
+import { binary, request, errText } from "../../api/client";
 import type { components } from "../../api/schema";
 import { unframe } from "../../api/signals";
 import { NumSetting, SelectSetting } from "../../components/Fields";
@@ -15,6 +15,8 @@ import { useUi } from "../../store";
 import { Bold, type CurveDef, curveSeries, NumInput, num, useApc } from "./common";
 import { Checks } from "./moreCommon";
 import { ACard, Impl, VariantTable } from "./parts";
+import { LoadingSkeleton } from "../../components/QueryState";
+import { RunButton } from "../../components/Waiting";
 
 type SmithInfo = components["schemas"]["SmithInfo"];
 type SmithSim = components["schemas"]["SmithSim"];
@@ -48,8 +50,8 @@ export function SmithSide() {
     setBusy(true); setErr(null);
     try {
       const j = await run("/apc/smith/optimize", undefined, T("sm_m_OPT"));
-      if (j.state !== "done") setErr(j.error ?? j.state);
-    } catch (e) { setErr(String((e as Error).message)); }
+      if (j.state !== "done" && j.state !== "cancelled") setErr(T(j.error ?? "job_lost"));
+    } catch (e) { setErr(T(errText(e))); }
     setBusy(false);
   };
   return (
@@ -64,7 +66,7 @@ export function SmithSide() {
         {inp.method === "manual" && <ManualInputs inp={inp} />}
         {inp.method === "OPT" && (
           <>
-            <button className="btn primary" disabled={busy} data-testid="sm-opt" onClick={() => void optimize()}>{T("ui_sm_optimize")}</button>
+            <RunButton className="btn primary" busy={busy} kind="/apc/smith/optimize" data-testid="sm-opt" onClick={() => void optimize()}>{T("ui_sm_optimize")}</RunButton>
             {err && <div className="err small">{err}</div>}
           </>
         )}
@@ -133,7 +135,7 @@ function KpiTable({ d }: { d: SmithInfo }) {
   const ks = sim.data.kpis;
   const ks2 = ["pid", "smith"] as const;
   return (
-    <VariantTable testid="sm-kpis" cols={ks2.map((k) => ({ key: k, label: T("sm_" + k) }))} rows={[
+    <VariantTable testid="sm-kpis" cols={ks2.map((k) => ({ key: k, label: T("sm_" + k, { set: d.ctrl_set }) }))} rows={[
       { key: "iae_sp", label: T("iae_sp"), best: "min", values: ks2.map((k) => ks[k]?.iae_sp) },
       { key: "iae_load", label: T("iae_load"), best: "min", values: ks2.map((k) => ks[k]?.iae_load) }]} />
   );
@@ -145,7 +147,7 @@ export function SmithMain() {
   const st = useSettings().data ?? {};
   const q = useApc<SmithInfo>("smith", "/apc/smith");
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
-  if (!q.data) return <div className="card muted">{q.isError ? T("need_model") : "…"}</div>;
+  if (!q.data) return <div className="card muted">{q.isError ? T("need_model") : <LoadingSkeleton />}</div>;
   const d = q.data;
   return (
     <div className="stack">

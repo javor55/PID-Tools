@@ -1,9 +1,10 @@
 // Ladění podle profilu regulátoru smyčky (E8-B): karta Regulátor smyčky (výběr z knihovny, odkaz do knihovny, nastavení
 // bloku generované z parametrů profilu), Proces a ventil v simulaci, tabulka robustnosti, upozornění ladění, τc
 // a Export pro řídicí systém (PCS 7 / TIA / DeltaV / CSV).
+import { ctlName } from "../settings/ctlHelpers";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { bytes, request } from "../api/client";
+import { bytes, request, errText } from "../api/client";
 import type { components } from "../api/schema";
 import { CheckSetting, NumSetting, SelectSetting } from "../components/Fields";
 import { CopyTableButton } from "../components/Card";
@@ -87,10 +88,10 @@ export function ControllerCard({ info }: { info: TuningInfo }) {
       <div className="tn-ctl" data-testid="loop-ctrl">
         <label className="trow" title={T("tun_ui_ctrl_pick_help")}><span>{T("tun_ui_ctrl_pick")}</span>
           <select value={c.id} data-testid="ctrl-select" aria-label={T("tun_ui_ctrl_pick")} onChange={(e) => void change(e.target.value)}>
-            {!opts.some((o) => o.id === c.id) && <option value={c.id}>{c.vendor} · {c.name}</option>}
-            {opts.map((o) => <option key={o.id} value={o.id}>{o.vendor} · {o.name}{o.verified ? "" : " ⚠"}</option>)}
+            {!opts.some((o) => o.id === c.id) && <option value={c.id}>{ctlName(T, c.vendor)} · {ctlName(T, c.name)}</option>}
+            {opts.map((o) => <option key={o.id} value={o.id}>{ctlName(T, o.vendor)} · {ctlName(T, o.name)}{o.verified ? "" : " ⚠"}</option>)}
           </select></label>
-        <div className="tn-note" data-testid="ctrl-name">{c.vendor} · {c.block} · {T("tun_ui_ctrl_" + c.tag)} ·{" "}
+        <div className="tn-note" data-testid="ctrl-name">{ctlName(T, c.vendor)} · {ctlName(T, c.block)} · {T("tun_ui_ctrl_" + c.tag)} ·{" "}
           <b className={c.verified ? "tn-ok" : "tn-faint"}>{c.verified ? T("tun_ui_ctrl_verified") : T("tun_ui_ctrl_unverified")}</b>{" "}
           <button type="button" className="link" data-testid="ctrl-open-lib" title={T("tun_ui_ctrl_open_help")}
             onClick={() => openControllerLibrary(c.id)}>{T("tun_ui_ctrl_open")}</button></div>
@@ -245,7 +246,7 @@ export function ExportBox({ formats }: { formats: string[] }) {
       a.click();
       URL.revokeObjectURL(a.href);
       setErr(null);
-    } catch (e) { setErr(String((e as Error).message)); }
+    } catch (e) { setErr(T(errText(e))); }
   };
   return (
     <div className="tn-export">

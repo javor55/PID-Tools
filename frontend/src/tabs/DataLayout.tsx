@@ -1,7 +1,7 @@
 // Panel záložky Data: stav čtení souboru, ruční nastavení čtení (rozložení, sloupce času / tagu / hodnoty, formát a jednotka
 // času, perioda řádku) a obsah karty „Jednotky a rozsahy“ (klíče nastavení jako v desktopu a Streamlitu).
 import { useRef, useState } from "react";
-import { ApiError } from "../api/client";
+import { errText } from "../api/client";
 import type { components } from "../api/schema";
 import { Seg } from "../components/Ui";
 import { usePatchSettings, useSettings, useWs, useWsMutation, useWsQuery } from "../data";
@@ -79,7 +79,7 @@ export function ManualRead() {
     sent.current = { f: ws.fname, body };
     try { await put.mutateAsync(body); } catch (e) {
       sent.current = null;                                   // server nechal předchozí čtení
-      setErr(e instanceof ApiError ? T(e.message) : String(e));
+      setErr(T(errText(e)));
     }
   };
   const open = L.layout !== "wide" || L.time_note === "rows_auto" || L.time_fmt !== "auto" || L.unit !== "s";

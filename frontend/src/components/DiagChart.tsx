@@ -63,7 +63,7 @@ function Chart({ ws, win, grid, raw, units, layout, onWins, onLayout }: DiagChar
     const Tend = pv.last;
     const tx = (c: string) => readable(c, pal.card, 4.5);     // text štítků úseků: kontrast ≥ 4,5 : 1 proti pozadí štítku
     const spans: ViewerSpans = {
-      mode: "ab", step: ws.Ts ?? 1, unit: timeUnit(Tend), inputs: [], excl: [],
+      mode: "ab", step: ws.Ts_src ?? 1, unit: timeUnit(Tend), inputs: [], excl: [],
       ab: { a: win.a, b: win.cmp ? win.b : null, ca: pal.segA, cb: pal.segB, ta: tx(pal.segA), tb: tx(pal.segB), bg: pal.card,
         la: T("seg_a"), lb: T("seg_b") },
       txt: Object.fromEntries(SPAN_TXT.map((k) => [k, T("mw_" + k)])),
@@ -84,7 +84,7 @@ function Chart({ ws, win, grid, raw, units, layout, onWins, onLayout }: DiagChar
     onLayout,
     onWins: (w) => { const o = w as DiagWinsOut; if (o.ab) onWins(o.ab.a, o.ab.b); },
   });
-  return <div ref={box} className="viewer-host" data-testid="diag-trend" aria-busy={!data} />;
+  return <div ref={box} className={data ? "viewer-host" : "viewer-host is-busy"} data-testid="diag-trend" aria-busy={!data} />;
 }
 
 /** Záznam s úseky A / B: stavy načítání, prázdno a chyba jako v ostatních pohledech (QueryState). */

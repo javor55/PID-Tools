@@ -1,22 +1,25 @@
 // Panel záložky Model podle návrhu: hlavní tlačítko Identifikovat model, data pro identifikaci, Struktura modelu,
 // karta každého přenosu (typ, parametry s „Identif.“, směr účinku, původní hodnoty, FIT), další nastavení
 // (modely, neměřené poruchy, stikce), vyřazení dat a ověření modelu. Každý blok je SideCard.
+import { ctlName } from "../settings/ctlHelpers";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { binary, request } from "../api/client";
+import { binary, request, errText } from "../api/client";
 import type { components } from "../api/schema";
 import { series, unframe } from "../api/signals";
+import { IdStepWarn } from "../components/IdStepWarn";
 import { paramLabel, SetInput } from "../components/SetInput";
 import { toastError } from "../components/Toasts";
 import { Help, PrimaryAction, SideCard, Seg } from "../components/Ui";
 import { type LoopMode, useObjectEdit, usePatchSettings, useSettings, useWs, useWsKey, useWsQuery } from "../data";
-import { useDec, useT } from "../i18n";
+import { N, useDec, useT } from "../i18n";
 import { dur } from "../lib/format";
 import { useJobRunner } from "../jobs";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUi } from "../store";
 import "../styles/model.css";
 import { DIST_CHOICES, DIST_STYLE, FAMILY, MODELS, MV_STYLE, mean, windowFits } from "./modelConst";
+import { JobButton, useJob } from "../components/Waiting";
 
 type ModelState = components["schemas"]["ModelState"];
 type ModelRes = components["schemas"]["ModelRes"];
@@ -64,7 +67,7 @@ function ParamRow({ label, edKey, fxKey, value, unit, help, signed }: { label: s
         onBlur={() => { if (v !== null && v !== "" && Number.isFinite(+v)) void patch({ [edKey]: +v }); setV(null); }}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
       <span className="mp-unit">{unit}</span>
-      <input type="checkbox" checked={!st[fxKey]} aria-label={`Identif. ${label}`} title={T("h_ms_identif")} data-testid={`fx-${fxKey}`}
+      <input type="checkbox" checked={!st[fxKey]} aria-label={`${T("ms_identif")}: ${label}`} title={T("h_ms_identif")} data-testid={`fx-${fxKey}`}
         onChange={(e) => void patch({ [fxKey]: !e.target.checked })} />
     </>
   );
@@ -91,7 +94,6 @@ function TransferCard({ open, k, name, col, j, model, r, win, fit, src, color, m
   const T = useT();
   const wid = useUi((s) => s.wid);
   const qc = useQueryClient();
-  const run = useJobRunner();
   const patch = usePatchSettings();
   const st = useSettings().data ?? {};
   const isMv = j < 0;
@@ -130,7 +132,7 @@ function TransferCard({ open, k, name, col, j, model, r, win, fit, src, color, m
         onChange={(e) => void select(resolve(e.target.value) ?? "", e.target.value)}>
         {opts.map((o) => <option key={o} value={o}>
           {o === "pv" ? T("ms_type_pv", { m: mn(famBest) }) : o === "auto" ? T("ms_type_auto", { m: mn(best) })
-            : `${mn(o)} · FIT ${(modelFits[o] ?? NaN).toFixed(1)} %`}</option>)}
+            : `${mn(o)} · FIT ${N((modelFits[o] ?? NaN).toFixed(1))} %`}</option>)}
       </select>);
   } else if (isMv) {
     const kinds = ["pv", "auto", "self", "integ"];
@@ -149,7 +151,7 @@ function TransferCard({ open, k, name, col, j, model, r, win, fit, src, color, m
     if (d && !ids.includes(d.struct)) ids.unshift(d.struct);
     typeSel = d && (
       <select value={d.struct} data-testid={`dsel-${j}`} aria-label={T("ms_type")} onChange={(e) => void setDist(e.target.value)}>
-        {ids.map((c) => <option key={c} value={c}>{mn(c)}{fitOf.has(c) ? ` · FIT ${fitOf.get(c)!.toFixed(1)} %` : ""}
+        {ids.map((c) => <option key={c} value={c}>{mn(c)}{fitOf.has(c) ? ` · FIT ${N(fitOf.get(c)!.toFixed(1))} %` : ""}
           {c === d.ident ? ` · ${T("ms_dist_ident")}` : ""}</option>)}
       </select>);
   } else {
@@ -208,8 +210,8 @@ function TransferCard({ open, k, name, col, j, model, r, win, fit, src, color, m
         </div>
         {has && r && (
           <div className="mbtns">
-            <button className="btn" data-testid={first ? "refit" : `refit${suffix}`} title={T("h_refit")}
-              onClick={() => void run("/model/refit", { code: r.code }, T("refit"))}>{T("refit")}</button>
+            <JobButton kind="/model/refit" body={{ code: r.code }} label={T("refit")} data-testid={first ? "refit" : `refit${suffix}`}
+              title={T("h_refit")}>{T("refit")}</JobButton>
             <button className="btn" data-testid={first ? "reset" : `reset${suffix}`} title={T("h_ms_reset")}
               onClick={() => void reset()}>{T("ms_reset")}</button>
           </div>
@@ -265,7 +267,7 @@ function ExclRow({ n, on, lo, hi, set }: { n: string; on: boolean; lo: number; h
       <input className="num" type="number" step="any" value={b ?? +hi.toPrecision(5)} aria-label={`${n} max`} title={T("excl_intro")}
         onChange={(e) => setB(e.target.value)} onBlur={() => { commit(b, 2); setB(null); }}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-      <input type="checkbox" checked={on} aria-label={`${n} ${on ? "on" : "off"}`} title={T("excl_intro")} onChange={(e) => set(n, 0, e.target.checked)} />
+      <input type="checkbox" checked={on} aria-label={`${T("excl_on")}: ${n}`} title={T("excl_intro")} onChange={(e) => set(n, 0, e.target.checked)} />
     </>
   );
 }
@@ -286,13 +288,13 @@ function RecordSetBox({ onChange }: { onChange: () => Promise<void> }) {
     try {
       await edit<RecordSet>(rkey, (s) => ({ ...s, set: { ...s.set, placeholder: false, values: { ...s.set.values, [key]: x } } }),
         (s) => request<RecordSet>("PUT", `/workspaces/${wid}/tuning/record-set`, { values: s.set.values }));
-    } catch (e) { setErr(String((e as Error).message)); }
+    } catch (e) { setErr(T(errText(e))); }
     await onChange();
   };
   return (
     <div className="rec-set" data-testid="record-set">
       <div className="rec-set-h"><b>{T("idm_rec_title")}</b><Help text={T("idm_rec_h")} /></div>
-      <div className="small muted" data-testid="record-set-ctl">{r.controller.vendor ? `${r.controller.vendor} · ` : ""}{r.controller.name}</div>
+      <div className="small muted" data-testid="record-set-ctl">{r.controller.vendor ? `${ctlName(T, r.controller.vendor)} · ` : ""}{ctlName(T, r.controller.name)}</div>
       <div className="rec-set-grid">
         {r.tuning_params.map((q) => (
           <label key={q.key} className="field"><span>{paramLabel(q)}</span>
@@ -395,10 +397,26 @@ function Validation({ model }: { model?: ModelState }) {
     <SideCard title={T("ms_val")} help={T("ms_val_intro")} testid="side-validation">
       <div className="mval">
         {(f ?? [[T("ms_val_all"), null], [T("ms_val_mv"), null], [T("ms_val_dv"), null]] as [string, number | null][]).map(([l, v]) => (
-          <div key={l} className="mval-row"><span>{l}</span><span className="mono">FIT {v === null ? "–" : v.toFixed(1) + " %"}</span></div>))}
+          <div key={l} className="mval-row"><span>{l}</span><span className="mono">FIT {v === null ? "–" : N(v.toFixed(1)) + " %"}</span></div>))}
       </div>
       <button type="button" className="btn" disabled={!ok} data-testid="use-model" onClick={() => setTab("tuning")}>{T("ms_use")}</button>
     </SideCard>
+  );
+}
+
+/** Průběh identifikace: hotové modely s FIT, ostatní tlumeně. Po dokončení zmizí – vše je pak v tabulce modelů. */
+function IdentProgress({ codes, parts }: { codes: string[]; parts: components["schemas"]["JobPart"][] }) {
+  const T = useT();
+  const dec = useDec();
+  const by = new Map(parts.map((p) => [p.name, p.value]));
+  return (
+    <div className="ms-parts small" role="status" aria-busy="true" aria-label={T("id_parts")} data-testid="ident-parts">
+      {codes.map((c) => {
+        const v = by.get(c);
+        return <span key={c} className={v === undefined ? "muted" : "mono"} data-done={v === undefined ? undefined : ""}>
+          {c}{v === undefined ? "" : v === null ? " –" : ` ${v.toFixed(1).replace(".", dec)} %`}</span>;
+      })}
+    </div>
   );
 }
 
@@ -419,6 +437,7 @@ export function ModelSide() {
   const idKey = ident ? "-open" : "-closed";
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const job = useJob("/identify");               // modely hotové během výpočtu (i po návratu na záložku)
   if (!ws?.has_data) return null;
   const chosen = (st.chosen as string[] | undefined) ?? [...MODELS];
   const idMode = (st.id_mode as string) ?? "auto";
@@ -430,8 +449,10 @@ export function ModelSide() {
 
   const identify = async () => {
     setBusy(true); setErr(null);
-    const j = await run("/identify", undefined, T("ms_identif"));
-    if (j.state !== "done") setErr(j.error ?? j.state);
+    try {
+      const j = await run("/identify", undefined, T("ui_model_run"));
+      if (j.state !== "done" && j.state !== "cancelled") setErr(T(j.error ?? "job_lost"));
+    } catch (e) { setErr(T(errText(e))); }
     setBusy(false);
   };
   const setMode = async (index: number, mode: string) => {
@@ -444,7 +465,7 @@ export function ModelSide() {
   const modelFits: Record<string, number> = {};
   model?.results.forEach((x) => { const v = x.fit_live ?? x.fit; if (v != null) modelFits[x.code] = v; });
   const perInput = win && sel?.method === "win" && windows.data
-    ? windowFits(windows.data.wins, sel.window_fits, ws.Ts ?? 1) : null;
+    ? windowFits(windows.data.wins, sel.window_fits, ws.Ts_src ?? 1) : null;
   const fitOfInput = (name: string): number | null => (perInput ? mean(perInput[name] ?? []) : name === "MV" ? (sel ? (sel.fit_live ?? sel.fit ?? null) : null) : null);
   const srcOf = (name: string) => {
     const w = windows.data?.wins?.[name] ?? [];
@@ -459,9 +480,11 @@ export function ModelSide() {
   return (
     <>
       <div className="side-primary">
-        <PrimaryAction onClick={() => void identify()} disabled={busy || chosen.length === 0} testid="identify">
+        <PrimaryAction onClick={() => void identify()} busy={busy} kind="/identify" disabled={chosen.length === 0} testid="identify">
           {T("ui_model_run")}</PrimaryAction>
         <div className="small muted">{T("ms_fit_note")}</div>
+        <IdStepWarn />
+        {job && <IdentProgress codes={chosen} parts={job.parts ?? []} />}
         {err && <div className="err small" role="alert">{err}</div>}
       </div>
 

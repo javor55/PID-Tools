@@ -1,8 +1,8 @@
 """Identifikace modelů z dat, hodnocení modelu a nejistota parametrů."""
 import numpy as np
 
-from .models import (MODELS, dist_setup, dist_starts, dist_struct, n_free, model_dev, order_dists, pd_z, predict, predict_full,
-                     stiction_valve, high_pass, spline_projector)
+from .models import (MODELS, SimMemo, dist_setup, dist_starts, dist_struct, n_free, model_dev, order_dists, pd_z, predict,
+                     predict_full, stiction_valve, high_pass, spline_projector)
 from .util import acf as _acf
 
 
@@ -202,11 +202,12 @@ def fit_model(code, t, pv, mv, h, dists=(), theta_max=None, n_grid=20, fixed=Non
         """Rezidua na každém k-tém vzorku (k > 1: rychlé hledání θ na mřížce, k = 1: plná data)."""
         t_, y_, du_, dD_, tr_k = t[::k], y[::k], du[::k], [d[::k] for d in dD], tr_[::k]
         proj_ = proj if k == 1 or proj is None else spline_projector(t_, Th)
+        memo = SimMemo(len(t_))
 
         def resid(z):
             p = [float(v) for v in z[:nf + 1]]
             pdl = _pdl_z(z, nf + 1 + nb, nd, dkind)
-            r = y_ - model_dev(code, p, pdl, t_, du_, dD_, h * k)
+            r = y_ - model_dev(code, p, pdl, t_, du_, dD_, h * k, memo)
             if nb:
                 r = r - z[nf + 1] - (z[nf + 2] * tr_k if nb == 2 else 0.0)
             if proj_ is not None:

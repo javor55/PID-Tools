@@ -1,4 +1,5 @@
 // Sloupcový graf korelací (ACF / CCF reziduí) s mezemi ±bound; sloupce mimo mez jsou červeně (jako na desktopu).
+import { N } from "../i18n";
 export function BarChart({ lags, values, bound, xLabel, testid, height = 180, title }: {
   lags: number[]; values: number[]; bound: number; xLabel?: string; testid?: string; height?: number; title?: string;   // title = přístupný název grafu (výchozí: popisek osy x)
 }) {
@@ -14,8 +15,8 @@ export function BarChart({ lags, values, bound, xLabel, testid, height = 180, ti
     <figure className="chart" data-testid={testid} data-n={values.length} data-bound={bound}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={title ?? xLabel}>
         {[-lim, -lim / 2, 0, lim / 2, lim].map((v) => <g key={v}><line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} className="grid" />
-          <text x={L - 4} y={sy(v) + 3} textAnchor="end">{+v.toPrecision(2)}</text></g>)}
-        {xt.map((v) => <text key={v} x={sx(v)} y={H - B + 14} textAnchor="middle">{+v.toPrecision(3)}</text>)}
+          <text x={L - 4} y={sy(v) + 3} textAnchor="end">{N(+v.toPrecision(2))}</text></g>)}
+        {xt.map((v) => <text key={v} x={sx(v)} y={H - B + 14} textAnchor="middle">{N(+v.toPrecision(3))}</text>)}
         {values.map((v, i) => (
           <rect key={i} data-bad={Math.abs(v) > bound ? 1 : 0} x={sx(lags[i]) - bw / 2} width={bw}
             y={Math.min(sy(0), sy(v))} height={Math.abs(sy(v) - sy(0))} fill={Math.abs(v) > bound ? "#dc2626" : "#1f5fa8"} />))}

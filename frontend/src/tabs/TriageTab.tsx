@@ -8,12 +8,13 @@ import type { components } from "../api/schema";
 import { Card } from "../components/Card";
 import { LabelHelp, PrimaryAction, SideCard } from "../components/Ui";
 import { useWs, useWsQuery } from "../data";
-import { useT } from "../i18n";
+import { N, useT } from "../i18n";
 import { useJobRunner } from "../jobs";
 import { useUi } from "../store";
 import { LoopsMain, LoopsSide } from "./LoopsTab";
 import "../styles/tri.css";
 import { rowPick } from "../lib/a11y";
+import { toastError } from "../components/Toasts";
 
 export type TriageResult = components["schemas"]["TriageResult"];
 type Row = components["schemas"]["TriageLoop"];
@@ -23,7 +24,7 @@ type Thresholds = components["schemas"]["Thresholds"];
 export const VERDICTS = ["valve", "cascade", "foreign", "nonlinear", "tune", "low_auto", "ok"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
-const num = (x: unknown, n = 2) => (typeof x === "number" && Number.isFinite(x) ? String(+x.toPrecision(n)) : "–");
+const num = (x: unknown, n = 2) => (typeof x === "number" && Number.isFinite(x) ? N(+x.toPrecision(n)) : "–");
 const met = (r: Row, k: string) => (r.metrics as Record<string, unknown>)[k];
 
 /** Poslední výsledek triáže (prázdný, dokud neběžela). */
@@ -218,11 +219,11 @@ export function TriageSide() {
   const res = useTriage().data;
   const [busy, setBusy] = useState(false);
   if (!ws?.has_data) return null;
-  const go = async () => { setBusy(true); try { await run("/triage", undefined, T("tri_running")); } finally { setBusy(false); } };
+  const go = async () => { setBusy(true); try { await run("/triage", undefined, T("tri_run")); } catch (e) { toastError(e); } finally { setBusy(false); } };
   return (
     <>
-      <PrimaryAction onClick={() => void go()} disabled={busy} testid="tri-run" title={T("tri_h_run")}>
-        {busy ? T("tri_running") : T(res?.ready ? "tri_rerun" : "tri_run")}
+      <PrimaryAction onClick={() => void go()} busy={busy} kind="/triage" wait={T("tri_running")} testid="tri-run" title={T("tri_h_run")}>
+        {T(res?.ready ? "tri_rerun" : "tri_run")}
       </PrimaryAction>
       <ThresholdCard />
       <LoopsSide />

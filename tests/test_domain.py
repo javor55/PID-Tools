@@ -139,8 +139,10 @@ def test_grid_errors_and_overlap():
 
 def test_grid_large_record_is_coarsened():
     t = np.arange(0, 100000.0)
-    g = tgm.common_grid([(t, t)])
-    assert len(g.t) <= tgm.MAX_POINTS + 1 and g.Ts > 1.0
+    assert tgm.common_grid([(t, t)] * 4).Ts == 1.0           # do mezí tabulky zůstane krok dat (TICKET-041)
+    g = tgm.common_grid([(t, t)] * 60)
+    assert tgm.max_points(60) == 50000 and len(g.t) == 50001 and g.Ts == pytest.approx(2.0, rel=1e-4)
+    assert tgm.max_points(1) == 1_000_000 and tgm.max_points(1000) == 30000
 
 
 # ---- návrh smyček

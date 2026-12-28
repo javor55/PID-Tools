@@ -2,13 +2,13 @@
 // souboru (audit: pořadí podle problémů, společné oscilace, detail); panel: smyčky přehledu, okno a spuštění analýzy.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { request } from "../api/client";
+import { request, errText } from "../api/client";
 import type { components } from "../api/schema";
 import { Card } from "../components/Card";
 import { LineChart } from "../components/LineChart";
 import { Md, PrimaryAction, SideCard, Seg } from "../components/Ui";
 import { useWs, useWsQuery } from "../data";
-import { useT } from "../i18n";
+import { N, useT } from "../i18n";
 import { Bold } from "./apc/common";
 import { useUi } from "../store";
 import "../styles/loops.css";
@@ -22,7 +22,7 @@ type AuditResult = components["schemas"]["AuditResult"];
 type Problem = components["schemas"]["AuditProblem"];
 
 const NONE = "—";
-const g = (x: unknown, n: number) => (typeof x === "number" && Number.isFinite(x) ? String(+x.toPrecision(n)) : "—");
+const g = (x: unknown, n: number) => (typeof x === "number" && Number.isFinite(x) ? N(+x.toPrecision(n)) : "—");
 
 /** Stav smyčky jako štítky: problémy přehledu (závažné ×, ostatní !), jinak „bez nalezeného problému“; neúspěch výpočtu. */
 function useProblems() {
@@ -146,10 +146,10 @@ function AuditResults() {
                   <td className="ltags">{problems(r.ok, r.err, r.problems)}</td>
                   <td className="r mono">{r.ok ? g(k.std_e, 4) : ""}</td><td className="r mono">{r.ok ? g(k.iae_h, 4) : ""}</td>
                   <td className="r mono">{r.ok ? g(k.travel_h, 4) : ""}</td><td className="r mono">{r.ok ? g(k.rev_h, 3) : ""}</td>
-                  <td className="r mono">{r.ok ? Number(k.at_lim).toFixed(1) : ""}</td><td className="r mono">{r.ok ? Number(k.frozen).toFixed(1) : ""}</td>
+                  <td className="r mono">{r.ok ? N(Number(k.at_lim).toFixed(1)) : ""}</td><td className="r mono">{r.ok ? N(Number(k.frozen).toFixed(1)) : ""}</td>
                   <td className="r mono">{r.ok && k.period ? Number(k.period).toFixed(0) : r.ok ? "—" : ""}</td>
                   <td>{r.ok && k.stic ? T("stic_short_" + String(k.stic)) : r.ok ? "—" : ""}</td>
-                  <td className="r mono">{r.ok ? (k.harris === null ? "—" : Number(k.harris).toFixed(2)) : ""}</td>
+                  <td className="r mono">{r.ok ? (k.harris === null ? "—" : N(Number(k.harris).toFixed(2))) : ""}</td>
                 </tr>);
             })}</tbody>
           </table>
@@ -211,7 +211,7 @@ export function LoopsSide() {
       const res = await request<components["schemas"]["Audit"]>("POST", `/workspaces/${wid}/audit/analyse`, body);
       setAudit({ wid: wid!, res });
       await qc.invalidateQueries({ queryKey: ["ws", wid] });
-    } catch (e) { setErr(String((e as Error).message)); }
+    } catch (e) { setErr(T(errText(e))); }
     setBusy(false);
   };
   return (
@@ -224,7 +224,7 @@ export function LoopsSide() {
         <label className="field" title={T("h_au_window")}><span>{T("dk_to")}</span>
           <input type="number" value={b ?? String(dur)} disabled={whole} data-testid="audit-b" onChange={(e) => setB(e.target.value)} /></label>
       </SideCard>
-      <PrimaryAction disabled={busy} onClick={() => void run()} testid="audit-run" title={T("au_project_h")}>{T("au_run")}</PrimaryAction>
+      <PrimaryAction busy={busy} onClick={() => void run()} testid="audit-run" title={T("au_project_h")}>{T("au_run")}</PrimaryAction>
       {err && <div className="err small" role="alert">{err}</div>}
       <SideCard title={T("au_sec_help")} defaultOpen={false} testid="audit-side-help"><Md text={T("au_help")} /></SideCard>
     </>

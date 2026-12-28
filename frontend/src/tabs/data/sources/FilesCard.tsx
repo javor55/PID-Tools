@@ -1,11 +1,12 @@
 // Data › Zdroje a smyčky: karta „Soubory“ – tabulka zdrojů (formát, sloupce, perioda, rozsah, časové pásmo a posun, odebrání),
 // přidání souboru (výběr i přetažení), úprava čtení, a pod ní časové pokrytí souborů se společnou mřížkou.
 import { useRef, useState } from "react";
-import { request } from "../../../api/client";
+import { request, errText } from "../../../api/client";
 import { Card } from "../../../components/Card";
+import { IdStepWarn } from "../../../components/IdStepWarn";
 import { UploadProgress } from "../../../components/UploadProgress";
 import { LabelHelp, Seg } from "../../../components/Ui";
-import { useT } from "../../../i18n";
+import { useDec, useT } from "../../../i18n";
 import { useUi } from "../../../store";
 import { useUploads } from "../../../upload";
 import { fmtDuration } from "../../../components/Header";
@@ -13,7 +14,7 @@ import { useObjectEdit, useWs } from "../../../data";
 import { ManualRead, ReadStatus } from "../../DataLayout";
 import { OpcButton } from "../../OpcDialog";
 import { Commit, parse } from "./Commit";
-import { errText, type Sources, type SourcePatch, useAct, useAddSource } from "./api";
+import { type Sources, type SourcePatch, useAct, useAddSource } from "./api";
 import { fmtClock, fmtDur, fmtPeriod, fmtRange, hoursToSec, secToHours, type SourceInfo, stripExt, ticks, timeline, type GridMode } from "./geometry";
 
 const ACCEPT = ".csv,.txt,.xlsx,.xls";
@@ -105,7 +106,7 @@ function Coverage({ data }: { data: Sources }) {
     try {
       await edit<Sources>(["ws", wid, "sources"], (s) => ({ ...s, time_grid: { ...s.time_grid, ...b } }),
         async (s) => { await request("PUT", `/workspaces/${wid}/time-grid`, s.time_grid); });   // odpověď je jen mřížka
-    } catch (e) { setErr(errText(e)); }
+    } catch (e) { setErr(T(errText(e))); }
   };
   const manual = g.period != null;
   const dates = !!tl && tl.hi - tl.lo > 86400;
@@ -166,11 +167,15 @@ function ActiveData() {
   const T = useT();
   const lang = useUi((s) => s.lang);
   const ws = useWs().data;
+  const dec = useDec();
   if (!ws?.has_data) return null;
+  const num = (x?: number | null) => String(+(x ?? 0).toPrecision(3)).replace(".", dec);
   return (
     <div className="src-active small" data-testid="data-info">
       <span className="muted">{T("src_ui_active_data")}</span> <b>{ws.fname}</b>{" · "}
-      {T("ui_data_samples", { n: (ws.n ?? 0).toLocaleString(lang), ts: +(ws.Ts ?? 0).toPrecision(3), d: fmtDuration(ws.duration, lang) })}
+      {T("ui_data_samples", { n: ws.n_src.toLocaleString(lang), ts: num(ws.Ts_src), d: fmtDuration(ws.duration, lang) })}
+      {ws.n_src > ws.n && <span className="muted" data-testid="data-thin">{" · "}{T("ui_data_thin", { ts: num(ws.Ts) })}</span>}
+      <IdStepWarn />
       <ReadStatus />
       <ManualRead />
     </div>
@@ -193,18 +198,18 @@ export function FilesCard({ data }: { data: Sources | undefined }) {
   const upload = async (files: FileList | File[] | null | undefined) => {
     setErr(null);
     for (const f of Array.from(files ?? [])) {
-      try { await add.mutateAsync(f); } catch (e) { setErr(`${f.name}: ${errText(e)}`); }
+      try { await add.mutateAsync(f); } catch (e) { setErr(`${f.name}: ${T(errText(e))}`); }
     }
   };
   const patch = async (id: string, b: SourcePatch) => {
     setErr(null);
-    try { await act("PATCH", `/sources/${id}`, b); } catch (e) { setErr(errText(e)); }
+    try { await act("PATCH", `/sources/${id}`, b); } catch (e) { setErr(T(errText(e))); }
   };
   const remove = async (id: string) => {
     setErr(null);
-    try { await act("DELETE", `/sources/${id}`); } catch (e) { setErr(errText(e)); }
+    try { await act("DELETE", `/sources/${id}`); } catch (e) { setErr(T(errText(e))); }
   };
-  const demo = async () => { setErr(null); try { await act("POST", "/data/demo"); } catch (e) { setErr(errText(e)); } };
+  const demo = async () => { setErr(null); try { await act("POST", "/data/demo"); } catch (e) { setErr(T(errText(e))); } };
   const isFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
 
   return (

@@ -1,5 +1,6 @@
 // APC › Kaskáda: model vnitřní smyčky (jiná smyčka projektu / ručně / z dat), ladění vnitřní a vnější smyčky (klíče cas_*),
 // oddělení rychlostí, hodnoty pro šablonu CascadeControl a simulace kaskády. Aktivní smyčka je vnější.
+import { errText } from "../../api/client";
 import { useState } from "react";
 import type { components } from "../../api/schema";
 import { NumSetting, SelectSetting } from "../../components/Fields";
@@ -10,6 +11,8 @@ import { useT } from "../../i18n";
 import { useJobRunner } from "../../jobs";
 import { type CurveDef, curveSeries, NumInput, num, useApc } from "./common";
 import { ACard, Checks, Impl, LoopSelect, PairError, PidRow, qs, usePair, usePost, useSim } from "./parts";
+import { LoadingSkeleton } from "../../components/QueryState";
+import { RunButton } from "../../components/Waiting";
 
 type CascadeInfo = components["schemas"]["CascadeInfo"];
 type ModelOut = components["schemas"]["ModelOut"];
@@ -56,8 +59,8 @@ function DataInputs({ inp }: { inp: CascadeInfo["inputs"] }) {
     setBusy(true); setErr(null);
     try {
       const j = await run("/apc/cascade/fit", { ipv: ipvSel, imv: imv ?? sigs[1] ?? sigs[0], ilo: lo ?? dLo, ihi: hi ?? dHi }, T("cas_fit"));
-      if (j.state !== "done") setErr(j.error ?? j.state);
-    } catch (e) { setErr(String((e as Error).message)); }
+      if (j.state !== "done" && j.state !== "cancelled") setErr(T(j.error ?? "job_lost"));
+    } catch (e) { setErr(T(errText(e))); }
     setBusy(false);
   };
   const sel = (label: string, v: string | undefined, def: string, set: (x: string) => void, testid: string, title?: string) => (
@@ -70,7 +73,7 @@ function DataInputs({ inp }: { inp: CascadeInfo["inputs"] }) {
       {sel(T("cas_imv"), imv, sigs[1] ?? sigs[0], setImv, "cas-imv", T("h_cas_imv"))}
       <label className="field" title={T("apc_ui_irange_data")}><span>{T("cas_ilo")}</span><NumInput value={lo ?? dLo} testid="cas-ilo" onCommit={setLo} /></label>
       <label className="field" title={T("apc_ui_irange_data")}><span>{T("cas_ihi")}</span><NumInput value={hi ?? dHi} testid="cas-ihi" onCommit={setHi} /></label>
-      <button className="btn primary" disabled={busy || !sigs.length} data-testid="cas-fit" onClick={() => void fit()}>{T("cas_fit")}</button>
+      <RunButton className="btn primary" busy={busy} kind="/apc/cascade/fit" disabled={!sigs.length} data-testid="cas-fit" onClick={() => void fit()}>{T("cas_fit")}</RunButton>
       {err && <div className="err small">{err}</div>}
     </>
   );
@@ -185,7 +188,7 @@ export function CascadeMain() {
   const { loop, q } = useCascade();
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
   if (q.isError) return <PairError err={q.error} loop={loop} />;
-  if (!q.data) return <div className="card muted">…</div>;
+  if (!q.data) return <div className="card"><LoadingSkeleton /></div>;
   const d = q.data;
   const nm = d.inputs.loops.find((l) => l.index === d.inputs.loop)?.name ?? "";
   return (

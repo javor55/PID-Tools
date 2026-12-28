@@ -176,9 +176,9 @@
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
   function Profile(data) {
-    if (!data || data.format !== "pidctrl") throw new Error("není profil regulátoru (chybí format = 'pidctrl')");
-    if (!(data.version >= 1)) throw new Error("profil regulátoru nemá platnou verzi");
-    if (data.version > 1) throw new Error("profil verze " + data.version + " je novější než podporovaná 1");
+    if (!data || data.format !== "pidctrl") throw new Error("not a controller profile (missing format = 'pidctrl')");
+    if (!(data.version >= 1)) throw new Error("the controller profile has no valid version");
+    if (data.version > 1) throw new Error("profile version " + data.version + " is newer than the supported 1");
     var st = data.structure, d = st.d || {};
     this.data = data; this.id = data.id;
     this.form = st.form || "ideal";
@@ -226,7 +226,7 @@
         v = ctrl[p.alias.key] ? p.alias["true"] : p.alias["false"];
       if (v === undefined || v === null) {
         if (p.nullable && has(ctrl, p.key)) { out[p.role] = null; return; }
-        if (p.required) throw new Error("chybí parametr " + p.key);
+        if (p.required) throw new Error("missing parameter " + p.key);
         v = p.def;
       }
       out[p.role] = p.range ? Math.min(Math.max(v, p.range[0]), p.range[1]) : v;
@@ -451,14 +451,14 @@
           case "and": return function (V, H, dt) { return (a(V, H, dt) !== 0 && b(V, H, dt) !== 0) ? 1.0 : 0.0; };
           case "or": return function (V, H, dt) { return (a(V, H, dt) !== 0 || b(V, H, dt) !== 0) ? 1.0 : 0.0; };
         }
-        throw new Error("neznámý operátor " + n[1]);
+        throw new Error("unknown operator " + n[1]);
     }
   }
 
   function isProgram(p) { return p instanceof ProgramProfile || !!(p && p.kind === "program"); }
   function ProgramProfile(data) {
-    if (!data || data.format !== "pidctrl") throw new Error("není profil regulátoru (chybí format = 'pidctrl')");
-    if (!data.program || data.program.format !== "pidprog") throw new Error("program: chybí přeložený strom (program)");
+    if (!data || data.format !== "pidctrl") throw new Error("not a controller profile (missing format = 'pidctrl')");
+    if (!data.program || data.program.format !== "pidprog") throw new Error("program: missing compiled tree (program)");
     var prog = data.program;
     this.data = data; this.id = data.id; this.program = prog;
     this.tuningRoles = prog.map.map(function (m) { return m[0]; });

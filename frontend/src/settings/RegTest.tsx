@@ -1,10 +1,12 @@
 // Nastavení › Regulátory › Test použitelnosti (návrh RegTest): verdikt, 12 kontrol s podrobnostmi, tisknutelný protokol.
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../api/client";
-import { useT } from "../i18n";
+import { errText } from "../api/client";
+import { dateLocale, N, useT } from "../i18n";
+import { useUi } from "../store";
 import { ctlApi, type Protocol, saveBlob, useControllers } from "./ctlApi";
 import { countChecks, problemText } from "./ctlHelpers";
 import { useSettingsUi } from "./settingsStore";
+import { RunButton, Waiting } from "../components/Waiting";
 
 const MARK: Record<string, string> = { ok: "✓", warn: "!", fail: "✕" };
 
@@ -12,7 +14,7 @@ const MARK: Record<string, string> = { ok: "✓", warn: "!", fail: "✕" };
 function Rows({ rows }: { rows: Record<string, unknown>[] }) {
   const T = useT();
   const cols = Object.keys(rows[0] ?? {});
-  const f = (v: unknown) => (typeof v === "number" ? String(+v.toPrecision(4)) : String(v));
+  const f = (v: unknown) => (typeof v === "number" ? N(+v.toPrecision(4)) : String(v));
   return (
     <table className="tbl rg-rows">
       <thead><tr>{cols.map((c) => <th key={c} title={T(`rg_ui_row_${c}_h`)}>{T(`rg_ui_row_${c}`)}</th>)}</tr></thead>
@@ -41,11 +43,11 @@ export function RegTest() {
     if (!id) return;
     ctlApi.test(id).then((p) => {
       if (!alive()) return;
-      const at = new Date().toLocaleString();
+      const at = new Date().toLocaleString(dateLocale(useUi.getState().lang));
       setRes({ p, at }); setBusy(false);
       putTest(id, { verdict: p.verdict, text: p.verdict_text, ...countChecks(p.checks), at });
-    }).catch((e) => { if (alive()) { setErr(problemText(e instanceof ApiError ? e.message : String(e))); setBusy(false); } });
-  }, [id, putTest]);
+    }).catch((e) => { if (alive()) { setErr(T(problemText(errText(e)))); setBusy(false); } });
+  }, [id, putTest, T]);
   const run = () => { setBusy(true); setErr(""); exec(); };
   useEffect(() => { let dead = false; exec(() => !dead); return () => { dead = true; }; }, [exec]);
   const n = res ? countChecks(res.p.checks) : null;
@@ -61,10 +63,10 @@ export function RegTest() {
         <button type="button" className="btn" data-testid="rg-print" disabled={!res} title={T("rg_ui_print_h")} onClick={() => window.print()}>{T("rg_ui_print")}</button>
         <button type="button" className="btn" data-testid="rg-save-protocol" disabled={!res} title={T("rg_ui_save_protocol_h")}
           onClick={() => res && saveBlob(protocolText(name, res.p, res.at), `${id}-test.txt`, "text/plain")}>{T("rg_ui_save_protocol")}</button>
-        <button type="button" className="btn primary" data-testid="rg-rerun" disabled={busy} title={T("rg_ui_rerun_h")} onClick={run}>{T("rg_ui_rerun")}</button>
+        <RunButton className="btn primary" data-testid="rg-rerun" busy={busy} title={T("rg_ui_rerun_h")} onClick={run}>{T("rg_ui_rerun")}</RunButton>
       </div>
       {err && <pre className="rg-err" role="alert">{err}</pre>}
-      {busy && !res && <p className="rg-note" data-testid="rg-running">{T("rg_ui_running")}</p>}
+      {busy && !res && <p className="rg-note" data-testid="rg-running"><Waiting text={T("rg_ui_running")} /></p>}
       {res && n && (
         <div className="rg-protocol" data-testid="rg-protocol">
           <section className={`card rg-verdict rg-verdict-${v}`}>

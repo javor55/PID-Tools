@@ -1,7 +1,7 @@
 // Dotazy a změny obrazovky Zdroje a smyčky (API zdrojů a mapování smyček z E3). Po každé změně se zneplatní vše o prostoru
 // (["ws", wid, …]) – záložky Model, Ladění … pracují se smyčkami, které se změnou mohly přeskládat.
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, rawRequest, request } from "../../../api/client";
+import { rawRequest, request } from "../../../api/client";
 import { uploadTracked } from "../../../upload";
 import type { components } from "../../../api/schema";
 import { useObjectEdit } from "../../../data";
@@ -59,8 +59,6 @@ export function useSparks(sources: readonly SourceInfo[], n = 24) {
   });
   return Object.fromEntries(sources.map((s, i) => [s.id, qs[i]?.data])) as Record<string, Record<string, TrendSeries> | undefined>;
 }
-
-export const errText = (e: unknown) => (e instanceof ApiError ? e.message : String(e));
 
 /** Změna prostoru (JSON): po úspěchu se zneplatní všechny dotazy prostoru. Vrací odpověď. */
 export function useAct() {

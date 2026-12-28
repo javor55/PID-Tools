@@ -22,6 +22,10 @@ has a strong effect on PV, export it as well.
 compression (deadband) creates "staircases" – the app warns about it; ask for uncompressed data for identification
 if possible.
 
+**File length.** Even a week of data is fine: only the selected segment is calculated, at the original data step. A segment above
+200 000 samples (2.3 days at 1 s) is calculated with a coarser step and the application says so; select only the part with the
+test then.
+
 **File format.** CSV or Excel. Supported layouts:
 
 | Layout | Example |
