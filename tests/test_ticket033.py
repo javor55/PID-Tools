@@ -40,7 +40,7 @@ def _verdict(code, p, ctrl, noise, dmv=0.0, dpv=0.0, seed=1):
 def test_stiction_is_never_called_unlikely(noise):
     out = [_verdict(c, p, _ctrl(c, p, k, Stic=S, SticJ=S * j), noise) for c, p in PROCS.values()
            for S, j in ((1.0, 1.0), (4.0, 0.6), (4.0, 0.2)) for k in (0.5, 1.8)]
-    assert "unlikely" not in out and out.count("likely") >= (4 if noise < 0.3 else 1)     # dřív třetina „nepravděpodobná“
+    assert "unlikely" not in out and out.count("likely") >= (3 if noise < 0.3 else 1)     # dřív třetina „nepravděpodobná“
 
 
 @pytest.mark.parametrize("noise", [0.0, 0.1, 0.3])

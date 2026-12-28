@@ -18,6 +18,7 @@ Starší záznam [Kd, Tp, θd] (případně s typem) platí dál – chybějíc�
 """
 import numpy as np
 
+from .util import delay_split, lfilter, zoh_lags
 from .util import lag as _lag
 
 MODELS = {
@@ -132,24 +133,35 @@ class SimMemo:
         return y
 
 
-def _shape(x, th, Ts, cum, t, h, memo=None, j=0):
-    """Vstup x (pořadí j) zpožděný o th, po setrvačnostech Ts a u integrace (cum) nasčítaný – bez zesílení."""
+def _shape(x, th, Ts, cum, h, memo=None, j=0):
+    """
+    Vstup x (pořadí j) zpožděný o th, po setrvačnostech Ts a u integrace (cum) integrovaný – bez zesílení. Přesná odezva
+    na vstup, který mezi vzorky drží hodnotu (ZOH), stejná jako krok po kroku v `simulation.ProcStep` (TICKET-032).
+    """
     def step(key, fn):
         return fn() if memo is None else memo.get((j, *key), fn)
-    y, key = step((th,), lambda: np.interp(t - th, t, x, left=0.0)), (th,)
-    for T in Ts:
-        key = (*key, T)
-        y = step(key, lambda y=y, T=T: _lag(y, T, h))
-    return step((*key, "sum"), lambda: np.cumsum(y)) if cum else y
+    d, f = delay_split(th, h)
+    n, Ts = len(x), sorted(Ts, reverse=True)
+    u = step(("u", d), lambda: np.r_[np.zeros(min(d, n)), x[:max(n - d, 0)]] if d else x)
+    if not Ts and not cum:
+        return lfilter([1.0 - f, f], [1.0], u) if f else u
+    c = zoh_lags(Ts, f, h) if Ts else ()
+    x1 = step((th, Ts[0]), lambda: lfilter([0.0, c[2], c[1]], [1.0, -c[0]], u)) if Ts else None
+    x2 = step((th, *Ts), lambda: lfilter([0.0, 1.0], [1.0, -c[3]], c[4] * x1 + lfilter([c[6], c[5]], [1.0], u))) if len(Ts) > 1 else None
+    if not cum:
+        return x1 if x2 is None else x2
+    # integrál setrvačnosti = integrál vstupu − T · výstup setrvačnosti
+    z = step((th, "sum"), lambda: h * np.r_[0.0, np.cumsum(lfilter([1.0 - f, f], [1.0], u))[:-1]])
+    for T, y in zip(Ts, (x1, x2)):
+        z = z - T * y
+    return z
 
 
 def simulate(code: str, p: list[float], t: np.ndarray, du: np.ndarray, h: float, memo: SimMemo | None = None) -> np.ndarray:
     """Odezva MV -> PV (odchylka) na odchylku MV `du`, rovnoměrná mřížka s krokem h."""
     if code not in MODELS:
         raise ValueError(code)
-    integ = MODELS[code]["integ"]
-    y = p[0] * _shape(du, p[-1], p[1:n_free(code)], integ, t, h, memo)
-    return y * h if integ else y
+    return p[0] * _shape(np.asarray(du, float), p[-1], p[1:n_free(code)], MODELS[code]["integ"], h, memo)
 
 
 def dist_integ(integ, pd):
@@ -161,8 +173,7 @@ def dist_integ(integ, pd):
 def simulate_dist(integ, pd, t, dd, h, memo=None, j=1):
     K, T, th = pd[:3]
     Ts = [v for v in (T, pd[4] if len(pd) > 4 else 0.0) if v > 0]
-    y = K * _shape(dd, th, Ts, False, t, h, memo, j)
-    return np.cumsum(y) * h if dist_integ(integ, pd) else y
+    return K * _shape(np.asarray(dd, float), th, Ts, dist_integ(integ, pd), h, memo, j)
 
 
 def model_dev(code, p, pdl, t, du, dD, h, memo=None):

@@ -9,6 +9,15 @@
   Dřív se celý soubor zhustil na 30 000 vzorků (týden po 1 s = krok 20 s), takže dvouhodinový test v týdenním souboru dal zpoždění
   18 s místo 10 s a Gain 0,95 místo 1,57. Nad 200 000 vzorků v úseku se krok zvětší a aplikace na to upozorní. Model z dlouhého
   souboru identifikujte znovu.
+- **Zpoždění už nevychází o vzorek větší:** identifikace, simulace smyčky, ladění i živá simulace používají stejný přesný výpočet (MV mezi
+  vzorky drží hodnotu, zpoždění smí být i zlomek vzorku). Na ideálních datech bylo zpoždění o 1 až 1,5 vzorku větší, teď je přesné
+  a identifikace v MAN i AUTO dá stejnou hodnotu. U hrubého vzorkování se zvětší navržený Gain (ukázka s dopřednou vazbou:
+  zpoždění 1 s místo 2 s, Gain SIMC −7,1 místo −4,3). Uložené modely si drží staré zpoždění; nové dostanete novou identifikací.
+- **Kaskáda a gain scheduling:** model vnitřní smyčky a pracovní body mají správné zpoždění i z dlouhých záznamů (z celého dne po 1 s
+  10 s místo 26 s).
+- **Test stikce** dá závěr, jen když se shodne korelace MV–PV a tvar kmitání. V simulacích už neoznačí ventil za viníka u sinusové
+  poruchy ani tvrdého ladění a zadrhávající ventil neprohlásí za zdravý; cenou je „bez závěru“ u většiny smyček se stikcí. Text
+  vyzývá k ověření ventilu.
 - **Paralelní tvar regulátoru se záporným zesílením** neztratí integraci (vlastní profily a předvolba *ISA parallel PID*;
   PIDConL a ostatní předvolby Siemens chybu neměly).
 - **Přehled smyček:** jako problém hlásí nízký Harrisův index, ne vysoký – stejné pravidlo a práh jako *Všechny smyčky*.

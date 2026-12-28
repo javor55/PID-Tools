@@ -72,7 +72,7 @@ compared with the measured PV. The dead time is searched on a grid and then refi
   refined on all samples.
 - **Very long segment:** above 200 000 samples the segment is calculated with a coarser step (a week at 1 s = 3 s); the application
   shows it next to *Identify model*. A shorter segment gives a more accurate dead time.
-- **Coarse sampling:** the dead time is overestimated by about one sample.
+- **Coarse sampling:** pure dead time without a lag (P0D) can only be told to a whole sample; the other models resolve a fraction of it.
 - **Stiction test:** a hint, not a proof – confirm it with a small-step test of the valve in manual. A conclusion is given only when the
   correlation and the shape of the oscillation agree, so about four out of five loops with stiction end with “no conclusion”. An
   external disturbance that changes in steps cannot be told from a sticking valve.

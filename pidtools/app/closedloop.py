@@ -297,8 +297,8 @@ def _sim_track(code, p, pdl, h, sp, pv, mv, ctrl, d, n_man):
 
 def _fit_theta(resid, x0, th0, theta_max, h, n_theta=7, th_fixed=None):
     """
-    Nejmenší čtverce s dopravním zpožděním hledaným zvlášť (v simulaci je po krocích h): mřížka kolem th0, lokální
-    hledání po krocích a závěrečné doladění. resid(x, θ) → vektor reziduí. Vrací (cena, x, θ).
+    Nejmenší čtverce s dopravním zpožděním hledaným zvlášť (cena v něm mívá lokální minima): mřížka kolem th0, lokální
+    hledání po krocích h a závěrečné společné doladění včetně zlomku kroku. resid(x, θ) → vektor reziduí. Vrací (cena, x, θ).
     """
     lb, ub = x0 - np.log(50.0), x0 + np.log(50.0)
     ths = np.unique(np.clip(np.r_[th0 * np.array([0.5, 0.75, 1.0, 1.3, 1.7]), h, th0 + 4 * h], 0.0, theta_max))
@@ -330,10 +330,20 @@ def _fit_theta(resid, x0, th0, theta_max, h, n_theta=7, th_fixed=None):
             step = max(h, round(step / 2 / h) * h)
         else:
             break
+    # zpoždění se dolaďuje jako 1 + θ/h: relativní krok derivace pak má smysl i u nuly
+    x1, lb1, ub1 = best[1], lb, ub
+    if th_fixed is None:
+        w = 1.0 + best[2] / h
+        x1, lb1 = np.r_[x1, w], np.r_[lb, max(1.0, w - 1.5)]
+        ub1 = np.r_[ub, max(min(w + 1.5, 1.0 + theta_max / h), lb1[-1] + 1e-6)]
+
+    def split(v):
+        return (v, best[2]) if th_fixed is not None else (v[:-1], (v[-1] - 1.0) * h)
     try:
-        r = least_squares(lambda x: resid(x, best[2]), best[1], bounds=(lb, ub), max_nfev=60, diff_step=0.01)
+        r = least_squares(lambda v: resid(*split(v)), np.clip(x1, lb1, ub1), bounds=(lb1, ub1), max_nfev=60, diff_step=0.01)
         if r.cost < best[0]:
-            best = (float(r.cost), r.x, best[2])
+            x, th = split(r.x)
+            best = (float(r.cost), x, float(th))
     except Exception:
         pass
     return best

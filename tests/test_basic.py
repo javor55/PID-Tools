@@ -57,8 +57,6 @@ def test_simulate_I0D():
     # I0D: params = [Ki, θ]
     p = [0.5, 0.0]
     y = simulate("I0D", p, t, du, h)
-    # Integral of 1 over time with Ki=0.5 -> y = 0.5 * t (since np.cumsum(ones) * h)
-    # wait, cumsum([1, 1, ...]) = [1, 2, 3, ...]
-    # So y[0] = 0.5, y[1] = 1.0 ...
-    expected = 0.5 * np.cumsum(du) * h
+    # vstup platí od t_0, takže v čase t je integrál 0.5 · t a v t_0 ještě nula (TICKET-032)
+    expected = 0.5 * t
     np.testing.assert_array_almost_equal(y, expected)

@@ -10,6 +10,7 @@ modelů identifikovaných v jednotlivých bodech (vše v % normovacích rozsahů
 import numpy as np
 
 from .simulation import PIDConL
+from .util import delay_split, zoh_lags
 
 __all__ = ["gs_table", "gs_er_table", "gs_interp", "gs_issues", "SchedPlant", "gs_sim", "settled", "best_conzone"]
 
@@ -98,13 +99,20 @@ class SchedPlant:
         """Jeden krok se vstupem u [%] (absolutní hodnota MV), vrací PV [%]."""
         y = self.y
         self.w[self.k] = np.interp(u, self.grid, self.F)
-        nd = int(round(np.interp(y, self.X, self.TH) / self.h))
-        v = self.w[self.k - nd] if self.k >= nd else self.w0
-        for j in range(self.nl):
-            a = np.exp(-self.h / max(np.interp(y, self.X, self.Tl[j]), 1e-9))
-            self.x[j] = a * self.x[j] + (1 - a) * v
-            v = self.x[j]
-        self.y = v
+        th, k = float(np.interp(y, self.X, self.TH)), self.k
+        d, f = delay_split(th if self.nl else max(th, self.h), self.h)
+
+        def w(i):
+            return self.w[i] if i >= 0 else self.w0
+        if self.nl:                                      # stejná diskretizace jako ProcStep, koeficienty podle pracovního bodu
+            c = zoh_lags(sorted((float(np.interp(y, self.X, T)) for T in self.Tl), reverse=True), f, self.h)
+            old, new, x = w(k - d - 1), w(k - d), self.x[0]
+            self.x[0] = c[0] * x + c[1] * old + c[2] * new
+            if self.nl > 1:
+                self.x[1] = c[3] * self.x[1] + c[4] * x + c[5] * old + c[6] * new
+            self.y = self.x[-1]
+        else:
+            self.y = (1 - f) * w(k + 1 - d) + f * w(k - d)
         self.k += 1
         return self.y
 

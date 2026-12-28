@@ -69,7 +69,7 @@ s naměřenou PV. Dopravní zpoždění se prohledává po krocích a pak upřes
   záznam. Identifikace v záložce Model tuto chybu nemá: nalezené modely se dopočítají na všech vzorcích.
 - **Velmi dlouhý úsek:** nad 200 000 vzorků se úsek počítá s hrubším krokem (týden po 1 s = 3 s), aplikace to ukáže u tlačítka
   *Identifikovat model*. Kratší úsek dá přesnější zpoždění.
-- **Hrubé vzorkování:** zpoždění vychází asi o jeden vzorek větší.
+- **Hrubé vzorkování:** čisté zpoždění bez setrvačnosti (P0D) jde určit jen na celé vzorky; ostatní modely rozliší i zlomek.
 - **Test stikce** je podnět, ne důkaz – ověřte ho malými kroky ventilu v ručním režimu. Závěr se ukáže, jen když se korelace a tvar
   kmitání shodnou, takže asi čtyři z pěti smyček se stikcí skončí „bez závěru“. Vnější poruchu, která se mění skokem, od
   zadrhávajícího ventilu odlišit nejde.
