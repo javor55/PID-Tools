@@ -15,11 +15,15 @@ tak zachová, co už bylo hotové.
     jm.result(jid, timeout=60)
     jm.cancel(jid)
 
+Data identifikace jsou malá, víc vláken OpenBLAS na úlohu jen brání souběžným úlohám (TICKET-042): procesy úloh běží
+s jedním vláknem, pokud správce proměnnou `OPENBLAS_NUM_THREADS` nenastavil sám.
+
 Bez závislosti na UI; použije ho API (docs/cs/milniky.md, M5 / M6).
 """
 import inspect
 import itertools
 import multiprocessing as mp
+import os
 import pickle
 import queue
 import sys
@@ -85,6 +89,23 @@ class ResultCache:
 
     def __len__(self):
         return len(self._d)
+
+
+@contextmanager
+def _one_blas_thread():
+    """
+    Proces úlohy zdědí prostředí rodiče a OpenBLAS čte počet vláken při načtení numpy, proto se proměnná nastaví jen
+    po dobu startu procesu; hodnota od správce má přednost a prostředí serveru zůstane beze změny.
+    """
+    name = "OPENBLAS_NUM_THREADS"
+    if os.environ.get(name):
+        yield
+        return
+    os.environ[name] = "1"
+    try:
+        yield
+    finally:
+        os.environ.pop(name, None)
 
 
 @contextmanager
@@ -250,7 +271,7 @@ class JobManager:
         job.q = self._ctx.Queue()
         job.proc = self._ctx.Process(target=_worker, args=(job.fn, job.args, job.kwargs, job.q), daemon=True)
         job.state, job.started = "running", time.time()
-        with _bare_main():
+        with _bare_main(), _one_blas_thread():
             job.proc.start()
 
     def _drain(self, job):

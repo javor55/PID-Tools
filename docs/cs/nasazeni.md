@@ -87,6 +87,7 @@ docker run -d --name pid-tools-web --restart unless-stopped -p 127.0.0.1:8080:80
   výslovném `PIDTOOLS_TRUST_USER_HEADER=1`; hlavička není podepsaná, kontejner proto musí být dostupný jen z proxy.
 - Limity: `PIDTOOLS_MAX_WORKSPACES_USER` (5), `PIDTOOLS_MAX_JOBS_USER` (2), `PIDTOOLS_MAX_JOBS` (2),
   `PIDTOOLS_MAX_UPLOAD_MB` (100), `PIDTOOLS_WORKSPACE_TTL` (3600 s nečinnosti), `PIDTOOLS_LOG_LEVEL` (INFO).
+  Každý výpočet běží v jednom vlákně (`OPENBLAS_NUM_THREADS` nenastavujte: víc vláken souběžné výpočty zpomalí).
 - Logy (`docker logs`): řádek na požadavek s uživatelem, metodou, cestou, stavem a trváním, a začátek a konec úloh.
 - **Trvalé úložiště:** nastavení aplikace a **záchranné kopie projektů včetně dat** se ukládají podle uživatele do
   `PIDTOOLS_CONFIG_DIR` a `PIDTOOLS_DATA_DIR`, v obrazu pod `/tmp`, takže s kontejnerem zmizí (knihovna regulátorů je

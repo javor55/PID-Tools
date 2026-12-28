@@ -164,6 +164,7 @@ case. Prefer the Cloudflare mode when you can.
 | `PIDTOOLS_MAX_WORKSPACES` | 20 | workspaces in total; when full, the longest idle one (of any user) is dropped – set it to at least *users × per-user limit* |
 | `PIDTOOLS_MAX_JOBS_USER` | 2 | queued + running jobs per user; more → **429** |
 | `PIDTOOLS_MAX_JOBS` | 2 | jobs running at the same time (processes); the rest wait in the queue |
+| `OPENBLAS_NUM_THREADS` | 1 in every job | threads of the matrix library in one job; leave it unset – more threads make parallel jobs slow each other down |
 | `PIDTOOLS_MAX_UPLOAD_MB` | 100 | largest uploaded file; bigger → **413** (from `Content-Length`, before the body is read; a proxy in front may have its own lower limit) |
 | `PIDTOOLS_WORKSPACE_TTL` | 3600 | idle expiry of a workspace in seconds (every request to it renews it) |
 | `PIDTOOLS_CONFIG_DIR`, `PIDTOOLS_DATA_DIR` | `/tmp/pidtools/…` in the image | app settings; recovery copies and recent projects |

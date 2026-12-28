@@ -20,6 +20,8 @@
 - **Advanced structures in *Tuning*:** the hint names only what the *APC* tab recommends for the loop.
 - **Readable text:** contrast of at least 4.5 : 1 in both themes, including signal names and axis numbers in charts.
 - **Public mode:** the default number of parallel jobs follows the CPU limit of the container (`APP_CPUS`).
+- **Several users at once:** each calculation runs in one thread, so parallel identifications no longer slow each other down (two
+  at once on 4 cores: 14 s each instead of 24 s).
 - **Documentation:** new step-by-step deployment guide ([docs/cs/navod-nasazeni.md](docs/cs/navod-nasazeni.md), Czech), user
   guide updated to the current screens, corrected facts about recovery copies and stored data, known limits of the
   identification. Findings of the pre-deployment review with tickets: [docs/cs/audit-2026-12.md](docs/cs/audit-2026-12.md).

@@ -22,3 +22,9 @@ def ident(code):
     s.set(chosen=[code])
     s.identify()
     return s.fit["res"][code]["p"]
+
+
+def blas_threads():
+    """Počet vláken OpenBLAS, který úloha zdědila (proměnnou čte knihovna při načtení numpy)."""
+    import os
+    return os.environ.get("OPENBLAS_NUM_THREADS")
