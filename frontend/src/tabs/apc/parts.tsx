@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { type ReactNode, useRef } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
-import { ApiError, binary, request } from "../../api/client";
+import { ApiError, binary, request, errText } from "../../api/client";
 import type { components } from "../../api/schema";
 import { unframe } from "../../api/signals";
 import { useT } from "../../i18n";
@@ -81,7 +81,7 @@ export function PairError({ err, loop }: { err: unknown; loop?: number }) {
     return <div className="card warn" data-testid="apc-loop-nomodel">⚠ {T("apc_loop_nomodel", { n: sel.name })}</div>;
   }
   if (err instanceof ApiError && err.status === 409) return <div className="card muted">{T("need_model")}</div>;
-  return <div className="card err">{String((err as Error)?.message ?? err)}</div>;
+  return <div className="card err">{T(errText(err))}</div>;
 }
 
 /** Místo v kartě „Průvodce“ (pravý panel), kam technika vykreslí kontrolní seznam; plní ho ApcSide. */

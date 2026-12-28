@@ -3,6 +3,7 @@ from typing import cast
 
 from pydantic import BaseModel, Field
 
+from ..app.messages import job_error
 from ..core import MODELS
 
 
@@ -29,6 +30,11 @@ class JobInfo(BaseModel):
     finished: float | None = None
     parts: list[JobPart] = Field(default_factory=list)
 
+    @classmethod
+    def of(cls, status):
+        """Stav úlohy pro uživatele: chyba jako věta v jazyce požadavku."""
+        return cls(**{**status, "error": job_error(status["error"])})
+
 
 def job_info(jobs, jid):
-    return JobInfo(**jobs.status(jid))
+    return JobInfo.of(jobs.status(jid))

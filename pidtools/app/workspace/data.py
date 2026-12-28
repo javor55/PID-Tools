@@ -145,7 +145,7 @@ class DataMixin(WsBase):
         p = self._parts.get(key)
         if p is None:
             if self.sig is None:                    # kopie pro úlohu nese jen úseky identifikace (Workspace.lean)
-                raise RuntimeError("úsek není v kopii pro úlohu")
+                raise RuntimeError("segment not in the job copy")
             p = ds.part_grid(self.sig, self.grid, self.c_pv, self.c_mv, self.c_sp, self.c_d, key,
                              ds.part_step(self.grid, key))
             while len(self._parts) >= MAX_PARTS:
@@ -325,7 +325,7 @@ class DataMixin(WsBase):
         g = self.grid
         df = self.df
         if df is None:
-            raise ValueError("preview: tabulka není načtena")
+            raise ValueError("ui_no_data")
         out: dict[str, Any] = {"t [s]": g.t}
         if self.sig.origin is not None:
             out["datetime"] = self.sig.origin + pd.to_timedelta(g.t + g.T0, unit="s")

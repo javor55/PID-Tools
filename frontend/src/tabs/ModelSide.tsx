@@ -1,9 +1,10 @@
 // Panel záložky Model podle návrhu: hlavní tlačítko Identifikovat model, data pro identifikaci, Struktura modelu,
 // karta každého přenosu (typ, parametry s „Identif.“, směr účinku, původní hodnoty, FIT), další nastavení
 // (modely, neměřené poruchy, stikce), vyřazení dat a ověření modelu. Každý blok je SideCard.
+import { ctlName } from "../settings/ctlHelpers";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { binary, request, ApiError } from "../api/client";
+import { binary, request, errText } from "../api/client";
 import type { components } from "../api/schema";
 import { series, unframe } from "../api/signals";
 import { IdStepWarn } from "../components/IdStepWarn";
@@ -11,7 +12,7 @@ import { paramLabel, SetInput } from "../components/SetInput";
 import { toastError } from "../components/Toasts";
 import { Help, PrimaryAction, SideCard, Seg } from "../components/Ui";
 import { type LoopMode, useObjectEdit, usePatchSettings, useSettings, useWs, useWsKey, useWsQuery } from "../data";
-import { useDec, useT } from "../i18n";
+import { N, useDec, useT } from "../i18n";
 import { dur } from "../lib/format";
 import { useJobRunner } from "../jobs";
 import { useQueryClient } from "@tanstack/react-query";
@@ -66,7 +67,7 @@ function ParamRow({ label, edKey, fxKey, value, unit, help, signed }: { label: s
         onBlur={() => { if (v !== null && v !== "" && Number.isFinite(+v)) void patch({ [edKey]: +v }); setV(null); }}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
       <span className="mp-unit">{unit}</span>
-      <input type="checkbox" checked={!st[fxKey]} aria-label={`Identif. ${label}`} title={T("h_ms_identif")} data-testid={`fx-${fxKey}`}
+      <input type="checkbox" checked={!st[fxKey]} aria-label={`${T("ms_identif")}: ${label}`} title={T("h_ms_identif")} data-testid={`fx-${fxKey}`}
         onChange={(e) => void patch({ [fxKey]: !e.target.checked })} />
     </>
   );
@@ -131,7 +132,7 @@ function TransferCard({ open, k, name, col, j, model, r, win, fit, src, color, m
         onChange={(e) => void select(resolve(e.target.value) ?? "", e.target.value)}>
         {opts.map((o) => <option key={o} value={o}>
           {o === "pv" ? T("ms_type_pv", { m: mn(famBest) }) : o === "auto" ? T("ms_type_auto", { m: mn(best) })
-            : `${mn(o)} · FIT ${(modelFits[o] ?? NaN).toFixed(1)} %`}</option>)}
+            : `${mn(o)} · FIT ${N((modelFits[o] ?? NaN).toFixed(1))} %`}</option>)}
       </select>);
   } else if (isMv) {
     const kinds = ["pv", "auto", "self", "integ"];
@@ -150,7 +151,7 @@ function TransferCard({ open, k, name, col, j, model, r, win, fit, src, color, m
     if (d && !ids.includes(d.struct)) ids.unshift(d.struct);
     typeSel = d && (
       <select value={d.struct} data-testid={`dsel-${j}`} aria-label={T("ms_type")} onChange={(e) => void setDist(e.target.value)}>
-        {ids.map((c) => <option key={c} value={c}>{mn(c)}{fitOf.has(c) ? ` · FIT ${fitOf.get(c)!.toFixed(1)} %` : ""}
+        {ids.map((c) => <option key={c} value={c}>{mn(c)}{fitOf.has(c) ? ` · FIT ${N(fitOf.get(c)!.toFixed(1))} %` : ""}
           {c === d.ident ? ` · ${T("ms_dist_ident")}` : ""}</option>)}
       </select>);
   } else {
@@ -266,7 +267,7 @@ function ExclRow({ n, on, lo, hi, set }: { n: string; on: boolean; lo: number; h
       <input className="num" type="number" step="any" value={b ?? +hi.toPrecision(5)} aria-label={`${n} max`} title={T("excl_intro")}
         onChange={(e) => setB(e.target.value)} onBlur={() => { commit(b, 2); setB(null); }}
         onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />
-      <input type="checkbox" checked={on} aria-label={`${n} ${on ? "on" : "off"}`} title={T("excl_intro")} onChange={(e) => set(n, 0, e.target.checked)} />
+      <input type="checkbox" checked={on} aria-label={`${T("excl_on")}: ${n}`} title={T("excl_intro")} onChange={(e) => set(n, 0, e.target.checked)} />
     </>
   );
 }
@@ -287,13 +288,13 @@ function RecordSetBox({ onChange }: { onChange: () => Promise<void> }) {
     try {
       await edit<RecordSet>(rkey, (s) => ({ ...s, set: { ...s.set, placeholder: false, values: { ...s.set.values, [key]: x } } }),
         (s) => request<RecordSet>("PUT", `/workspaces/${wid}/tuning/record-set`, { values: s.set.values }));
-    } catch (e) { setErr(String((e as Error).message)); }
+    } catch (e) { setErr(T(errText(e))); }
     await onChange();
   };
   return (
     <div className="rec-set" data-testid="record-set">
       <div className="rec-set-h"><b>{T("idm_rec_title")}</b><Help text={T("idm_rec_h")} /></div>
-      <div className="small muted" data-testid="record-set-ctl">{r.controller.vendor ? `${r.controller.vendor} · ` : ""}{r.controller.name}</div>
+      <div className="small muted" data-testid="record-set-ctl">{r.controller.vendor ? `${ctlName(T, r.controller.vendor)} · ` : ""}{ctlName(T, r.controller.name)}</div>
       <div className="rec-set-grid">
         {r.tuning_params.map((q) => (
           <label key={q.key} className="field"><span>{paramLabel(q)}</span>
@@ -396,7 +397,7 @@ function Validation({ model }: { model?: ModelState }) {
     <SideCard title={T("ms_val")} help={T("ms_val_intro")} testid="side-validation">
       <div className="mval">
         {(f ?? [[T("ms_val_all"), null], [T("ms_val_mv"), null], [T("ms_val_dv"), null]] as [string, number | null][]).map(([l, v]) => (
-          <div key={l} className="mval-row"><span>{l}</span><span className="mono">FIT {v === null ? "–" : v.toFixed(1) + " %"}</span></div>))}
+          <div key={l} className="mval-row"><span>{l}</span><span className="mono">FIT {v === null ? "–" : N(v.toFixed(1)) + " %"}</span></div>))}
       </div>
       <button type="button" className="btn" disabled={!ok} data-testid="use-model" onClick={() => setTab("tuning")}>{T("ms_use")}</button>
     </SideCard>
@@ -450,8 +451,8 @@ export function ModelSide() {
     setBusy(true); setErr(null);
     try {
       const j = await run("/identify", undefined, T("ui_model_run"));
-      if (j.state !== "done" && j.state !== "cancelled") setErr(j.error ?? j.state);
-    } catch (e) { setErr(e instanceof ApiError ? T(e.message) : String(e)); }
+      if (j.state !== "done" && j.state !== "cancelled") setErr(T(j.error ?? "job_lost"));
+    } catch (e) { setErr(T(errText(e))); }
     setBusy(false);
   };
   const setMode = async (index: number, mode: string) => {

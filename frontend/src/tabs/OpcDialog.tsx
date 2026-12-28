@@ -2,7 +2,7 @@
 // historie jako úloha (/opc/history). Po úspěchu jsou v prostoru nová data; vybrané role se nastaví jako sloupce.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ApiError, request } from "../api/client";
+import { request, errText } from "../api/client";
 import type { components } from "../api/schema";
 import { useJobRunner } from "../jobs";
 import { useT } from "../i18n";
@@ -88,7 +88,7 @@ export function OpcDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => { ref.current?.showModal(); }, []);
 
   const server = { url: url.trim(), user: user.trim() || null, password: pw || null };
-  const fail = (e: unknown) => setMsg({ err: true, text: T("opc_failed", { e: e instanceof ApiError ? e.message : String(e) }) });
+  const fail = (e: unknown) => setMsg({ err: true, text: T("opc_failed", { e: T(errText(e)) }) });
 
   async function connect() {
     setMsg(null);
@@ -130,7 +130,7 @@ export function OpcDialog({ onClose }: { onClose: () => void }) {
       const nodes = Object.fromEntries(ids.map((i) => [i, sel[i].path]));
       const j = await run("/opc/history", { ...server, nodes, start: new Date(from).toISOString(), end: new Date(to).toISOString() },
         T("opc_history"));
-      if (j.state !== "done") { setMsg({ err: true, text: T(j.error ?? j.state) }); return; }
+      if (j.state !== "done") { setMsg({ err: true, text: T(j.error ?? "job_lost") }); return; }
       const tag = (role: string) => ids.map((i) => sel[i]).filter((p) => p.role === role).map((p) => p.path);
       const [pv, mv] = [tag("PV")[0], tag("MV")[0]];
       if (pv && mv) {

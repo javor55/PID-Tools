@@ -13,6 +13,7 @@ import json
 
 import numpy as np
 
+from .. import i18n
 from . import audit
 from .loopmode import detect
 
@@ -274,7 +275,7 @@ def run(inputs, thr=None, links=None, progress=None):
             m = loop_metrics(Packed(x["t_all"], x["cols"]), d, x.get("ts_user"), x.get("hyst_pct"), x.get("nonlin"),
                              x.get("theta_model"), x.get("theta_user"))
         except Exception as ex:                 # jedna vadná smyčka nesmí zastavit dávku
-            m = dict(name=x["tag"], ok=False, err=str(ex))
+            m = dict(name=x["tag"], ok=False, err=i18n.err_text(ex))
         ms.append(m)
     vs, com = verdicts(ms, links, thr)
     rows = []

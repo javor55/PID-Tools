@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { api, type Language } from "./api/client";
 import { format } from "./lib/format";
+import { decOf } from "./lib/locale";
 import { useUi } from "./store";
 
 export function useTexts() {
@@ -11,6 +12,7 @@ export function useTexts() {
 }
 
 export type { Language };
+export { dateLocale, dayText, decOf, N } from "./lib/locale";
 
 /** Dostupné jazyky (soubory pidtools/i18n/*.json), angličtina první. */
 export function useLanguages(): Language[] {
@@ -18,17 +20,10 @@ export function useLanguages(): Language[] {
     ?? [{ code: "en", name: "English", coverage: 1 }];
 }
 
-/** Desetinný oddělovač jazyka: klíč `_decimal` jazykového souboru, jinak podle Intl (stejně jako Python i18n.decimal). */
-export const decOf = (lang: string, texts?: Record<string, string>) =>
-  texts?._decimal ?? (() => { try { return (1.5).toLocaleString(lang).charAt(1) || "."; } catch { return "."; } })();
-
 export function useDec(): string {
   const lang = useUi((s) => s.lang);
   return decOf(lang, useTexts());
 }
-
-/** Locale pro datum a čas: angličtina s 24h časem (en-GB), jinak kód jazyka. */
-export const dateLocale = (lang: string) => (lang === "en" ? "en-GB" : lang);
 
 /** Klíče, pro které už vývojový režim varoval (jedno varování na klíč za běh stránky). */
 const warned = new Set<string>();
@@ -45,13 +40,13 @@ function warnMissing(key: string) {
 }
 
 export function useT() {
-  const data = useTexts();
+  const data = useTexts(), dec = useDec();
   return useCallback(
     (key: string, args?: Record<string, unknown>) => {
       const text = data?.[key];
       if (text === undefined && data) warnMissing(key);
-      return format(text ?? key, args);
+      return format(text ?? key, args, dec);
     },
-    [data],
+    [data, dec],
   );
 }

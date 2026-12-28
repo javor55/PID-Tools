@@ -20462,7 +20462,7 @@
   },
   "/api/v1/workspaces/{wid}/batch": {
    "post": {
-    "description": "Hromadná akce nad vybranými smyčkami jako jedna úloha (průběh „3 / 12 · název“, zrušení zachová hotové smyčky):\n`identify` (výchozí nastavení smyčky), `tune` (návrh uložený u smyčky, Set 2 se nemění), `accept` (návrhy →\nSet 2). Smyčka bez použitelných dat se přeskočí s důvodem. Výsledek po smyčkách: GET /batch/{jid}.",
+    "description": "Hromadná akce nad vybranými smyčkami jako jedna úloha; smyčky se počítají současně na volných jádrech (průběh\n„hotovo / celkem · počítané smyčky“, zrušení zachová hotové smyčky):\n`identify` (výchozí nastavení smyčky), `tune` (návrh uložený u smyčky, Set 2 se nemění), `accept` (návrhy →\nSet 2). Smyčka bez použitelných dat se přeskočí s důvodem. Výsledek po smyčkách: GET /batch/{jid}.",
     "operationId": "batch_start_api_v1_workspaces__wid__batch_post",
     "parameters": [
      {

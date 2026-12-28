@@ -41,6 +41,14 @@
   na zkušebním stroji načte za 1,4 s místo 3,3 s se stejným výsledkem.
 - **Lišta grafu v jednom řádku:** méně používané ovládání všech tří grafů je v nabídkách *Tažení myší*, *Zobrazení*, *Kurzory* a
   *Export*; panel má jednu nabídku *⋯*.
+- **OPT na scénáři a *Všechny smyčky* využijí všechna volná jádra procesoru.** OPT pro PID na ukázkových datech trvá na 4 jádrech
+  5 s (dřív 13 s), identifikace 8 smyček s poruchou 27 s (dřív 87 s). Výsledky jsou stejné. Průběh ukazuje počet hotových smyček
+  a ty, které se právě počítají. Každá simulace smyčky je asi 1,7× rychlejší.
+- **Vždy jen jeden jazyk.** Základem je angličtina; ve zvoleném jazyce jsou teď i hlášení serveru, nepodařené výpočty, výpadek
+  spojení, názvy a poznámky vestavěných regulátorů, export pro řídicí systém a všechny popisky. Česky se říká „Sada 1“ a „Sada 2“.
+  Chyby API nesou stálý kód v `detail` a větu pro uživatele v `message`. Jazykem se řídí i čísla a data (česky 1,5 a 8.10.2024,
+  anglicky 1.5 a 8 Oct 2024) v tabulkách, grafech, hlášeních i ve zprávě.
+- **Ukázková data:** signál poruchy se jmenuje `FI100.Inflow` (dřív `FI100.Pritok`). Uložené projekty si drží svá jména.
 
 ## 4.0.0 beta 6 – jeden graf průběhů, jednotné tabulky modelů
 

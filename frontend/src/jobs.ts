@@ -26,7 +26,7 @@ export function useJobRunner() {
     return new Promise((resolve) => {
       const finish = (x: JobInfo) => {
         dropJob(x.id);
-        if ((x.state === "error" || x.state === "timeout") && !opts?.silent) toastError(new Error(x.error ?? x.state));
+        if ((x.state === "error" || x.state === "timeout") && !opts?.silent) toastError(new Error(x.error ?? "job_lost"));
         // bez `groups` se znovu načte vše o prostoru
         void (opts?.groups ? invalidateGroups(qc, wid, opts.groups) : qc.invalidateQueries({ queryKey: ["ws", wid] }));
         resolve(x);

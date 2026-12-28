@@ -27,7 +27,7 @@ def _ws(client):
 def test_demo_signals_and_quality(client):
     wid = _ws(client)
     w = client.post(f"/api/v1/workspaces/{wid}/data/demo").json()
-    assert w["has_data"] and w["pv"] == "LIC101.PV" and w["sp"] and w["dists"] == ["FI100.Pritok"] and w["n"] == 3600
+    assert w["has_data"] and w["pv"] == "LIC101.PV" and w["sp"] and w["dists"] == ["FI100.Inflow"] and w["n"] == 3600
     r = client.get(f"/api/v1/workspaces/{wid}/signals")
     assert r.headers["content-type"] == "application/octet-stream"
     meta, sig = signalpack.unframe(r.content)

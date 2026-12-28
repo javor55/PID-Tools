@@ -8,7 +8,7 @@ import type { components } from "../api/schema";
 import { Card } from "../components/Card";
 import { LabelHelp, PrimaryAction, SideCard } from "../components/Ui";
 import { useWs, useWsQuery } from "../data";
-import { useT } from "../i18n";
+import { N, useT } from "../i18n";
 import { useJobRunner } from "../jobs";
 import { useUi } from "../store";
 import { LoopsMain, LoopsSide } from "./LoopsTab";
@@ -24,7 +24,7 @@ type Thresholds = components["schemas"]["Thresholds"];
 export const VERDICTS = ["valve", "cascade", "foreign", "nonlinear", "tune", "low_auto", "ok"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
-const num = (x: unknown, n = 2) => (typeof x === "number" && Number.isFinite(x) ? String(+x.toPrecision(n)) : "–");
+const num = (x: unknown, n = 2) => (typeof x === "number" && Number.isFinite(x) ? N(+x.toPrecision(n)) : "–");
 const met = (r: Row, k: string) => (r.metrics as Record<string, unknown>)[k];
 
 /** Poslední výsledek triáže (prázdný, dokud neběžela). */

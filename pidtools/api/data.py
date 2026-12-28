@@ -10,6 +10,7 @@ from fastapi import APIRouter, Body, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
+from .. import i18n
 from ..app import project as prj
 from ..app import undo
 from ..app import signalpack
@@ -345,7 +346,7 @@ def _plain(x):
 
 def _err(ex):
     """Chyba načtení / výpočtu → 400 s klíčem textu (frontend ho přeloží), nebo textem chyby."""
-    raise HTTPException(400, str(ex.args[0]) if ex.args else type(ex).__name__) from ex
+    raise HTTPException(400, i18n.err_text(ex)) from ex
 
 
 def _checks(ws):

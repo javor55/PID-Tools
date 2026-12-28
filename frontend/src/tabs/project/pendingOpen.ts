@@ -3,7 +3,7 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { create } from "zustand";
-import { ApiError, bytes, rawRequest } from "../../api/client";
+import { bytes, rawRequest, errText } from "../../api/client";
 import { useT } from "../../i18n";
 import { useUi } from "../../store";
 import { useReport } from "./state";
@@ -25,7 +25,7 @@ export async function openProject(wid: string, raw: ArrayBuffer | Blob, qc: Quer
     useReport.getState().set({ html: null, err: null });
     useProjMsg.getState().set({ err: false, text: T("ui_proj_opened") });
   } catch (e) {
-    useProjMsg.getState().set({ err: true, text: e instanceof ApiError ? T(e.message) : String(e) });
+    useProjMsg.getState().set({ err: true, text: T(errText(e)) });
   } finally { useProjMsg.setState({ opening: false }); }
 }
 

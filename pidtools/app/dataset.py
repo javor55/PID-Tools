@@ -201,14 +201,14 @@ def loop_grid(s, c_pv, c_mv, c_sp=None, Ts_user=None, window=None):
 
 
 DEMO_SET1 = (-2.0, 200.0, 0.0)     # „současné“ parametry ukázkové smyčky (odtokový ventil → záporné zesílení)
-DEMO_DISTS = ["FI100.Pritok"]                     # měřená porucha ukázkových dat
+DEMO_DISTS = ["FI100.Inflow"]                     # měřená porucha ukázkových dat
 
 
 def demo_frame():
     """Ukázková data (hladina s odtokovým ventilem a měřeným přítokem) jako tabulka se společným časem."""
     from ..core import demo_data
     t, sp, pv, mv, q = demo_data()
-    return pd.DataFrame({"Cas": t, "LIC101.SP": sp, "LIC101.PV": pv, "LIC101.MV": mv, "FI100.Pritok": q})
+    return pd.DataFrame({"Time": t, "LIC101.SP": sp, "LIC101.PV": pv, "LIC101.MV": mv, "FI100.Inflow": q})
 
 
 def stats(grid, c_d=()):

@@ -2,7 +2,7 @@
 // (klíče gs_*), hodnoty pro blok GainSched a ověření jedna sada vs. scheduling na nelineárním procesu.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { binary } from "../../api/client";
+import { binary, errText } from "../../api/client";
 import { unframe } from "../../api/signals";
 import type { components } from "../../api/schema";
 import { NumSetting, SelectSetting } from "../../components/Fields";
@@ -56,8 +56,8 @@ export function GainSchedSide() {
     setBusy(true); setErr(null);
     try {
       const j = await run("/apc/gainsched/fit", undefined, T("dk_gs_fit"));
-      if (j.state !== "done") setErr(j.error ?? j.state);
-    } catch (e) { setErr(String((e as Error).message)); }
+      if (j.state !== "done" && j.state !== "cancelled") setErr(T(j.error ?? "job_lost"));
+    } catch (e) { setErr(T(errText(e))); }
     setBusy(false);
   };
   return (

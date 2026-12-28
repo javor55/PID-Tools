@@ -31,7 +31,7 @@ def _two_files():
     t0 = pd.Timestamp("2026-03-01 08:00:00")
     a = pd.DataFrame({"Time": t0 + pd.to_timedelta(t, unit="s"), "LIC101.SP": sp, "LIC101.PV": pv, "LIC101.MV": mv})
     idx = np.arange(0, len(t), 10)
-    b = pd.DataFrame({"Time": t0 + pd.to_timedelta(t[idx], unit="s") + pd.Timedelta(hours=1), "FI100.Pritok": q[idx]})
+    b = pd.DataFrame({"Time": t0 + pd.to_timedelta(t[idx], unit="s") + pd.Timedelta(hours=1), "FI100.Inflow": q[idx]})
     return _csv(a), _csv(b)
 
 
@@ -81,7 +81,7 @@ def test_sources_crud_and_common_span(client):
     assert [x["id"] for x in s["sources"]] == ["s1", "s2"] and s["origin"] == "2026-03-01T08:00:00"
     a, b = s["sources"]
     assert a["kind"] == "csv" and a["rows"] == 3600 and a["has_clock"] and a["period"] == 1.0 and a["used_by"] == [0]
-    assert b["period"] == 10.0 and b["timezone"] == "Europe/Prague" and b["columns"] == ["FI100.Pritok"]
+    assert b["period"] == 10.0 and b["timezone"] == "Europe/Prague" and b["columns"] == ["FI100.Inflow"]
     assert b["start"] == 0.0 and a["start"] == 0.0 and s["common"]["end"] == pytest.approx(3590.0)
     assert {k["id"] for k in s["kinds"]} == {"csv", "txt", "xlsx", "opc"} and s["time_grid"]["mode"] == "overlap"
     assert client.get(f"{V1}/workspaces/{wid}/sources/s2").json()["name"] == "b.csv"
@@ -103,10 +103,10 @@ def test_upload_errors(client):
 def test_patch_source_offset_timezone_and_grid(client):
     wid = _setup(client)
     m = client.get(f"{V1}/workspaces/{wid}/loops/0/mapping").json()
-    m["roles"]["dv"] = [{"source": "s2", "column": "FI100.Pritok"}]
+    m["roles"]["dv"] = [{"source": "s2", "column": "FI100.Inflow"}]
     assert client.put(f"{V1}/workspaces/{wid}/loops/0/mapping", json=m).status_code == 200
     w = client.get(f"{V1}/workspaces/{wid}").json()
-    assert w["dists"] == ["FI100.Pritok"] and w["n"] == 3591
+    assert w["dists"] == ["FI100.Inflow"] and w["n"] == 3591
     r = client.patch(f"{V1}/workspaces/{wid}/sources/s2", json={"offset_s": 60.0})
     assert r.status_code == 200 and r.json()["offset_s"] == 60.0 and client.get(f"{V1}/workspaces/{wid}").json()["n"] == 3540
     assert client.patch(f"{V1}/workspaces/{wid}/sources/s2", json={"offset_s": 1e7}).status_code == 400      # bez překryvu
@@ -140,7 +140,7 @@ def test_mapping_put_get_and_errors(client):
     url = f"{V1}/workspaces/{wid}/loops/0/mapping"
     m = client.get(url).json()
     m.update(tag="LIC101", description="Reactor level", norm_pv=[0, 200], norm_mv=[0, 100], cascade_to=None)
-    m["roles"]["dv"] = [{"source": "s2", "column": "FI100.Pritok"}]
+    m["roles"]["dv"] = [{"source": "s2", "column": "FI100.Inflow"}]
     got = client.put(url, json=m).json()
     assert got["tag"] == "LIC101" and got["description"] == "Reactor level" and got["norm_pv"] == [0, 200]
     assert got["sources"] == ["s1", "s2"] and got["roles"]["dv"][0]["source"] == "s2"
@@ -161,7 +161,7 @@ def test_mapping_patch_changes_only_sent_fields(client):
     """PATCH skládá změny nad stavem serveru: dvě změny ze stejné staré kopie se obě uloží (TICKET-039)."""
     wid = _setup(client)
     url = f"{V1}/workspaces/{wid}/loops/0/mapping"
-    fi, mv = {"source": "s2", "column": "FI100.Pritok"}, {"source": "s1", "column": "LIC101.MV"}
+    fi, mv = {"source": "s2", "column": "FI100.Inflow"}, {"source": "s1", "column": "LIC101.MV"}
     m0 = client.get(url).json()
     assert client.patch(url, json={"roles": {"pv": mv}}).status_code == 200
     got = client.patch(url, json={"roles": {"sp": None}}).json()
@@ -184,9 +184,9 @@ def test_new_loop_with_roles_in_one_request(client):
     """Nová smyčka dostane zvolenou roli už při založení; neplatná role = smyčka nevznikne."""
     wid = _setup(client)
     base = f"{V1}/workspaces/{wid}/loops"
-    fi = {"source": "s2", "column": "FI100.Pritok"}
+    fi = {"source": "s2", "column": "FI100.Inflow"}
     r = client.post(base, json={"mapping": {"tag": "FI100", "roles": {"pv": fi}}}).json()
-    assert r["active"] == 1 and r["loops"][1]["name"] == "FI100" and r["loops"][1]["pv"] == "FI100.Pritok"
+    assert r["active"] == 1 and r["loops"][1]["name"] == "FI100" and r["loops"][1]["pv"] == "FI100.Inflow"
     assert client.get(f"{base}/1/mapping").json()["roles"]["pv"] == fi
     bad = client.post(base, json={"mapping": {"roles": {"pv": {"source": "s9", "column": "x"}}}})
     after = client.get(base).json()
@@ -215,7 +215,7 @@ def test_suggest_by_tag_names_and_apply(client):
 def test_import_mapping_csv(client):
     wid = _setup(client)
     csv = ("loop;role;source;column;description\nLIC101;PV;s1;LIC101.PV;Level\nLIC101;MV;a.csv;LIC101.MV;\n"
-           "LIC101;SP;s1;LIC101.SP;\nLIC101;DV;b.csv;FI100.Pritok;\nLIC101;DV;s1;NOPE;\n")
+           "LIC101;SP;s1;LIC101.SP;\nLIC101;DV;b.csv;FI100.Inflow;\nLIC101;DV;s1;NOPE;\n")
     url = f"{V1}/workspaces/{wid}/loops/import"
     r = client.post(url, content=csv.encode(), headers={"Content-Type": "text/csv"}).json()
     assert [lp["tag"] for lp in r["loops"]] == ["LIC101"] and r["loops"][0]["description"] == "Level"
@@ -231,7 +231,7 @@ def test_import_mapping_csv(client):
 def test_signals_trend_decimation_stats_cursors(client):
     wid = _setup(client)
     url = f"{V1}/workspaces/{wid}/signals/trend"
-    r = client.get(url, params={"names": ["s1:LIC101.PV", "s2:FI100.Pritok"], "n": 100, "at": [0, 1800.5, 99999]}).json()
+    r = client.get(url, params={"names": ["s1:LIC101.PV", "s2:FI100.Inflow"], "n": 100, "at": [0, 1800.5, 99999]}).json()
     assert r["origin"] == "2026-03-01T08:00:00" and r["cursors"] == [0, 1800.5, 99999]
     pv, fi = r["series"]
     assert pv["ref"] == "s1:LIC101.PV" and pv["decimated"] and len(pv["t"]) <= 200 and pv["n_raw"] == 3600
@@ -259,24 +259,24 @@ def test_signals_all_binary_pack_on_common_axis(client):
     assert r.status_code == 200 and r.headers["content-type"] == "application/octet-stream"
     meta, out = signalpack.unframe(r.content)
     assert meta["refs"] == {"LIC101.SP": "s1:LIC101.SP", "LIC101.PV": "s1:LIC101.PV", "LIC101.MV": "s1:LIC101.MV",
-                            "FI100.Pritok": "s2:FI100.Pritok"}
+                            "FI100.Inflow": "s2:FI100.Inflow"}
     assert meta["origin"] == "2026-03-01T08:00:00" and meta["tmin"] == pytest.approx(0.0)
     t_pv, v_pv = out["LIC101.PV"]
-    t_fi, _ = out["FI100.Pritok"]
+    t_fi, _ = out["FI100.Inflow"]
     assert len(t_pv) == 3600 and t_fi[0] == pytest.approx(100.0) and len(t_fi) == 360
     ref = client.get(f"{V1}/workspaces/{wid}/signals/trend", params={"names": ["s1:LIC101.PV"], "n": 20000}).json()["series"][0]
     assert np.allclose(v_pv, ref["v"], atol=1e-4)                       # stejné hodnoty jako zředěná řada bez zředění
     # stejný název sloupce ve dvou souborech
-    _upload(client, wid, "c.csv", _csv(pd.DataFrame({"Time": [0, 1, 2], "FI100.Pritok": [1.0, 2.0, 3.0]})))
+    _upload(client, wid, "c.csv", _csv(pd.DataFrame({"Time": [0, 1, 2], "FI100.Inflow": [1.0, 2.0, 3.0]})))
     names = signalpack.unframe(client.get(f"{V1}/workspaces/{wid}/signals/all").content)[0]["refs"]
-    assert names["b › FI100.Pritok"] == "s2:FI100.Pritok" and names["c › FI100.Pritok"] == "s3:FI100.Pritok"
+    assert names["b › FI100.Inflow"] == "s2:FI100.Inflow" and names["c › FI100.Inflow"] == "s3:FI100.Inflow"
     assert client.get(f"{V1}/workspaces/{_ws(client)}/signals/all").status_code == 409
 
 
 def test_trend_aligns_sources_by_offset_and_timezone(client):
     wid = _setup(client)
     client.patch(f"{V1}/workspaces/{wid}/sources/s2", json={"offset_s": 100.0})
-    r = client.get(f"{V1}/workspaces/{wid}/signals/trend", params={"names": ["s2:FI100.Pritok"]}).json()
+    r = client.get(f"{V1}/workspaces/{wid}/signals/trend", params={"names": ["s2:FI100.Inflow"]}).json()
     assert r["series"][0]["t"][0] == pytest.approx(100.0)
 
 

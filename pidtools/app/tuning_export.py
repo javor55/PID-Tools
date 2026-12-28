@@ -6,6 +6,9 @@ rows [{key, name, unit, values [Set 1, Set 2], sel}] (parametry bloku), metrics 
 """
 import math
 
+from ..i18n import T
+from .messages import ctl_name
+
 __all__ = ["FORMATS", "export"]
 
 
@@ -21,14 +24,14 @@ def _num(x, dec="."):
 
 def _head(ctx, mark):
     p = ctx["profile"]
-    s = f"{mark} {p['vendor']} {p['block']} ({p['name']}), model {ctx['model']}, set {ctx['sel']}"
-    return s + ("" if p["verified"] else f"\n{mark} UNVERIFIED profile - check against the block manual")
+    s = T("exp_head", ctl=f"{ctl_name(p['vendor'])} {ctl_name(p['block'])} ({ctl_name(p['name'])})", m=ctx["model"], n=ctx["sel"])
+    return f"{mark} {s}" + ("" if p["verified"] else f"\n{mark} {T('exp_unverified')}")
 
 
 def _csv(ctx):
     """Srovnání sad: parametr; jednotka; Set 1; Set 2 (+ robustnost) – středník a desetinná čárka (Excel)."""
     dec = ctx.get("dec", ",")
-    out = ["parameter;unit;" + ";".join(f"set_{n}" for n in ctx["sets"])]
+    out = [";".join([T("exp_param"), T("exp_unit"), *(f"{T('exp_set')}_{n}" for n in ctx["sets"])])]
     out += [";".join([r["name"], r["unit"] or ""] + [_num(v, dec) for v in r["values"]]) for r in ctx["rows"]]
     out += [";".join([m["name"], ""] + [_num(v, dec) for v in m["values"]]) for m in ctx["metrics"]]
     return "\n".join(out) + "\n"

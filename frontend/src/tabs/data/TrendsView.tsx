@@ -5,7 +5,7 @@
 // Data: úrovně detailu (api/lod.ts) – celý záznam se nestahuje, prohlížeč má přehled celého záznamu a detail výřezu.
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { request } from "../../api/client";
+import { request, errText } from "../../api/client";
 import { type LodSigSpec, makeLodApi, sigInfo, useLodInfo } from "../../api/lod";
 import { Card } from "../../components/Card";
 import { toastError } from "../../components/Toasts";
@@ -133,7 +133,7 @@ export function TrendsMain() {
       await request("PUT", `/workspaces/${wid}/range/common`, { a: ab[0], b: ab[1] });
       await qc.invalidateQueries({ queryKey: ["ws", wid] });
       setMsg({ ok: true, text: T("trd_ui_marked_model"), to: "model" });
-    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    } catch (e) { setMsg({ ok: false, text: T(errText(e)) }); }
   }
   async function markDiag() {
     const ab = cursor();
@@ -142,7 +142,7 @@ export function TrendsMain() {
       const r = await request<{ a: number; b: number }>("PUT", `/workspaces/${wid}/range/common?apply=false`, { a: ab[0], b: ab[1] });
       setDiag({ ...win, a: [r.a, r.b] });
       setMsg({ ok: true, text: T("trd_ui_marked_diag"), to: "diag" });
-    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    } catch (e) { setMsg({ ok: false, text: T(errText(e)) }); }
   }
   const applyLayout = (m: LayoutMode) => {
     setLayout(m);
@@ -169,7 +169,7 @@ export function TrendsMain() {
             {msg.text}{msg.ok && <> <button type="button" className="link" onClick={() => setTab(msg.to!)}>{T("trd_ui_open")}</button></>}</span>}
         </div>
       </Card>
-      {pack.isError && <Card title={T("trd_ui_title")}><p className="err">{String((pack.error as Error).message)}</p></Card>}
+      {pack.isError && <Card title={T("trd_ui_title")}><p className="err">{T(errText(pack.error))}</p></Card>}
       {!pack.data && !pack.isError && <Card title={T("trd_ui_title")} testid="trd-loading"><LoadingSkeleton /></Card>}
       <div ref={box} className="viewer-host trd-viewer" data-testid="trd-viewer" />
     </div>

@@ -2,7 +2,7 @@
 // přetažení CSV / XLSX). Panel (karty): Zdroj dat, Signály smyčky, Statistika, Jednotky a rozsahy, Pokračovat na Model.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError } from "../api/client";
+import { errText } from "../api/client";
 import type { components } from "../api/schema";
 import { PrimaryAction, SideCard } from "../components/Ui";
 import { UploadProgress } from "../components/UploadProgress";
@@ -30,7 +30,7 @@ function useUpload() {
       await uploadFile(wid, f);
       await qc.invalidateQueries({ queryKey: ["ws", wid] });
     } catch (e) {
-      setErr(e instanceof ApiError ? T(e.message) : String(e));
+      setErr(T(errText(e)));
     }
   };
   return { load, err };

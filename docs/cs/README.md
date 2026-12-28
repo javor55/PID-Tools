@@ -88,8 +88,8 @@ Provoz na interním serveru, web pro tým a aktualizace: [nasazeni.md](nasazeni.
 1. **Data** – nahrajte export, zkontrolujte sloupce PV / MV / SP (případně měřené poruchy) a vyberte úsek
    s výraznými změnami MV (skokový test v ručním režimu) nebo SP (v automatu).
 2. **Model** – spusťte identifikaci, vyberte model s dobrou shodou, zkontrolujte rezidua a ověřte ho na jiném úseku.
-3. **Ladění** – nastavte blok PIDConL jako v PCS 7 (hlavně **rozsah NormPV / NormMV**), do Set 1 zadejte současné
-   parametry z faceplatu, zvolte metodu a nový návrh převezměte do Set 2. Porovnejte Ms a simulaci.
+3. **Ladění** – nastavte blok PIDConL jako v PCS 7 (hlavně **rozsah NormPV / NormMV**), do sady 1 zadejte současné
+   parametry z faceplatu, zvolte metodu a nový návrh převezměte do sady 2. Porovnejte Ms a simulaci.
 4. **APC** – podívejte se na doporučení; pokročilé struktury jsou volitelné.
 5. **Živá simulace** – vyzkoušejte obě sady interaktivně.
 6. **Projekt a report** – uložte projekt a vytvořte protokol z ladění.

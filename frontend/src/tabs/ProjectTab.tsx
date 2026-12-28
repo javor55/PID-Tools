@@ -2,7 +2,7 @@
 // (HTML v izolovaném iframe) a jeho stažení.
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, bytes } from "../api/client";
+import { ApiError, bytes, errText } from "../api/client";
 import { Card } from "../components/Card";
 import { TextSetting } from "../components/Fields";
 import { PrimaryAction, SideCard, Seg } from "../components/Ui";
@@ -97,7 +97,7 @@ function ProjectBox() {
     if (!wid) return;
     setMsg(null);
     try { await saveProject({ wid, withData, base }); }
-    catch (e) { setMsg({ err: true, text: e instanceof ApiError ? T(e.message) : String(e) }); }
+    catch (e) { setMsg({ err: true, text: T(errText(e)) }); }
   }
   async function open(f: File | undefined) {
     if (f && wid) await openProject(wid, f, qc, T);
@@ -160,7 +160,7 @@ function ReportBox({ pre }: { pre?: ReactNode }) {
     try {
       const meta = Object.fromEntries(["plant", "author", "comment"].map((k) => [k, st[`rep_${k}`] ?? ""]));
       rep.set({ html: new TextDecoder().decode(await bytes("POST", `/workspaces/${wid}/report/summary?lang=${lang}`, { meta })), busy: false });
-    } catch (e) { rep.set({ busy: false, html: null, err: e instanceof ApiError ? T(e.message) : String(e) }); }
+    } catch (e) { rep.set({ busy: false, html: null, err: T(errText(e)) }); }
   }
   return (
     <>

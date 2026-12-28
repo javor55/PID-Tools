@@ -116,20 +116,20 @@ zadáním čísel.
 
 1. **Data pro identifikaci** (nad tlačítkem *Identifikovat*): *Automaticky podle záznamu* (výchozí) rozpozná, kdy MV
    mění člověk (ručně, MAN – skoky) a kdy regulátor (AUTO – MV sleduje odchylku), a ukáže podíl AUTO v úseku.
-   Převažuje-li AUTO, mění se SP a Set 1 obsahuje skutečný regulátor ze záznamu (ne výchozí Gain 1 / TI 100),
+   Převažuje-li AUTO, mění se SP a sada 1 obsahuje skutečný regulátor ze záznamu (ne výchozí Gain 1 / TI 100),
    použije identifikaci v uzavřené smyčce, jinak MV → PV. Model MV → PV z dat se
    smyčkou v AUTO vychází zkreslený (typicky chybí dopravní zpoždění a ladění pak vyjde nesmyslně tvrdé) – aplikace
    upozorní a nabídne *Zúžit na ruční úsek* nebo *Identifikovat v uzavřené smyčce*.
    **Kombinace (úseky podle vstupů):** každý úsek MV má volbu *Ručně* / *AUTO* (výchozí podle rozpoznání v záznamu).
    Jeden model se pak fituje na všechny úseky najednou – ruční úseky jako MV → PV, úseky v AUTO porovnáním se
-   simulací smyčky s regulátorem *Set 1* (PV i MV, s rozběhem od skutečného stavu před úsekem). Ruční úseky dají
-   dobře zesílení a časovou konstantu, úseky v AUTO pomohou s dopravním zpožděním. Set 1 (Gain, TI, TD a rozsahy
+   simulací smyčky s regulátorem *sady 1* (PV i MV, s rozběhem od skutečného stavu před úsekem). Ruční úseky dají
+   dobře zesílení a časovou konstantu, úseky v AUTO pomohou s dopravním zpožděním. Sada 1 (Gain, TI, TD a rozsahy
    NormPV / NormMV) musí odpovídat regulátoru v záznamu – když simulace na úsecích v AUTO sedí se záznamem pod 50 %,
    aplikace upozorní.
    **Modely** – vyberte, které struktury vyzkoušet (výchozí: všechny; nejlepší podle shody se nabídne).
    Integrační modely jsou pro procesy, které se neustálí (hladina). Pomalý proces skoro bez dopravního zpoždění se
    označí jako pravděpodobná chyba identifikace; Ladění navíc upozorní na velmi vysoké zesílení smyčky K·Gain nebo
-   návrh víc než 20× jiný než současný Set 1.
+   návrh víc než 20× jiný než současná sada 1.
 2. **Nastavení identifikace**:
    - *Max. θ* – horní mez dopravního zpoždění;
    - *Neměřené poruchy* – žádné / střední (filtr pomalých změn) / silné (odhad pomalé poruchy spolu s modelem);
@@ -141,7 +141,7 @@ zadáním čísel.
    s možností je zafixovat a dofitovat zbytek (např. známé zpoždění).
 5. **Nejistota modelu** – bootstrap: rozptyl parametrů a odezev; použije se pro robustní ladění a rozptyl
    simulací.
-6. **Ověření modelu** – model na jiném úseku dat a přehrání smyčky se Set 1 (zda simulace odpovídá tomu, jak
+6. **Ověření modelu** – model na jiném úseku dat a přehrání smyčky se sadou 1 (zda simulace odpovídá tomu, jak
    smyčka skutečně běžela).
 
 Model se ukládá ke konkrétním datům a úseku; při změně dat aplikace upozorní, že je potřeba identifikovat znovu.
@@ -159,8 +159,8 @@ Změna rozsahu regulátoru model jen přepočítá.
    - prvky smyčky: filtr PV, rychlost MV, rampa SP.
 2. **Doporučení D složky** – podle poměru zpoždění a časových konstant (PI vs. PID).
 3. **Metoda** – SIMC, iSIMC, Lambda, AMIGO, průměrovací, optimalizace (viz [Metody](metody.md)).
-4. **Sady parametrů** – **Set 1** = současné parametry z faceplatu (srovnání), **Set 2** = nový návrh
-   (tlačítkem *Zapsat do Set 2*). Tabulka robustnosti: Ms, GM, PM, šum MV, případně nejhorší Ms přes nejistotu
+4. **Sady parametrů** – **Sada 1** = současné parametry z faceplatu (srovnání), **Sada 2** = nový návrh
+   (tlačítkem *Zapsat do sady 2*). Tabulka robustnosti: Ms, GM, PM, šum MV, případně nejhorší Ms přes nejistotu
    modelu.
 5. **Porovnání všech metod** (pohled *Všechny metody*) – všechny metody vedle sebe s Ms a IAE; výběr lze zapsat do sady.
 6. **Scénář simulace** – vlastní události (skok, rampa, sinus, pulzy, šum na SP, vstup procesu, PV nebo měřenou
@@ -195,7 +195,7 @@ Nahoře je **doporučení** podle modelů a vazeb mezi smyčkami projektu. Každ
 Smyčka běží přímo v prohlížeči – změny se projeví okamžitě.
 
 - režim **Auto / Ruční**, změna SP, ruční MV, rychlost 1 / 10 / 50 / 200×;
-- **porovnání sad** (Set 1 vs. Set 2 současně), zápis upravených parametrů zpět do sad;
+- **porovnání sad** (sada 1 proti sadě 2 současně), zápis upravených parametrů zpět do sad;
 - **poruchy**: skok, rampa, sinus, náhodná, pulz – na vstupu nebo výstupu procesu;
 - **měření**: šum PV a filtr;
 - **změna procesu** (K, T, θ, stikce) – jak smyčka snese chybu modelu;
@@ -224,7 +224,7 @@ změn (jen šum) spolehlivý model nevznikne – kontrola kvality dat to řekne.
 **Kde nastavím rozsah PV?** V záložce Ladění › Blok PIDConL (NormPV / NormMV). Data zůstávají v reálných
 jednotkách; rozsah určuje, jak se přepočítá Gain.
 
-**Proč je Set 1 „nestabilní“?** Set 1 má být současné nastavení z faceplatu. Dokud obsahuje výchozí zástupné
+**Proč je sada 1 „nestabilní“?** Sada 1 má obsahovat současné nastavení z faceplatu. Dokud obsahuje výchozí zástupné
 hodnoty, aplikace vás na to upozorní.
 
 **Mám víc smyček v jednom exportu.** Přidejte je tlačítkem *+ Smyčka*; každá si vybere své sloupce.

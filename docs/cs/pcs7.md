@@ -13,7 +13,7 @@ s konkrétními hodnotami pro vaši smyčku – tady je přehled.
 | V aplikaci | V PCS 7 | Poznámka |
 |---|---|---|
 | Rozsah regulátoru **NormPV / NormMV** | normovací rozsahy PV a MV bloku | musí odpovídat bloku – podle nich se přepočítává Gain |
-| **Gain, TI, TD** (Set 2) | Gain, TI, TD | ideální tvar, Gain bezrozměrný; záporný Gain = opačný smysl působení |
+| **Gain, TI, TD** (sada 2) | Gain, TI, TD | ideální tvar, Gain bezrozměrný; záporný Gain = opačný smysl působení |
 | **DiffGain** | DiffGain (faceplate *Derivative gain*) | filtr D složky TD/DiffGain |
 | **PropFacSP** | PropFacSP | váha SP v P složce 0–1 (1 = P z odchylky, 0 = P jen z PV) – stejná hodnota |
 | **D ze zpětné vazby** | DiffToFbk = 1 (jinak 0) | D jen z PV – bez derivačního rázu při změně SP |
@@ -23,7 +23,7 @@ s konkrétními hodnotami pro vaši smyčku – tady je přehled.
 | Řídicí pásmo | ConZone | jen pro gain scheduling podle ER / srovnání |
 | Dopředná vazba | FFwd, FFwdHiLim, FFwdLoLim | viz níže |
 
-**Postup:** do *Set 1* zadejte současné parametry z faceplatu, nový návrh je v *Set 2*. Tabulka parametrů
+**Postup:** do *sady 1* zadejte současné parametry z faceplatu, nový návrh je v *sadě 2*. Tabulka parametrů
 v Ladění a sekce *Parametry regulátoru PIDConL* v protokolu z ladění uvádějí původní a nové hodnoty. Parametry zapisujte ve faceplatu nebo v CFC;
 změny provedené online načtěte zpět do ES, aby zůstaly v offline datech.
 

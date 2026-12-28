@@ -5,7 +5,7 @@ import type { components } from "../api/schema";
 import { LineChart, type Series } from "../components/LineChart";
 import { Help, Seg } from "../components/Ui";
 import { useSettings, usePatchSettings, useWs, useWsQuery } from "../data";
-import { useT } from "../i18n";
+import { N, useT } from "../i18n";
 import { MV_STYLE } from "./modelConst";
 
 type ModelState = components["schemas"]["ModelState"];
@@ -41,9 +41,9 @@ function RatingTable({ v, unit }: { v: ValidateOut; unit: string }) {
       <tbody>
         {rows.map(([name, m], i) => (
           <tr key={i} data-row={i === 0 ? "id" : "val"}>
-            <td>{name}</td><td className="mono" data-testid={i === 0 ? "val-fit-id" : "val-fit-val"}>{m.FIT.toFixed(1)}</td>
-            <td className="mono">{m.NRMSE.toFixed(2)}</td><td className="mono">{(m.IAE * v.pv_range / 100).toPrecision(3)}</td>
-            <td className="mono">{m.R2.toFixed(3)}</td><td className="mono">{(100 * m.frac_acf).toFixed(0)} %</td>
+            <td>{name}</td><td className="mono" data-testid={i === 0 ? "val-fit-id" : "val-fit-val"}>{N(m.FIT.toFixed(1))}</td>
+            <td className="mono">{N(m.NRMSE.toFixed(2))}</td><td className="mono">{N((m.IAE * v.pv_range / 100).toPrecision(3))}</td>
+            <td className="mono">{N(m.R2.toFixed(3))}</td><td className="mono">{(100 * m.frac_acf).toFixed(0)} %</td>
             <td className="mono">{(100 * m.frac_ccf).toFixed(0)} %</td><td>{T("st_" + m.status)}</td>
           </tr>))}
       </tbody>
@@ -104,8 +104,8 @@ export function ValidationCard({ model }: { model: ModelState }) {
         <>
           <div className="row small" data-testid="val-fits">
             <span>{eff === "pred" ? T("fit_pred") : T("fit_pv")}: <b className="mono" data-testid="val-fit-pv">
-              {v.fit_pv == null ? "–" : v.fit_pv.toFixed(1) + " %"}</b></span>
-            {eff === "cl" && <span>{T("fit_mv")}: <b className="mono">{v.fit_mv == null ? "–" : v.fit_mv.toFixed(1) + " %"}</b></span>}
+              {v.fit_pv == null ? "–" : N(v.fit_pv.toFixed(1)) + " %"}</b></span>
+            {eff === "cl" && <span>{T("fit_mv")}: <b className="mono">{v.fit_mv == null ? "–" : N(v.fit_mv.toFixed(1)) + " %"}</b></span>}
           </div>
           {!v.stable && <div className="err small" role="alert">{T("err_sim_unstable", { n: T(which === 1 ? "val_cur" : "val_new") })}</div>}
           <div className={"small " + (v.verdict === "ok" ? "" : "warn")} data-testid="val-verdict" data-verdict={v.verdict}>
@@ -143,7 +143,7 @@ export function ModelViews({ model }: { model: ModelState }) {
   if (view === "all" && c) {
     const x = nan(c.t);
     ser.push({ name: T("measured"), x, y: nan(c.pv), color: "#1f5fa8", width: 1.3 });
-    c.models.forEach((m) => ser.push({ name: `${m.code} (${m.fit.toFixed(1)} %)`, x, y: nan(m.y), color: COLORS[m.code] ?? "#444", width: 1.8 }));
+    c.models.forEach((m) => ser.push({ name: `${m.code} (${N(m.fit.toFixed(1))} %)`, x, y: nan(m.y), color: COLORS[m.code] ?? "#444", width: 1.8 }));
   }
   return (
     <div className="card span-all" data-testid="model-views">

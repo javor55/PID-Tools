@@ -1,5 +1,6 @@
 // APC › Kaskáda: model vnitřní smyčky (jiná smyčka projektu / ručně / z dat), ladění vnitřní a vnější smyčky (klíče cas_*),
 // oddělení rychlostí, hodnoty pro šablonu CascadeControl a simulace kaskády. Aktivní smyčka je vnější.
+import { errText } from "../../api/client";
 import { useState } from "react";
 import type { components } from "../../api/schema";
 import { NumSetting, SelectSetting } from "../../components/Fields";
@@ -58,8 +59,8 @@ function DataInputs({ inp }: { inp: CascadeInfo["inputs"] }) {
     setBusy(true); setErr(null);
     try {
       const j = await run("/apc/cascade/fit", { ipv: ipvSel, imv: imv ?? sigs[1] ?? sigs[0], ilo: lo ?? dLo, ihi: hi ?? dHi }, T("cas_fit"));
-      if (j.state !== "done") setErr(j.error ?? j.state);
-    } catch (e) { setErr(String((e as Error).message)); }
+      if (j.state !== "done" && j.state !== "cancelled") setErr(T(j.error ?? "job_lost"));
+    } catch (e) { setErr(T(errText(e))); }
     setBusy(false);
   };
   const sel = (label: string, v: string | undefined, def: string, set: (x: string) => void, testid: string, title?: string) => (

@@ -311,9 +311,9 @@ export default function (component) {
     $("pps").disabled = stepT; $("pps").placeholder = stepT ? L.period_hint : "";
     if (stepT) $("pps").value = ""; else setNum("pps", S.dist.Pp);
     $("pfv").textContent = fmt(S.pvf) + " s";
-    $("pkv").textContent = "× " + S.plant.k.toFixed(2);
-    $("ptv").textContent = "× " + S.plant.t.toFixed(2);
-    $("pthv").textContent = "× " + S.plant.th.toFixed(2);
+    $("pkv").textContent = "× " + dcm(S.plant.k.toFixed(2));
+    $("ptv").textContent = "× " + dcm(S.plant.t.toFixed(2));
+    $("pthv").textContent = "× " + dcm(S.plant.th.toFixed(2));
     $("stv").textContent = fmt(S.plant.stic) + " " + CFG.u_mv;
     $("run").textContent = S.run ? "⏸ " + L.pause : "▶ " + L.start;
     $("run").className = S.run ? "go" : "primary";
@@ -429,11 +429,11 @@ export default function (component) {
     applyMeas(); event(L.noise_pv + " " + fmt(S.noise));
   };
   slider("pfs", 0, CFG.pvf_max, S.pvf, CFG.pvf_max / 500, (v) => { S.pvf = v; applyMeas(); }, () => event(L.pvf + " " + fmt(S.pvf)));
-  slider("pks", 0.5, 2, S.plant.k, 0.01, (v) => { S.plant.k = v; applyPlant(); }, () => event(L.pk + " ×" + S.plant.k.toFixed(2)));
-  slider("pts", 0.5, 2, S.plant.t, 0.01, (v) => { S.plant.t = v; applyPlant(); }, () => event(L.pt + " ×" + S.plant.t.toFixed(2)));
-  slider("pths", 0.5, 2, S.plant.th, 0.01, (v) => { S.plant.th = v; applyPlant(); }, () => event(L.pth + " ×" + S.plant.th.toFixed(2)));
+  slider("pks", 0.5, 2, S.plant.k, 0.01, (v) => { S.plant.k = v; applyPlant(); }, () => event(L.pk + " ×" + dcm(S.plant.k.toFixed(2))));
+  slider("pts", 0.5, 2, S.plant.t, 0.01, (v) => { S.plant.t = v; applyPlant(); }, () => event(L.pt + " ×" + dcm(S.plant.t.toFixed(2))));
+  slider("pths", 0.5, 2, S.plant.th, 0.01, (v) => { S.plant.th = v; applyPlant(); }, () => event(L.pth + " ×" + dcm(S.plant.th.toFixed(2))));
   slider("sts", 0, 0.05 * MR, S.plant.stic, MR / 5000, (v) => { S.plant.stic = v; applyStic(); }, () => event(L.stic + " " + fmt(S.plant.stic)));
-  seg("win", WINDOWS.map((w) => [w, w === "auto" ? L.win_auto + " (" + (CFG.window / 60).toFixed(CFG.window < 600 ? 1 : 0) + " min)" : w / 60 + " min"]), S.win,
+  seg("win", WINDOWS.map((w) => [w, w === "auto" ? L.win_auto + " (" + dcm((CFG.window / 60).toFixed(CFG.window < 600 ? 1 : 0)) + " min)" : w / 60 + " min"]), S.win,
       (v) => { S.win = v; S.view = null; });
   tuneInputs();
   if (CFG.apc) {

@@ -162,7 +162,7 @@ function Settings() {
         </label>
         <label className="field">
           <span>{T("ui_theme")}</span>
-          <select aria-label="theme" value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
+          <select aria-label={T("ui_theme")} data-theme-select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
             <option value="system">{T("ui_theme_system")}</option>
             <option value="light">{T("ui_theme_light")}</option>
             <option value="dark">{T("ui_theme_dark")}</option>

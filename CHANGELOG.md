@@ -47,6 +47,14 @@
   is shown. Cursor values, the table, CSV export, the event list and the analyses (step response, correlation, XY, segment
   comparison) always use all samples (computed on the server or from exact samples of the range, with a clear message when
   the range is too long).
+- **OPT on a scenario and *All loops* use all free processor cores.** OPT for a PID on the demo data takes 5 s on 4 cores (13 s
+  before); identification of 8 loops with a disturbance 27 s (87 s before). The results are the same. The progress shows the number of
+  finished loops and those being calculated. Every simulation of the loop is about 1.7× faster.
+- **One language at a time.** English is the base language; in any other language the messages of the server, failed calculations, a lost
+  connection, names and notes of the built-in controllers, the export for the control system and all labels are now translated too.
+  API errors carry a stable code in `detail` and a sentence for the user in `message`. Numbers and dates follow the language too
+  (1.5 and 8 Oct 2024 in English, 1,5 and 8.10.2024 in Czech) in tables, charts, messages and reports.
+- **Demo data:** the disturbance signal is now called `FI100.Inflow` (was `FI100.Pritok`). Saved projects keep their names.
 
 ## 4.0.0 beta 6 – one time-series chart, consistent model tables
 

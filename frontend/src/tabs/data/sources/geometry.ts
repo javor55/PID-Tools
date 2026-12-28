@@ -1,6 +1,7 @@
 // Čisté pomocné funkce obrazovky Zdroje a smyčky: geometrie časových pruhů, stav mapování smyčky, odkazy na sloupce,
 // minigrafy. Bez Reactu, aby šly testovat samostatně (frontend/tests/sources.test.ts).
 import type { components } from "../../../api/schema";
+import { dayText, N } from "../../../lib/locale";
 
 export type SourceInfo = components["schemas"]["SourceInfo"];
 export type LoopMapping = components["schemas"]["LoopMapping"];
@@ -124,12 +125,12 @@ export function ticks(lo: number, hi: number, origin: string | null, target = 5)
 const p2 = (n: number) => String(n).padStart(2, "0");
 const utc = (origin: string, t: number) => new Date(Date.parse(origin + "Z") + t * 1000);
 
-/** Čas na ose [s od počátku] jako „H:MM“ (s datem „D.M. H:MM“); bez hodin v souboru doba. */
+/** Čas na ose [s od počátku] jako „H:MM“ (s datem „8.10. H:MM“, anglicky „8 Oct H:MM“); bez hodin v souboru doba. */
 export function fmtClock(t: number, origin: string | null, withDate = false): string {
   if (!origin) return fmtDur(t);
   const d = utc(origin, t);
   const hm = `${d.getUTCHours()}:${p2(d.getUTCMinutes())}` + (d.getUTCSeconds() ? `:${p2(d.getUTCSeconds())}` : "");
-  return withDate ? `${d.getUTCDate()}.${d.getUTCMonth() + 1}. ${hm}` : hm;
+  return withDate ? `${dayText(d)} ${hm}` : hm;
 }
 
 /** Rozsah zdroje: „8.10. 6:00–14:00“ (jeden den) / „8.10. 6:00 – 9.10. 2:00“; bez hodin „0 s – 4 h“. */
@@ -141,10 +142,10 @@ export function fmtRange(start: number | null | undefined, end: number | null | 
   return sameDay ? `${fmtClock(start, origin, true)}–${fmtClock(end, origin)}` : `${fmtClock(start, origin, true)} – ${fmtClock(end, origin, true)}`;
 }
 
-/** Doba / čas v sekundách čitelně: 0,5 s · 90 s → 1,5 min · 3 600 → 1 h. */
+/** Doba / čas v sekundách čitelně (desetinný oddělovač podle jazyka): 0,5 s · 90 s → 1,5 min · 3 600 → 1 h. */
 export function fmtDur(s: number): string {
   const a = Math.abs(s);
-  const num = (x: number) => String(+x.toPrecision(3)).replace(".", ",");
+  const num = (x: number) => N(+x.toPrecision(3));
   if (a < 120) return `${num(s)} s`;
   if (a < 3600) return `${num(s / 60)} min`;
   if (a < 172800) return `${num(s / 3600)} h`;
@@ -154,7 +155,7 @@ export function fmtDur(s: number): string {
 /** Perioda vzorkování [s] jako text („1 s“, „500 ms“); chybějící „–“. */
 export function fmtPeriod(s: number | null | undefined): string {
   if (s == null || !(s > 0)) return "–";
-  if (s < 1) return `${+(s * 1000).toPrecision(3)} ms`.replace(".", ",");
+  if (s < 1) return `${N(+(s * 1000).toPrecision(3))} ms`;
   return fmtDur(s);
 }
 

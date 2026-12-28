@@ -10,15 +10,15 @@ import { CheckSetting, NumSetting } from "../components/Fields";
 import { DiagChart } from "../components/DiagChart";
 import { SideCard, Seg } from "../components/Ui";
 import { usePatchSettings, useSettings, useWs } from "../data";
-import { useT } from "../i18n";
+import { N, useT } from "../i18n";
 import { timeUnit } from "../lib/series";
 import { type DiagWin, useUi } from "../store";
 import "../styles/diag.css";
 
 type Diagnostics = components["schemas"]["Diagnostics"];
 type Win = [number, number];
-const g = (x: unknown, n: number) => (typeof x === "number" && Number.isFinite(x) ? String(+x.toPrecision(n)) : "—");
-const f = (x: unknown, n: number) => (typeof x === "number" && Number.isFinite(x) ? x.toFixed(n) : "—");
+const g = (x: unknown, n: number) => (typeof x === "number" && Number.isFinite(x) ? N(+x.toPrecision(n)) : "—");
+const f = (x: unknown, n: number) => (typeof x === "number" && Number.isFinite(x) ? N(x.toFixed(n)) : "—");
 
 /** Úseky A / B a porovnání: stav prohlížeče podle záznamu (výchozí A = celý záznam, B = druhá polovina). */
 export function useDiagWin(): DiagWin | null {
@@ -240,12 +240,12 @@ export function DiagSide() {
       <SideCard title={T("dk_sec_diag_seg")} help={T("diag_intro")} testid="diag-side-seg">
         <div className="diag-seg">
           <span>{T("seg_a")}</span>
-          <Bound label={`${T("seg_a")} od`} v={win.a[0]} unit={unit} onSet={(x) => setDiag({ ...win, a: clamp([x, win.a[1]]) })} />
-          <Bound label={`${T("seg_a")} do`} v={win.a[1]} unit={unit} onSet={(x) => setDiag({ ...win, a: clamp([win.a[0], x]) })} />
+          <Bound label={`${T("seg_a")} – ${T("ui_opc_from")}`} v={win.a[0]} unit={unit} onSet={(x) => setDiag({ ...win, a: clamp([x, win.a[1]]) })} />
+          <Bound label={`${T("seg_a")} – ${T("ui_opc_to")}`} v={win.a[1]} unit={unit} onSet={(x) => setDiag({ ...win, a: clamp([win.a[0], x]) })} />
           {win.cmp && <>
             <span>{T("seg_b")}</span>
-            <Bound label={`${T("seg_b")} od`} v={win.b[0]} unit={unit} onSet={(x) => setDiag({ ...win, b: clamp([x, win.b[1]]) })} />
-            <Bound label={`${T("seg_b")} do`} v={win.b[1]} unit={unit} onSet={(x) => setDiag({ ...win, b: clamp([win.b[0], x]) })} />
+            <Bound label={`${T("seg_b")} – ${T("ui_opc_from")}`} v={win.b[0]} unit={unit} onSet={(x) => setDiag({ ...win, b: clamp([x, win.b[1]]) })} />
+            <Bound label={`${T("seg_b")} – ${T("ui_opc_to")}`} v={win.b[1]} unit={unit} onSet={(x) => setDiag({ ...win, b: clamp([win.b[0], x]) })} />
           </>}
         </div>
         <label className="diag-cmp" title={T("h_perf_compare")}>

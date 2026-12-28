@@ -186,6 +186,8 @@ def _harris_min(p):
 
 def _health(ls, harris_min):
     """Stav smyčky projektu: analýza celého záznamu jejími sloupci (jako v přehledu smyček)."""
+    if ls.sig is None:
+        return LoopHealth(ok=False, err="ui_no_data", score=0, problems=[])
     r = audit.analyse_loop(ls.sig, _loop_def(ls, ls.c_pv), ls.ts_user, harris_min=harris_min)
     return LoopHealth(ok=bool(r["ok"]), err=r["err"], score=int(r["score"]), kpis=_plain(r.get("kpis")),
                   problems=[AuditProblem(key=k, severity=int(v)) for k, v in r["problems"]])
@@ -304,7 +306,8 @@ def router(get_proj, jobs):
     @r.post("/batch", response_model=JobInfo)
     def batch_start(wid: str, body: BatchReq):
         """
-        Hromadná akce nad vybranými smyčkami jako jedna úloha (průběh „3 / 12 · název“, zrušení zachová hotové smyčky):
+        Hromadná akce nad vybranými smyčkami jako jedna úloha; smyčky se počítají současně na volných jádrech (průběh
+        „hotovo / celkem · počítané smyčky“, zrušení zachová hotové smyčky):
         `identify` (výchozí nastavení smyčky), `tune` (návrh uložený u smyčky, Set 2 se nemění), `accept` (návrhy →
         Set 2). Smyčka bez použitelných dat se přeskočí s důvodem. Výsledek po smyčkách: GET /batch/{jid}.
         """
@@ -334,8 +337,12 @@ def router(get_proj, jobs):
                 batch.apply_delta(ls, delta)
             cur.touch()
 
-        jid = jobs.submit(batch.run, items, body.action, params, tasks.run, timeout=1800 + 900 * len(items),
-                          on_partial=partial)
+        order, names = [it["loop"] for it in items], [it["name"] for it in items]
+        run["order"] = order
+        jid = jobs.submit(batch.run_group, body.action, params, tasks.run, parts=batch.groups(items, body.action),
+                          finish=lambda out: batch.ordered(sum(out, []), order),
+                          timeout=1800 + 900 * len(items), on_partial=partial,
+                          note=lambda running: batch.note(names, len(run["rows"]), running))
         runs[jid] = run
         while len(runs) > KEEP_BATCH:
             runs.popitem(last=False)
@@ -371,7 +378,7 @@ def router(get_proj, jobs):
         if run is None or run["wid"] != wid:
             raise HTTPException(404, "batch not found")
         return BatchOut(job=job_info(jobs, jid), action=run["action"], total=run["total"],
-                        rows=[BatchRow(**x) for x in run["rows"]])
+                        rows=[BatchRow(**x) for x in batch.ordered(run["rows"], run["order"])])
 
     @r.get("/loops/overview", response_model=LoopsOverview)
     def loops_overview(wid: str):

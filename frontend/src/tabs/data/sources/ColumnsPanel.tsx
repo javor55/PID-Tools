@@ -1,17 +1,18 @@
 // Data › Zdroje a smyčky, pravý panel: všechny sloupce všech souborů s minigrafem a štítky „smyčka · role“. Sloupec lze
 // přetáhnout do buňky role v tabulce smyček, nebo na něj kliknout: nabídka „Přiřadit do smyčky … [PV] [SP] [MV] [DV]
 // [Poloha] [Režim]“ (výchozí aktivní smyčka) a „+ Nová smyčka“, která smyčku založí pojmenovanou podle tagu sloupce.
+import { errText } from "../../../api/client";
 import { useState } from "react";
 import { SideCard } from "../../../components/Ui";
 import { useT } from "../../../i18n";
-import { errText, type Sources, useAct, useActiveLoop, useMappings, usePatchMapping, useSparks } from "./api";
+import { type Sources, useAct, useActiveLoop, useMappings, usePatchMapping, useSparks } from "./api";
 import {
   COL_MIME, type LoopMapping, loopName, type Ref, refKey, type Role, rolePatch, sameRef, sparkPath, usageOf,
 } from "./geometry";
 
 export const PICK_ROLES: Role[] = ["pv", "sp", "mv", "dv", "pos", "mode"];
 
-/** Tag smyčky odvozený z názvu sloupce: „LIC101.PV“ → „LIC101“, „FI100_Pritok“ → „FI100“. */
+/** Tag smyčky odvozený z názvu sloupce: „LIC101.PV“ → „LIC101“, „FI100_Inflow“ → „FI100“. */
 export function tagOf(column: string): string {
   const t = column.split(/[.:/\s]/)[0];
   const m = /^([A-Za-z]{1,6}[-_]?\d{1,6}[A-Za-z]?)/.exec(t);
@@ -37,7 +38,7 @@ function Assign({ col, maps, active, onClose }: { col: Ref; maps: LoopMapping[];
   const name = (i: number) => loopName(maps[i], i, T("src_ui_loop"));
   const run = async (f: () => Promise<unknown>) => {
     setErr(null); setBusy(true);
-    try { await f(); onClose(); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    try { await f(); onClose(); } catch (e) { setErr(T(errText(e))); } finally { setBusy(false); }
   };
   const assign = (role: Role) => run(async () => {
     if (!m || role === cur) return;

@@ -401,7 +401,7 @@ def test_decouple_without_cross_coupling_and_missing_model():
         c.post(f"{u}/data/demo")
         c.patch(f"{u}/settings", json={"chosen": ["P1D"]})
         _done(c, c.post(f"{u}/identify").json())
-        c.post(f"{u}/loops", json={"name": "FIC", "pv": "FI100.Pritok", "mv": "LIC101.MV"})
+        c.post(f"{u}/loops", json={"name": "FIC", "pv": "FI100.Inflow", "mv": "LIC101.MV"})
         c.put(f"{u}/loops/active", json={"index": 0})
         for k in ("decouple", "override"):
             assert c.get(f"{u}/apc/{k}").status_code == 409                 # druhá smyčka nemá model

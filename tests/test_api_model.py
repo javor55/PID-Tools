@@ -70,7 +70,7 @@ def test_demo_identify_like_golden(client):
     again = client.post(f"/api/v1/workspaces/{wid}/identify").json()
     assert again["state"] == "done" and again["cached"]
     # názvy parametrů a validace
-    assert res["I1D"]["names"] == ["Ki", "T1", "θ"] and res["I1D"]["dists"][0]["name"] == "FI100.Pritok"
+    assert res["I1D"]["names"] == ["Ki", "T1", "θ"] and res["I1D"]["dists"][0]["name"] == "FI100.Inflow"
     v = client.get(f"/api/v1/workspaces/{wid}/model/validation").json()
     assert v["code"] == "I1D" and abs(v["metrics"]["FIT"] - ref["res"]["I1D"]["fit"]) < 0.5
     assert len(v["metrics"]["acf"]) > 5 and v["metrics"]["status"] in (0, 1, 2, 3)

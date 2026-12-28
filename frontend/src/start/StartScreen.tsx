@@ -2,7 +2,7 @@
 // ukázková data, „Jak začít“ a nabídka obnovy záchranné kopie po pádu.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, rawRequest, request } from "../api/client";
+import { rawRequest, request, errText } from "../api/client";
 import { uploadFile } from "../data";
 import { dateLocale, useT } from "../i18n";
 import { PublicNotice } from "../deploy";
@@ -34,7 +34,7 @@ function Recovery() {
     try {
       await request("POST", `/workspaces/${wid}/autosave/restore`);
       await qc.invalidateQueries({ queryKey: ["ws", wid] });
-    } catch (e) { setErr(e instanceof ApiError ? e.message : String(e)); }
+    } catch (e) { setErr(T(errText(e))); }
   };
   const discard = async () => { await request("DELETE", "/autosave"); await qc.invalidateQueries({ queryKey: ["recovery"] }); };
   return (
@@ -84,7 +84,7 @@ export function StartScreen({ compact = false }: { compact?: boolean }) {
   const run = async (f: () => Promise<unknown>) => {
     setErr(""); setBusy(true);
     try { await f(); await qc.invalidateQueries({ queryKey: ["ws", wid] }); await qc.invalidateQueries({ queryKey: ["recent"] }); }
-    catch (e) { setErr(e instanceof ApiError ? T(e.message) : String(e)); }
+    catch (e) { setErr(T(errText(e))); }
     setBusy(false);
   };
   const load = (f: File | undefined) => { if (f && wid) void run(() => uploadFile(wid, f)); };

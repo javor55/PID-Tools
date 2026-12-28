@@ -142,7 +142,7 @@ def _two_sources():
     t0 = pd.Timestamp("2026-03-01 08:00:00")
     a = pd.DataFrame({"Time": t0 + pd.to_timedelta(t, unit="s"), "LIC101.SP": sp, "LIC101.PV": pv, "LIC101.MV": mv})
     idx = np.arange(0, len(t), 10)
-    b = pd.DataFrame({"Time": t0 + pd.to_timedelta(t[idx], unit="s") + pd.Timedelta(hours=1), "FI100.Pritok": q[idx]})
+    b = pd.DataFrame({"Time": t0 + pd.to_timedelta(t[idx], unit="s") + pd.Timedelta(hours=1), "FI100.Inflow": q[idx]})
     p = Project()
     p.add_source("a.csv", a.to_csv(index=False).encode(), timezone="UTC")
     p.add_source("b.csv", b.to_csv(index=False).encode(), timezone="Europe/Prague")      # hodiny v CET = o hodinu víc
@@ -153,19 +153,19 @@ def test_two_sources_timezone_alignment_and_mapping():
     p, t, q, idx = _two_sources()
     assert [r.id for r in p.sources] == ["s1", "s2"] and p.state.src_ids == ["s1"]
     spec = p.loop_spec(0)
-    spec.roles.dv = [SourceRef("s2", "FI100.Pritok")]
+    spec.roles.dv = [SourceRef("s2", "FI100.Inflow")]
     p.set_loop_spec(0, spec)
     ws = p.state
-    assert ws.src_ids == ["s1", "s2"] and ws.c_d == ["FI100.Pritok"] and ws.grid.Ts == 1.0
+    assert ws.src_ids == ["s1", "s2"] and ws.c_d == ["FI100.Inflow"] and ws.grid.Ts == 1.0
     np.testing.assert_allclose(ws.grid.dists[0], np.interp(ws.t + ws.grid.T0, t[idx], q[idx]), atol=1e-9)
     assert ws.sig.origin == pd.Timestamp("2026-03-01 08:00:00")             # hodiny zdroje bez pásma
-    assert p.loop_spec(0).roles.dv == [SourceRef("s2", "FI100.Pritok")]
+    assert p.loop_spec(0).roles.dv == [SourceRef("s2", "FI100.Inflow")]
 
 
 def test_offset_manual_period_and_rollback():
     p, t, q, idx = _two_sources()
     spec = p.loop_spec(0)
-    spec.roles.dv = [SourceRef("s2", "FI100.Pritok")]
+    spec.roles.dv = [SourceRef("s2", "FI100.Inflow")]
     p.set_loop_spec(0, spec)
     p.update_source("s2", offset_s=60.0)                                    # pomalejší zdroj o minutu později
     ws = p.state
@@ -204,7 +204,7 @@ def test_mapping_validation_and_column_in_more_loops():
     with pytest.raises(ValueError):
         p.set_loop_spec(0, LoopSpec(roles=Roles(pv=SourceRef("sX", "a"), mv=spec.roles.mv)))
     new = LoopSpec(tag="L2", description="druhá", roles=Roles(pv=spec.roles.pv, mv=spec.roles.mv,   # stejné sloupce
-                   dv=[SourceRef("s2", "FI100.Pritok")]), norm_pv=(0.0, 50.0), norm_mv=(0.0, 100.0))
+                   dv=[SourceRef("s2", "FI100.Inflow")]), norm_pv=(0.0, 50.0), norm_mv=(0.0, 100.0))
     p.add_loop_from_spec(new)
     assert len(p.loops) == 2 and p.active == 1 and p.state.src_ids == ["s1", "s2"]
     got = p.loop_spec(1)
@@ -221,7 +221,7 @@ def test_mapping_validation_and_column_in_more_loops():
 def test_remove_source_only_when_unused():
     p, *_ = _two_sources()
     spec = p.loop_spec(0)
-    spec.roles.dv = [SourceRef("s2", "FI100.Pritok")]
+    spec.roles.dv = [SourceRef("s2", "FI100.Inflow")]
     p.set_loop_spec(0, spec)
     with pytest.raises(ValueError):
         p.remove_source("s2")
@@ -234,7 +234,7 @@ def test_remove_source_only_when_unused():
 def test_multi_source_project_roundtrip():
     p, *_ = _two_sources()
     spec = p.loop_spec(0)
-    spec.roles.dv = [SourceRef("s2", "FI100.Pritok")]
+    spec.roles.dv = [SourceRef("s2", "FI100.Inflow")]
     p.set_loop_spec(0, spec)
     p.set_time_grid(TimeGrid(period=2.0, mode="overlap", max_gap=30.0))
     p.update_source("s2", offset_s=15.0)
@@ -243,7 +243,7 @@ def test_multi_source_project_roundtrip():
     assert d["sources"][1]["offset_s"] == 15.0 and d["time_grid"]["period"] == 2.0
     q = Project()
     q.apply_project(prj.load_project(json.dumps(d)))
-    assert q.state.src_ids == ["s1", "s2"] and q.state.c_d == ["FI100.Pritok"] and q.time_grid.max_gap == 30.0
+    assert q.state.src_ids == ["s1", "s2"] and q.state.c_d == ["FI100.Inflow"] and q.time_grid.max_gap == 30.0
     assert q.state.grid.Ts == 2.0 and len(q.state.t) == len(p.state.t)
     np.testing.assert_allclose(q.state.grid.dists[0], p.state.grid.dists[0], rtol=1e-5, atol=1e-6)
     assert q.rt("s2").src.offset_s == 15.0

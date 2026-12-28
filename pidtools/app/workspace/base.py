@@ -81,7 +81,7 @@ class WsBase(Scaling):
     def fit_res(self) -> dict[str, dict[str, Any]]:
         """Výsledky identifikace {kód: výsledek}; volat až po identifikaci (jinak chyba místo TypeError)."""
         if self.fit is None:
-            raise RuntimeError("identifikace ještě neproběhla")
+            raise RuntimeError("no fit")
         return self.fit["res"]
 
     if TYPE_CHECKING:

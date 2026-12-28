@@ -2,12 +2,13 @@
 // nových smyček, Deník, Report, Připojení, Export / import). Vše se ukládá na server (`/app-settings`), změna platí hned.
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { api, ApiError, bytes } from "../api/client";
+import { api, bytes, errText } from "../api/client";
 import { LabelHelp } from "../components/Ui";
 import { useLanguages, useT } from "../i18n";
 import { Commit, parse } from "../tabs/data/sources/Commit";
 import { type AppSettings, exportSettings, importSettings, patchSettings, removeLogo, resetSettings, uploadLogo, useAppSettings, useThresholdSchema } from "./appSettings";
 import { saveBlob, useControllers } from "./ctlApi";
+import { ctlName } from "./ctlHelpers";
 import { usePublic } from "../deploy";
 import { LoadingSkeleton } from "../components/QueryState";
 
@@ -166,7 +167,7 @@ export function DefaultsSec({ s }: { s: AppSettings }) {
         <select aria-label={T("app_s_def_ctl")} data-testid="set-def-ctl" value={s.defaults.controller}
           onChange={(e) => { const v = e.target.value; set((n) => { n.defaults.controller = v; }); }}>
           {!known && <option value={s.defaults.controller}>{s.defaults.controller}</option>}
-          {ctl.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {ctl.map((c) => <option key={c.id} value={c.id}>{ctlName(T, c.name)}</option>)}
         </select>
       </Row>
       <Row label={T("app_s_def_ctype")} help="app_s_def_ctype_h">
@@ -233,7 +234,7 @@ export function ReportSec({ s }: { s: AppSettings }) {
   const up = async (f: File | undefined) => {
     if (!f) return;
     setErr("");
-    try { await uploadLogo(f); } catch (e) { setErr(e instanceof ApiError ? e.message : String(e)); }
+    try { await uploadLogo(f); } catch (e) { setErr(T(errText(e))); }
   };
   return (
     <Sec id="report" title={T("app_s_report")} note={T("app_s_report_note")}>
@@ -312,7 +313,7 @@ export function IoSec() {
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const run = async (f: () => Promise<void>, ok: string) => {
     setMsg(null);
-    try { await f(); setMsg({ ok: true, t: ok }); } catch (e) { setMsg({ ok: false, t: e instanceof ApiError ? e.message : String(e) }); }
+    try { await f(); setMsg({ ok: true, t: ok }); } catch (e) { setMsg({ ok: false, t: T(errText(e)) }); }
   };
   return (
     <Sec id="io" title={T("app_s_io")} note={T("app_s_io_note")}>

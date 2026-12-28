@@ -69,8 +69,8 @@ Without sign-in the API is meant for one user (token on the command line). To sh
 reverse proxy with authentication (e.g. company SSO) and HTTPS.
 
 **Requirements (indicative):** one session takes on the order of hundreds of MB of memory (more for large exports);
-an identification briefly loads all CPU cores of the container (about 5.5 s for a day of data on 4 cores), optimization
-and gain scheduling one. 2 cores and 2–4 GB RAM should be enough for a small team.
+identification, optimization on a scenario and batch actions briefly load all CPU cores of the container (identification of a
+day of data: about 5.5 s on 4 cores), gain scheduling one. 2 cores and 2–4 GB RAM should be enough for a small team.
 
 ## Team web (new UI, container)
 
@@ -105,7 +105,8 @@ docker run -d --name pid-tools-web --restart unless-stopped -p 127.0.0.1:8080:80
 - **One process only** (workspaces and jobs are in memory): do not run several replicas behind a load balancer and
   do not use several uvicorn workers. A restart drops the workspaces – users save their work as a project file
   (the recovery copy is offered only with persistent storage).
-- Sizing: a job is a separate process (identification, optimization) that loads one CPU core; 2–4 cores and 4 GB
+- Sizing: every job has at least one process of its own; identification, optimization on a scenario and batch actions spread to
+  the cores that are free at the moment, and a job of another user always gets its own process; 2–4 cores and 4 GB
   RAM suit a small team with `PIDTOOLS_MAX_JOBS=2`.
 - Without the container: `pip install -r requirements-api.txt`, build the UI (`cd frontend && npx -y npm@11.21.0 ci
   && npm run build`, it writes `pidtools/api/ui`) and run `python -m pidtools.api.serve` with the same variables.

@@ -20,10 +20,10 @@ class ProcStep:
     """Proces krok po kroku (přesná diskretizace členů 1. řádu, dopravní zpoždění jako fronta vzorků)."""
 
     def __init__(self, code, p, h):
-        self.code, self.p, self.h = code, list(p), h
+        self.code, self.p, self.h = code, [float(x) for x in p], h         # obyčejná čísla: krok je rychlejší než s numpy
         self.q = [0.0] * max(1, int(round(p[-1] / h)))
-        self.a1 = np.exp(-h / p[1]) if code in ("P1D", "P2D", "I1D") else 0.0
-        self.a2 = np.exp(-h / p[2]) if code == "P2D" else 0.0
+        self.a1 = float(np.exp(-h / p[1])) if code in ("P1D", "P2D", "I1D") else 0.0
+        self.a2 = float(np.exp(-h / p[2])) if code == "P2D" else 0.0
         self.x1 = self.x2 = self.z = 0.0
 
     def output(self):
@@ -77,7 +77,7 @@ def valve_char_fn(gains):
     g = np.asarray(list(gains) + [1.0] * (10 - len(gains)), float)[:10]
     if np.allclose(g, 1.0):
         return None
-    cum = np.r_[0.0, np.cumsum(g * 10.0)]
+    cum, g = np.r_[0.0, np.cumsum(g * 10.0)].tolist(), g.tolist()
 
     def f(x):
         x = min(max(x, 0.0), 100.0)
@@ -144,19 +144,24 @@ def pidconl_sim_full(code, p, pdl, h, sp, pv0, mv0, ctrl, dmeas=(), dist_mv=None
             x = tld / tlg * x + (1 - tld / tlg) * _lag(x, tlg, h)
         ff_sig += g * x
 
+    # Krok po kroku se počítá s obyčejnými čísly Pythonu: výsledek je bit po bitu stejný jako s prvky polí numpy a výpočet
+    # skoro dvakrát rychlejší (optimalizace na scénáři simuluje smyčku až tisíckrát).
+    ctrl = {k_: float(v) if isinstance(v, np.floating) else v for k_, v in ctrl.items()}
+    pv0, mv0 = float(pv0), float(mv0)
+    sp, ydist, noise, ff_sig, dist_mv = (np.asarray(x, float).tolist() for x in (sp, ydist, noise, ff_sig, dist_mv))
     proc = ProcStep(code, p, h)
     pid = PIDConL(ctrl, h) if profile is None else Controller(profile, ctrl, h)
     valve = Valve(ctrl.get("Stic", 0.0), ctrl.get("SticJ"), ctrl.get("ValveChar"), mv0)
     pid.init(sp[0], pv0 + ydist[0] + noise[0], mv0, ff_sig[0])
 
-    out = {k_: np.zeros(n) for k_ in ("SP", "SPr", "PV", "PVm", "MV", "V")}
+    rows = []
     for k in range(n):
         y = pv0 + proc.output() + ydist[k]
         u = pid.step(sp[k], y + noise[k], ff_sig[k])
-        uin = valve.step(u)
-        proc.step(uin + dist_mv[k])
-        out["SP"][k], out["SPr"][k], out["PV"][k], out["PVm"][k], out["MV"][k], out["V"][k] = \
-            sp[k], pid.spr, y, pid.yf, u, valve.v
+        proc.step(valve.step(u) + dist_mv[k])
+        rows.append((pid.spr, y, pid.yf, u, valve.v))
+    cols = np.array(rows, float).reshape(n, 5).T
+    out = dict(SP=np.array(sp, float), **{k_: c.copy() for k_, c in zip(("SPr", "PV", "PVm", "MV", "V"), cols)})
     out["t"] = t
     out["dem"] = pid.dem / pid.Tc
     return out

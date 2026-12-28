@@ -2,17 +2,17 @@
 // vedle sebe, „Otevřít tento stav“ a „Report z verze“. Snímek je neměnný; mění se jen stav, poznámky a přílohy.
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ApiError, request } from "../../api/client";
+import { request, errText } from "../../api/client";
 import { Card } from "../../components/Card";
 import { Seg } from "../../components/Ui";
-import { useT } from "../../i18n";
+import { N, useT } from "../../i18n";
 import { useUi } from "../../store";
 import { reportFromSnapshot, useCompare, useJournal, useSnapshot } from "./api";
 import { usePublic } from "../../deploy";
 import { type Snapshot, type SnapshotDetail, STATUSES, useProjSub, useReport } from "./state";
 import { rowPick } from "../../lib/a11y";
 
-const num = (v: unknown, n = 4) => (typeof v === "number" && Number.isFinite(v) ? String(+v.toPrecision(n)) : v == null ? "–" : String(v));
+const num = (v: unknown, n = 4) => (typeof v === "number" && Number.isFinite(v) ? N(+v.toPrecision(n)) : v == null ? "–" : String(v));
 const when = (s: string) => s.slice(0, 16).replace("T", " ");
 
 export function StatusPill({ status }: { status: string }) {
@@ -34,7 +34,7 @@ export function useErr() {
   const [err, setErr] = useState<string | null>(null);
   const run = async (fn: () => Promise<void>) => {
     setErr(null);
-    try { await fn(); } catch (e) { setErr(e instanceof ApiError ? T(e.message) : String(e)); }
+    try { await fn(); } catch (e) { setErr(T(errText(e))); }
   };
   return { err, run };
 }
@@ -127,7 +127,7 @@ function Detail({ sid }: { sid: string }) {
       const html = await reportFromSnapshot(wid ?? "", sid, { meta: {}, sections: ["model", "tuning", "data", "controller", "scenario", "field", "history"], chart_mode: "inline" }, rlang ?? uiLang);
       useReport.getState().set({ html, busy: false });
       setSub("report");
-    } catch (e) { useReport.getState().set({ busy: false, html: null, err: e instanceof ApiError ? T(e.message) : String(e) }); }
+    } catch (e) { useReport.getState().set({ busy: false, html: null, err: T(errText(e)) }); }
   });
   const addNote = () => run(async () => { await request("PATCH", `/workspaces/${wid}/journal/${sid}`, { note }); setNote(""); await refresh(); });
   const attach = (f: File | undefined) => run(async () => {

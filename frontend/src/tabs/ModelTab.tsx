@@ -13,7 +13,7 @@ import { DIST_STYLE, MV_STYLE } from "./modelConst";
 import { ModelViews, ValidationCard } from "./ModelValidation";
 import "../styles/model.css";
 import { usePatchSettings, useSettings, useWs, useWsQuery } from "../data";
-import { useDec, useT } from "../i18n";
+import { N, useDec, useT } from "../i18n";
 import { dur } from "../lib/format";
 import { toastError } from "../components/Toasts";
 import { type ModelSub, useUi } from "../store";
@@ -96,7 +96,7 @@ function ModelSummary({ model }: { model?: ModelState }) {
   return (
     <div className="msum" data-testid="model-summary" role="status" aria-busy={ok && val.isFetching} data-stale={ok ? "0" : "1"}>
       {item("m", T("msum_model"), T("model_" + r.code) + (r.mixed ? " · AUTO" : ""), "msum-model")}
-      {item("f", "FIT", fit == null ? "–" : `${fit.toFixed(1)} %`, "msum-fit")}
+      {item("f", "FIT", fit == null ? "–" : `${N(fit.toFixed(1))} %`, "msum-fit")}
       {item("r", T("col_status"), status == null ? "–" : T("st_" + status), "msum-rating")}
       {item("v", T("msum_val"), verdict, "msum-val")}
     </div>
@@ -132,12 +132,12 @@ function ModelTable({ model }: { model?: ModelState }) {
               <td><input type="radio" name="mcode" checked={r.code === model.selected} onChange={() => void select(r.code)}
                 aria-label={r.code} title={T("ms_cmp_pick")} /></td>
               <td>{T("model_" + r.code)}{r.mixed ? " · AUTO" : ""}</td>
-              <td className="mono">{r.fit_live?.toFixed(1) ?? "–"}</td>
-              <td className="mono">{r.nrmse?.toFixed(2) ?? "–"}</td>
+              <td className="mono">{r.fit_live == null ? "–" : N(r.fit_live.toFixed(1))}</td>
+              <td className="mono">{r.nrmse == null ? "–" : N(r.nrmse.toFixed(2))}</td>
               <td>{r.status !== null && r.status !== undefined ? T("st_" + r.status) : "–"}</td>
               {anyCl && <td className="mono" data-testid={`fit-cl-${r.code}`}>{r.fit_cl_pv == null ? "—" :
-                `PV ${r.fit_cl_pv.toFixed(1)} / MV ${(r.fit_cl_mv ?? NaN).toFixed(1)}`}</td>}
-              <td className="mono small">{r.p.map((x, i) => `${r.names?.[i] ?? "p" + (i + 1)} = ${+x.toPrecision(4)}`).join(" · ")}</td>
+                `PV ${N(r.fit_cl_pv.toFixed(1))} / MV ${N((r.fit_cl_mv ?? NaN).toFixed(1))}`}</td>}
+              <td className="mono small">{r.p.map((x, i) => `${r.names?.[i] ?? "p" + (i + 1)} = ${N(+x.toPrecision(4))}`).join(" · ")}</td>
             </tr>
           ))}
         </tbody>
@@ -157,7 +157,7 @@ function ModelTable({ model }: { model?: ModelState }) {
       {anyCl && <div className="muted small">{T("idm_table_note")}</div>}
       {model.results.filter((r) => r.p_open && r.method === "cl").map((r) => (
         <div key={r.code} className="small" data-testid={`open-model-${r.code}`}>
-          {T("idm_open_model", { p: `${T("model_" + r.code)}: ${r.p_open!.map((x, i) => `${r.names?.[i] ?? "p" + (i + 1)} = ${+x.toPrecision(4)}`).join(" · ")}` })}</div>))}
+          {T("idm_open_model", { p: `${T("model_" + r.code)}: ${r.p_open!.map((x, i) => `${r.names?.[i] ?? "p" + (i + 1)} = ${N(+x.toPrecision(4))}`).join(" · ")}` })}</div>))}
       {model.results.filter((r) => r.mixed && r.fit_cl_pv != null && r.fit_cl_pv < 50).map((r) => (
         <div key={r.code} className="warn small" data-testid="mix-set1-bad">{T("mix_set1_bad", { m: T("model_" + r.code),
           f: (r.fit_cl_pv ?? 0).toFixed(0) })}</div>))}

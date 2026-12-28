@@ -52,12 +52,30 @@ describe("API client errors", () => {
     }
   });
 
-  it("a response without a JSON body falls back to statusText", async () => {
+  it("shows the sentence of the server, the detail stays as the code", async () => {
+    const c = await setup(() => new Response(JSON.stringify({ detail: "no data", message: "Žádná data." }),
+      { status: 409, headers: { "Content-Type": "application/json" } }));
+    for (const [name, fn] of Object.entries(callers(c))) {
+      const err = await fn().catch((e: unknown) => e) as InstanceType<Client["ApiError"]>;
+      expect([err.status, err.message, err.code], name).toEqual([409, "Žádná data.", "no data"]);
+    }
+  });
+
+  it("no connection becomes a text key, not the English text of the browser", async () => {
+    const c = await setup(() => { throw new TypeError("Failed to fetch"); });
+    for (const [name, fn] of Object.entries(callers(c))) {
+      const err = await fn().catch((e: unknown) => e);
+      expect(err, name).toBeInstanceOf(c.ApiError);
+      expect(c.errText(err), name).toBe("api_offline");
+    }
+  });
+
+  it("a response without a JSON body (proxy error page) becomes a text key", async () => {
     const c = await setup(() => new Response("<html>oops</html>", { status: 502, statusText: "Bad Gateway" }));
     for (const [name, fn] of Object.entries(callers(c))) {
       const err = await fn().catch((e: unknown) => e);
       expect((err as InstanceType<Client["ApiError"]>).status, name).toBe(502);
-      expect((err as Error).message, name).toBe("Bad Gateway");
+      expect((err as Error).message, name).toBe("api_offline");
     }
   });
 });

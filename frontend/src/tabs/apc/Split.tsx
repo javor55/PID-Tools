@@ -4,7 +4,7 @@ import type { components } from "../../api/schema";
 import { LineChart } from "../../components/LineChart";
 import { SideCard } from "../../components/Ui";
 import { useSettings, useWs } from "../../data";
-import { useT } from "../../i18n";
+import { N, useT } from "../../i18n";
 import { Bold, type CurveDef, curveSeries, useApc } from "./common";
 import { ACard, VariantTable } from "./parts";
 import { Checks, g, mergeBody, ModelEditor, NumField, useDesign, useEdits, useSim, ValueTable } from "./moreCommon";
@@ -55,7 +55,7 @@ export function SplitSide() {
 
 function Halves({ d }: { d: SplitDesign }) {
   const T = useT();
-  const cell = (h: SplitDesign["now"]["lower"]) => `K ${g(h.k)} · Ms ${h.ms == null ? "–" : h.ms.toFixed(2)}${h.stable ? "" : " ⚠"}`;
+  const cell = (h: SplitDesign["now"]["lower"]) => `K ${g(h.k)} · Ms ${h.ms == null ? "–" : N(h.ms.toFixed(2))}${h.stable ? "" : " ⚠"}`;
   return (
     <table className="apc-vt" data-testid="split-halves">
       <thead><tr><th></th><th>{T("sr_lower")}</th><th>{T("sr_upper")}</th></tr></thead>

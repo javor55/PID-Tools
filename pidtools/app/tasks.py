@@ -5,6 +5,9 @@ proces úlohy by jinak při každém startu načítal i webový server.
 """
 import inspect
 
+from .. import core
+from . import tuning as tun
+
 STATE = ("fit", "unc", "cv")          # atributy prostoru, které výpočty mění (vedle nastavení)
 
 
@@ -48,6 +51,24 @@ def identify_join(ws, order, parts):
 def suggest(ws, method, tc=None):
     """Návrh ladění (dlouhá je jen optimalizace na scénáři)."""
     return ws.suggest(method, tc)
+
+
+SCEN_ORDER = (3, 1, 0, 2)                             # od nejdelšího hledání: souběžné procesy pak skončí zhruba najednou
+
+
+def suggest_parts(ws, method, tc=None):
+    """Výchozí body optimalizace na scénáři v pořadí výpočtu; None = návrh se na části nedělí."""
+    return list(SCEN_ORDER) if tun.splits(ws.request(method, tc)) else None
+
+
+def suggest_part(ws, method, tc, i):
+    return ws.suggest_part(method, tc, i)
+
+
+def suggest_join(ws, method, tc, order, runs):
+    """Výsledky hledání z bodů `order` → návrh, stejný jako z `suggest`."""
+    by = dict(zip(order, runs))
+    return core.scenario_best([by[i] for i in sorted(by)], ws.request(method, tc).ms)
 
 
 def apply(ws, out):

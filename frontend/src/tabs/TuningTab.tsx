@@ -1,6 +1,7 @@
 // Záložka Ladění (M16, M17) podle návrhu: nahoře lišta pohledu (scénář v čase / frekvenční analýza / všechny metody),
 // odezva scénáře s měřicími kurzory, ukazatele kvality (Set 1, Set 2, Návrh) a srovnání metod; vpravo karty Metoda
 // ladění, Návrh a sady v PLC, Scénář simulace, Robustnost, Blok PIDConL a Historie návrhů.
+import { ctlName } from "../settings/ctlHelpers";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { request } from "../api/client";
@@ -12,7 +13,7 @@ import { SetInput } from "../components/SetInput";
 import { toastError, useToasts } from "../components/Toasts";
 import { LabelHelp, Md, PrimaryAction, Seg, SideCard } from "../components/Ui";
 import { useLoopSettings, useSettings, usePatchSettings, useWs, useWsQuery } from "../data";
-import { useDec, useT } from "../i18n";
+import { N, useDec, useT } from "../i18n";
 import { copyText } from "../lib/clipboard";
 import { dur } from "../lib/format";
 import { useUi } from "../store";
@@ -142,16 +143,16 @@ function ResponseCard({ curves, sc, T_end, u, spread, sug, dec, set2Empty, busy 
     const nm = n.endsWith("new_err") ? "new_err" : "set2_noff";
     pv.push(...mk(T(nm), n, nm === "new_err" ? "var(--pid-set2)" : "var(--pid-sp)", "2 3", 1.4));
   });
-  pv.push(...mk("SP", "sp", "var(--pid-text)", "6 4", 1.5), ...mk("Set 1", "pv_1", "var(--pid-set1)", "2 3", 1.5),
-    ...(set2Empty ? [] : mk("Set 2", "pv_2", preview ? "var(--pid-sp)" : "var(--pid-pv)", preview ? "5 3" : undefined, preview ? 1.8 : 2.4)));
+  pv.push(...mk("SP", "sp", "var(--pid-text)", "6 4", 1.5), ...mk(T("set_1"), "pv_1", "var(--pid-set1)", "2 3", 1.5),
+    ...(set2Empty ? [] : mk(T("set_2"), "pv_2", preview ? "var(--pid-sp)" : "var(--pid-pv)", preview ? "5 3" : undefined, preview ? 1.8 : 2.4)));
   if (preview) pv.push(...mk(T("dk_suggest"), "pv_sug", "var(--tn-sug)", undefined, 2.5));
-  const mv: Line[] = [...mk("Set 1", "mv_1", "var(--pid-set1)", "2 3", 1.4),
-    ...(set2Empty ? [] : mk("Set 2", "mv_2", preview ? "var(--pid-sp)" : "var(--pid-mv)", preview ? "5 3" : undefined, preview ? 1.6 : 2.2)),
+  const mv: Line[] = [...mk(T("set_1"), "mv_1", "var(--pid-set1)", "2 3", 1.4),
+    ...(set2Empty ? [] : mk(T("set_2"), "mv_2", preview ? "var(--pid-sp)" : "var(--pid-mv)", preview ? "5 3" : undefined, preview ? 1.6 : 2.2)),
     ...(preview ? mk(T("dk_suggest"), "mv_sug", "var(--pid-mv)", undefined, 2.2) : [])];
   const rows = (sc?.rows ?? []) as [boolean, string, string, number, number | null][];
   const markers = rows.filter((r) => r[0] && r[1] !== "SP" && r[4] !== null).map((r) => ({ t: r[4] as number, label:
     r[1].startsWith("M") ? "DV" : T("tg_" + r[1]).split(" ").slice(0, 1).join(" ") }));
-  const mainName = preview ? T("dk_suggest") : set2Empty ? "Set 1" : "Set 2";
+  const mainName = preview ? T("dk_suggest") : set2Empty ? T("set_1") : T("set_2");
   const legend = pv.filter((l) => l.legend !== false).map((l, i, a) => a.findIndex((x) => x.name === l.name) === i && l);
   const kindNote = sc ? `${T("dk_sc_" + sc.kind)} · ${T("sim_len")} ${dur(T_end, dec)}` : "";
   return (
@@ -180,7 +181,7 @@ function KpiCard({ k, freq, info, sug, dec, busy }: { busy?: boolean; k: Record<
   const kpiRef = useRef<HTMLTableElement>(null);
   const st = useSettings().data ?? {};
   const uPv = String(st.u_pv || "PV"), uMv = String(st.u_mv || "MV");
-  const cols = [["1", "Set 1"], ["2", "Set 2"], ...(sug ? [["sug", `${T("dk_suggest")} · ${T("m_" + sug.method)}`]] : [])]
+  const cols = [["1", T("set_1")], ["2", T("set_2")], ...(sug ? [["sug", `${T("dk_suggest")} · ${T("m_" + sug.method)}`]] : [])]
     .filter(([n]) => n in k)
     .filter(([n]) => n !== "2" || !info.sets.find((x) => x.n === 2)?.placeholder);   // Set 2 bez hodnot se neporovnává
   if (!cols.length) return null;
@@ -299,7 +300,7 @@ export function TuningSide() {
       const v = get(q);
       return `${q.name} = ${fnum(v, dec, 6)}${q.unit && q.unit !== "-" ? " " + q.unit : ""}`;
     });
-    const head = [loopTag, info.data!.controller?.block].filter(Boolean).join(" · ");
+    const head = [loopTag, ctlName(T, info.data!.controller?.block)].filter(Boolean).join(" · ");
     copyText(`${head}: ${pars.join("; ")}`)
       .then(() => useToasts.getState().push({ kind: "ok", text: T("copied") }))
       .catch(toastError);
@@ -337,7 +338,7 @@ export function TuningSide() {
               label={T("opt_ovs")} small fmt={(x) => `${x} %`} testid="set-opt_ovs" titles={() => T("h_opt_ovs")} /></div>}
           <div className="trow"><span>{T("opt_ms")}</span>
             <Seg<number> value={st.opt_ms} options={[1.4, 1.6, 1.8, 2.0]} onChange={(v) => void patch({ opt_ms: v })}
-              label={T("opt_ms")} small fmt={(x) => x.toFixed(1)} testid="set-opt_ms" titles={() => T("opt_ms_help")} /></div>
+              label={T("opt_ms")} small fmt={(x) => N(x.toFixed(1))} testid="set-opt_ms" titles={() => T("opt_ms_help")} /></div>
           {ctype === "PID" && <NumRow k="opt_noise" label={T("opt_noise", { u: uMv })} def={+(0.01 * MR).toPrecision(3)} help={T("opt_noise_help")} />}
           <CheckSetting k="opt_robust" label={T("opt_robust")} title={T("h_opt_robust_corner")} />
         </>}
@@ -367,7 +368,7 @@ export function TuningSide() {
               <th key={n} scope="col" title={T("h_set_" + n)}>{T("set_" + n)}{" "}
                 {copyBtn(`set-${n}`, T("set_" + n), !!setOf(n) && !setOf(n)!.placeholder, (q) => (setOf(n)?.values[q.key] as number | null) ?? null)}</th>))}</tr></thead>
           <tbody data-testid="sug-values">{info.data.tuning_params.map((q) => (
-            <tr key={q.key}><th scope="row" title={T(ROLE_TIP[q.role] ?? "tun_ui_sets_units", { b: info.data!.controller?.block ?? "" })}>{label(q)}</th>
+            <tr key={q.key}><th scope="row" title={T(ROLE_TIP[q.role] ?? "tun_ui_sets_units", { b: ctlName(T, info.data!.controller?.block) })}>{label(q)}</th>
               <td className="sugv mono">{sug ? fnum(sugVal(sug, q, info.data!.controller?.is_default), dec, 4) : "—"}</td>
               {info.data!.sets.map((s) => (
                 <td key={s.n}><SetInput value={(s.values[q.key] as number | null) ?? 0} placeholder={s.placeholder} label={`${T("set_" + s.n)} ${q.name}`}
@@ -381,7 +382,7 @@ export function TuningSide() {
         </div>
         <ExportBox formats={info.data.export_formats} />
         <div className="tn-note">{T("tn_sets_note")}</div>
-        <div className="tn-note" data-testid="sets-units">{T("tun_ui_sets_units", { b: info.data.controller?.block ?? "" })}</div>
+        <div className="tn-note" data-testid="sets-units">{T("tun_ui_sets_units", { b: ctlName(T, info.data.controller?.block) })}</div>
         {info.data.sets.flatMap((s) => s.warnings.map((w) => (
           <div key={`${s.n}-${w.key}`} className="tn-warn" data-testid={`set${s.n}-map-warn`}>⚠ {T("set_" + s.n)}: {w.text}</div>)))}
         {info.data.sets.map((s) => {
@@ -408,7 +409,7 @@ export function TuningSide() {
 
       <SideCard title={T("tun_ui_plant_title")} help={T("plant_help")} defaultOpen={false} testid="card-plant"><PlantBody /></SideCard>
 
-      <SideCard title={info.data.controller ? `${T("tun_ui_ctrl_title")} · ${info.data.controller.name}` : T("tn_blk")}
+      <SideCard title={info.data.controller ? `${T("tun_ui_ctrl_title")} · ${ctlName(T, info.data.controller.name)}` : T("tn_blk")}
         help={T("tun_ui_ctrl_help")} defaultOpen={false} testid="card-block">
         <ControllerCard info={info.data} />
       </SideCard>

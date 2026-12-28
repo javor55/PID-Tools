@@ -318,7 +318,7 @@ def _fit_inner(ts, ipv, imv, Ts):
     """Model vnitřní smyčky z dat (v procesu úlohy)."""
     best, errs = acas.fit_inner(ts, ipv, imv, Ts)
     if best is None:
-        raise ValueError("; ".join(T(e) for e in errs) or "fit failed")
+        raise ValueError("; ".join(T(e) for e in errs) or "err_fit_failed")
     return dict(code=best["code"], p=[float(x) for x in best["p"]], fit=float(best["fit"]))
 
 

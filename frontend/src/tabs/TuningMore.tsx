@@ -8,7 +8,7 @@ import { unframe } from "../api/signals";
 import { LineChart, type Series } from "../components/LineChart";
 import { affected } from "../queryKeys";
 import { useLoopSettings, useObjectEdit, useSettings, useWs, useWsQuery, usePatchSettings } from "../data";
-import { useDec, useT } from "../i18n";
+import { N, useDec, useT } from "../i18n";
 import { useJobRunner } from "../jobs";
 import { useUi } from "../store";
 import { CopyTableButton } from "../components/Card";
@@ -306,7 +306,7 @@ export function CompareCard({ withRun = true }: { withRun?: boolean }) {
                 {cur(q) && <b className="tn-ok"> ✓</b>}</td>
               <td className="r mono">{f(q.Kc)}</td><td className="r mono">{f(q.Ti)}</td><td className="r mono">{f(q.Td)}</td>
               <td className="r mono">{f(q.Ms, 3)}</td><td className="r mono">{f(q.iae_load)}</td><td className="r mono">{f(q.iae_sp)}</td>
-              <td className="r mono">{q.ovs === null ? "–" : q.ovs.toFixed(1)}</td>
+              <td className="r mono">{q.ovs === null ? "–" : N(q.ovs.toFixed(1))}</td>
               <td className="r mono">{q.noise === null ? "–" : f(q.noise * mr, 3)}</td><td className="tn-sub">{use(q)}</td>
             </tr>)) : (st ? info.data?.methods ?? [] : []).map((x) => (
               <tr key={x} className={"pick" + (x === m ? " sel" : "")} data-testid="cmp-pending"
@@ -328,11 +328,11 @@ export function CompareCard({ withRun = true }: { withRun?: boolean }) {
 // ---- frekvenční analýza
 export function FreqCard({ data }: { data: FreqSet[] }) {
   const T = useT();
-  const name = (n: string) => (n === "sug" ? T("dk_suggest") : n === "set1" ? "Set 1" : "Set 2");
+  const name = (n: string) => (n === "sug" ? T("dk_suggest") : n === "set1" ? T("set_1") : T("set_2"));
   const line = (key: "mag_db" | "phase_deg" | "S_db" | "T_db", dash?: string): Series[] =>
     data.map((r) => ({ name: `${name(r.name)}${key === "T_db" ? " |T|" : ""}`,
       x: r.w, y: r[key], color: SET_COLORS[r.name] ?? "#888", dash }));
-  const n = (x: number | null | undefined, d: number) => (x === null || x === undefined ? "–" : x.toFixed(d));
+  const n = (x: number | null | undefined, d: number) => (x === null || x === undefined ? "–" : N(x.toFixed(d)));
   return (
     <section className="tn-card" data-testid="freq">
       <div className="tn-head"><h2>{T("fq_title")}</h2></div>
@@ -342,7 +342,7 @@ export function FreqCard({ data }: { data: FreqSet[] }) {
           <tbody>{data.map((r) => (
             <tr key={r.name}><td>{name(r.name)}</td><td>{r.stable ? "✓" : "✗"}</td><td className="r mono">{n(r.Ms, 2)}</td>
               <td className="r mono">{n(r.GM, 2)}</td><td className="r mono">{n(r.PM, 0)}</td>
-              <td className="r mono">{r.wc ? r.wc.toPrecision(3) : "–"}</td><td className="r mono">{r.bw ? r.bw.toPrecision(3) : "–"}</td></tr>))}
+              <td className="r mono">{r.wc ? N(r.wc.toPrecision(3)) : "–"}</td><td className="r mono">{r.bw ? N(r.bw.toPrecision(3)) : "–"}</td></tr>))}
           </tbody></table>
       </div>
       <div className="tn-note">{T("fq_bode")}</div>
@@ -368,7 +368,7 @@ const CRIT = { x: [-1.06, -0.94, NaN, -1, -1], y: [0, 0, NaN, -0.06, 0.06] };
 
 // Nyquistův diagram L: body mimo pohled se vynechají (NaN); výška 696 = stejné měřítko os, kružnice je kruh
 function nyq(data: FreqSet[], name: (n: string) => string): Series[] {
-  return [{ name: `Ms = ${MS_T}`, x: MS_CIRCLE.x, y: MS_CIRCLE.y, color: "#9aa5b1", dash: "4 3" },
+  return [{ name: `Ms = ${N(MS_T)}`, x: MS_CIRCLE.x, y: MS_CIRCLE.y, color: "#9aa5b1", dash: "4 3" },
     ...data.map((r) => ({ name: name(r.name),
       x: r.re.map((x, i) => (inView(x, r.im[i]) ? x : NaN)), y: r.im.map((y, i) => (inView(r.re[i], y) ? y : NaN)),
       color: SET_COLORS[r.name] ?? "#888" })),

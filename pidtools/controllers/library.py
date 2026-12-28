@@ -56,7 +56,8 @@ def validate_profile(data):
             try:
                 compile_program(data.get("source") if isinstance(data.get("source"), str) else "")
             except ProgramErrors as pe:
-                return [dict(path=f"source:{e.line}:{e.col}", message=f"{e.code} {e.info}") for e in pe.errors]
+                return [dict(path=f"source:{e.line}:{e.col}", message=f"{e.code} {e.info}", code=e.code, args=e.info)
+                        for e in pe.errors]
         return [dict(path="", message=str(ex))]
     bad = []
 

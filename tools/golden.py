@@ -73,9 +73,9 @@ def case_demo_inputs():
     """Ukázka – úseky podle vstupů (MV a porucha zvlášť)."""
     s = _state()
     s.load_demo()
-    s.set(chosen=["I1D"], win_mode="inputs", **{"dkind|FI100.Pritok": "auto"})
+    s.set(chosen=["I1D"], win_mode="inputs", **{"dkind|FI100.Inflow": "auto"})
     s.set_wins("MV", [[250, 1300], [2500, 3300]])
-    s.set_wins("FI100.Pritok", [[850, 1750]])
+    s.set_wins("FI100.Inflow", [[850, 1750]])
     return s, dict(methods=("SIMC", "OPT"))
 
 

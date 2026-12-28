@@ -12,6 +12,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
+from .. import i18n
 from ..app import loopmode as lm
 from ..core import DIST_FIELDS, pd_z, step_response
 from ..app import model as mdl
@@ -231,7 +232,7 @@ def _f(x):
 def _dist_info(ws, c, r, j, nm):
     """Porucha j výsledku r: zvolená a identifikovaná struktura, porovnání struktur s FIT."""
     sel = wn.dsel(ws.get, c, r, j)
-    cmp_ = [DistCmp(struct=st_, fit=_f(f_), error=None if f_ is not None else str(pd_), nrmse=_f(nr),
+    cmp_ = [DistCmp(struct=st_, fit=_f(f_), error=None if f_ is not None else i18n.T(str(pd_)), nrmse=_f(nr),
                     status=None if stt is None else int(stt),
                     p=[] if f_ is None else [float(pd_z(pd_)[i]) for _, i in DIST_FIELDS[st_]],
                     names=[str(n) for n, _ in DIST_FIELDS[st_]])

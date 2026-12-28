@@ -1,5 +1,6 @@
 // Společné prvky technik APC: dotaz na API (klíč pod prostorem → obnoví se jako ostatní), číselné pole s potvrzením,
 // text s **tučným** a výběr křivek z binárního balíku.
+import { N } from "../../i18n";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ComponentType, Fragment, useState } from "react";
 import { request } from "../../api/client";
@@ -61,5 +62,5 @@ export function curveSeries(c: Curves | undefined, defs: CurveDef[]): Series[] {
 /** Číslo pro tabulky: 4 platné číslice, nekonečno a chybějící hodnota čitelně. */
 export function num(x: number | null | undefined): string {
   if (x === null || x === undefined || Number.isNaN(x)) return "–";
-  return Number.isFinite(x) ? String(+x.toPrecision(4)) : "∞";
+  return Number.isFinite(x) ? N(+x.toPrecision(4)) : "∞";
 }

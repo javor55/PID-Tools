@@ -20,7 +20,8 @@ Výpočet, který se skládá z nezávislých částí (modely identifikace), jd
     jm.submit(fn, *args, parts=["P1D", "P2D"], finish=slož)  # fn(*args, část) pro každou část, slož([výsledky v pořadí částí])
 
 Úloha dostane tolik procesů, kolik je právě volných (`max_procs`), nejméně jeden; další proces přibude, jakmile se uvolní.
-Jeden proces počítá víc částí po sobě, takže na jednom jádru se nic nezpomalí.
+Jeden proces počítá víc částí po sobě, takže na jednom jádru se nic nezpomalí. Proces dostane vždy jen svou část, ne všechny
+(část může nést data celé smyčky).
 
 Data identifikace jsou malá, víc vláken OpenBLAS na úlohu jen brání souběžným úlohám (TICKET-042): procesy úloh běží
 s jedním vláknem, pokud správce proměnnou `OPENBLAS_NUM_THREADS` nenastavil sám.
@@ -40,6 +41,8 @@ import traceback
 import types
 from collections import OrderedDict
 from contextlib import contextmanager
+
+from .. import i18n
 
 STATES = ("queued", "running", "done", "error", "cancelled", "timeout")
 FINAL = ("done", "error", "cancelled", "timeout")
@@ -140,19 +143,20 @@ def _wants(fn, name):
 
 def _worker(wid, inp, q):
     """
-    Tělo procesu úlohy: z roury `inp` přečte funkci s argumenty a pak čísla částí (None = konec). Frontou posílá
+    Tělo procesu úlohy: z roury `inp` přečte funkci s argumenty a pak části (číslo, argumenty části); None = konec. Frontou posílá
     („p“, wid, podíl, text) = průběh, („r“, wid, data) = částečný výsledek, („ok“, wid, část, výsledek) / („err“, wid, text, trace).
     """
     try:
-        fn, args, kwargs, parts = pickle.loads(inp.recv_bytes())
+        fn, args, kwargs, lang = pickle.loads(inp.recv_bytes())
+        i18n.set_lang(lang)                     # texty výsledku a chyb v jazyce toho, kdo úlohu zadal
         if _wants(fn, "progress"):
             def progress(frac, text=""):
                 q.put(("p", wid, float(frac), str(text)))
             kwargs = dict(kwargs, progress=progress)
         if _wants(fn, "partial"):
             kwargs = dict(kwargs, partial=lambda data: q.put(("r", wid, data)))
-        while (i := inp.recv()) is not None:
-            q.put(("ok", wid, i, fn(*args, *(() if parts is None else (parts[i],)), **kwargs)))
+        while (part := inp.recv()) is not None:
+            q.put(("ok", wid, part[0], fn(*args, *part[1], **kwargs)))
     except EOFError:                     # správce skončil
         return
     except BaseException as ex:          # noqa: BLE001 – chyba se předá volajícímu, proces končí
@@ -167,28 +171,28 @@ class _Proc:
         self.progress, self.text = 0.0, ""
 
 
-def _send(out, payload, part):
-    """Data úlohy do roury procesu – ve vlákně, protože nový proces je začne číst až po svém startu."""
+def _send(out, *data):
+    """Připravené bajty do roury procesu; volá se ve vlákně, protože nový proces je začne číst až po svém startu."""
     try:
-        out.send_bytes(payload)
-        out.send(part)
+        for b in data:
+            out.send_bytes(b)
     except (OSError, ValueError, TypeError):        # proces mezitím skončil nebo správce rouru zavřel
         pass
 
 
 class Job:
     def __init__(self, jid, fn, args, kwargs, key, timeout, on_done=None, on_partial=None, parts=None, finish=None,
-                 on_part=None):
+                 on_part=None, note=None):
         self.id, self.fn, self.args, self.kwargs, self.key, self.timeout = jid, fn, args, kwargs, key, timeout
         self.on_done, self.on_partial, self.on_part = on_done, on_partial, on_part
-        self.parts, self.finish = parts, finish
+        self.parts, self.finish, self.note = parts, finish, note
         self.n = 1 if parts is None else len(parts)
         self.todo = list(range(self.n))     # části, které ještě nikdo nepočítá
         self.out: dict = {}                 # hotové části {pořadí: výsledek}
         self.parts_done: list = []          # popis hotových částí pro uživatele (on_part)
         self.state, self.progress, self.text = "queued", 0.0, ""
         self.result = self.error = self.trace = None
-        self.cached = False
+        self.cached, self.lang = False, i18n.lang()
         self.created, self.started, self.finished = time.time(), None, None
         self.procs: dict[int, _Proc] = {}
         self.q = self.payload = None
@@ -204,6 +208,11 @@ class Job:
         for w in self.procs.values():
             w.out.close()
         self.args, self.kwargs, self.payload, self.finish, self.out = (), {}, None, None, {}
+        self.parts = None if self.parts is None else []
+
+    def pack(self, part):
+        """Část pro proces: (číslo, argumenty navíc) jako bajty."""
+        return pickle.dumps((part, () if self.parts is None else (self.parts[part],)), protocol=pickle.HIGHEST_PROTOCOL)
 
 
 class JobManager:
@@ -229,17 +238,18 @@ class JobManager:
 
     # ---- veřejné rozhraní
     def submit(self, fn, *args, key=None, timeout=None, on_done=None, on_partial=None, parts=None, finish=None, on_part=None,
-               **kwargs):
+               note=None, **kwargs):
         """
         Nová úloha; s klíčem v cache je hotová hned (cached=True). on_done(výsledek) se zavolá v procesu správce
         po úspěšném dokončení (např. uložení výsledku do pracovního prostoru); jeho chyba úlohu označí jako chybnou.
         on_partial(data) dostane každý částečný výsledek, který funkce úlohy pošle přes `partial` (i u úlohy, která
         se pak zruší). parts = seznam nezávislých částí: počítá se fn(*args, část, **kwargs) ve více procesech a výsledek je
         seznam v pořadí částí. finish(výsledek) → konečný výsledek (složení částí, doplnění údajů); běží v procesu správce,
-        musí být rychlé. on_part(část, výsledek) → popis hotové části pro stav úlohy (`parts`). Vrací ID úlohy.
+        musí být rychlé. on_part(část, výsledek) → popis hotové části pro stav úlohy (`parts`). note([texty právě počítaných
+        částí]) → text průběhu celé úlohy (bez něj se texty spojí čárkou; po dokončení dostane prázdný seznam). Vrací ID úlohy.
         """
         jid = f"j{next(self._ids)}"
-        job = Job(jid, fn, args, kwargs, key, timeout, on_done, on_partial, parts, finish, on_part)
+        job = Job(jid, fn, args, kwargs, key, timeout, on_done, on_partial, parts, finish, on_part, note)
         if key is not None and key in self.cache:
             job.result, job.cached = self.cache.get(key), True
             self._finish(job, "done", progress=1.0)
@@ -322,7 +332,7 @@ class JobManager:
                 job.result = job.finish([]) if job.finish is not None else []
                 self._finish(job, "done", progress=1.0)
                 return
-            job.payload = pickle.dumps((job.fn, job.args, job.kwargs, job.parts), protocol=pickle.HIGHEST_PROTOCOL)
+            job.payload = pickle.dumps((job.fn, job.args, job.kwargs, job.lang), protocol=pickle.HIGHEST_PROTOCOL)
             self._add_proc(job)
         except Exception as ex:                     # noqa: BLE001 – nepřenositelný vstup nebo proces nejde spustit: chyba úlohy
             self._finish(job, "error", error=f"{type(ex).__name__}: {ex}")
@@ -330,6 +340,7 @@ class JobManager:
     def _add_proc(self, job):
         """Další proces úlohy s první volnou částí."""
         wid, part = next(self._wids), job.todo[0]
+        data = job.pack(part)
         inp, out = self._ctx.Pipe(duplex=False)
         proc = self._ctx.Process(target=_worker, args=(wid, inp, job.q), daemon=True)
         with _bare_main(), _one_blas_thread():
@@ -337,7 +348,7 @@ class JobManager:
         del job.todo[0]
         inp.close()                                 # čte jen proces úlohy; po jeho konci zápis skončí chybou, nečeká
         job.procs[wid] = _Proc(proc, out, part)
-        threading.Thread(target=_send, args=(out, job.payload, part), daemon=True).start()
+        threading.Thread(target=_send, args=(out, job.payload, data), daemon=True).start()
 
     def _part_done(self, job, w, part, value):
         """Hotová část: proces dostane další (nebo skončí) a z posledních částí se složí výsledek úlohy."""
@@ -347,7 +358,10 @@ class JobManager:
             if job.on_part is not None:
                 job.parts_done.append(job.on_part(job.parts[part], value))
             if len(job.out) < job.n:
-                w.out.send(w.part)
+                if w.part is None:
+                    w.out.send(None)
+                else:                               # ve vlákně: velká část by jinak zdržela správce i ostatní úlohy
+                    threading.Thread(target=_send, args=(w.out, job.pack(w.part)), daemon=True).start()
                 self._note(job)
                 return
             res = value if job.parts is None else [job.out[i] for i in range(job.n)]
@@ -358,6 +372,8 @@ class JobManager:
             return
         if job.key is not None:
             self.cache.put(job.key, job.result)
+        if job.note is not None:
+            job.text = job.note([])
         self._finish(job, "done", progress=1.0)
 
     @staticmethod
@@ -365,7 +381,8 @@ class JobManager:
         """Průběh úlohy z hotových a právě počítaných částí."""
         run = [w for w in job.procs.values() if w.part is not None]
         job.progress = (len(job.out) + sum(w.progress for w in run)) / job.n
-        job.text = ", ".join(w.text for w in run if w.text)
+        texts = [w.text for w in run if w.text]
+        job.text = ", ".join(texts) if job.note is None else job.note(texts)
 
     def _drain(self, job):
         while job.state == "running":
@@ -401,10 +418,15 @@ class JobManager:
         run = [j for j in self._jobs.values() if j.state == "running"]
         n = sum(w.part is not None for j in run for w in j.procs.values())
         while n < self.max_procs and (todo := [j for j in run if j.todo]):
+            job = min(todo, key=lambda j: sum(w.part is not None for w in j.procs.values()))
             try:
-                self._add_proc(min(todo, key=lambda j: sum(w.part is not None for w in j.procs.values())))
+                self._add_proc(job)
             except OSError:                         # systém další proces nedovolí (limit procesů, paměť): počítá se s dosavadními
                 return
+            except Exception as ex:                 # noqa: BLE001 – nepřenositelná část: chyba úlohy, ne správce
+                self._kill(job)
+                self._finish(job, "error", error=f"{type(ex).__name__}: {ex}")
+                continue
             n += 1
 
     def _loop(self):

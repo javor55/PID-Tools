@@ -64,8 +64,9 @@ Bez přihlášení je API určené jednomu uživateli (token na příkazové ř�
 [Web pro tým](#web-pro-tým-nové-rozhraní-kontejner) níže (kontejner `Dockerfile.web`, přihlášení přes Cloudflare Access)
 nebo reverzní proxy s přihlášením (např. přes firemní SSO) a HTTPS.
 
-**Nároky (orientačně):** jedna relace zabere řádově stovky MB paměti (velké exporty víc); optimalizace
-a gain scheduling krátce vytíží jedno jádro CPU, identifikace všechna jádra kontejneru (den dat na 4 jádrech asi 5,5 s).
+**Nároky (orientačně):** jedna relace zabere řádově stovky MB paměti (velké exporty víc); identifikace,
+optimalizace na scénáři a hromadné akce krátce vytíží všechna jádra kontejneru (identifikace dne dat na 4 jádrech asi 5,5 s),
+gain scheduling jedno.
 Pro malý tým by měla stačit 2 jádra a 2–4 GB RAM.
 
 ## Web pro tým (nové rozhraní, kontejner)

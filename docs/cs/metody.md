@@ -48,7 +48,7 @@ s naměřenou PV. Dopravní zpoždění se prohledává po krocích a pak upřes
 - **Úseky** – jeden společný, nebo vlastní pro MV a každou poruchu; všechny přenosy se pak fitují najednou, každý hlavně
   ze svých úseků.
 - **Smyčka v AUTO** – když MV mění regulátor, je prostý fit MV → PV zkreslený. Aplikace pak porovnává záznam se simulací
-  celé smyčky (nepřímá metoda); regulátor v Set 1 musí odpovídat tomu v záznamu. Ruční úseky a úseky v AUTO jde
+  celé smyčky (nepřímá metoda); regulátor v sadě 1 musí odpovídat tomu v záznamu. Ruční úseky a úseky v AUTO jde
   spojit do jednoho modelu.
 - **Neměřené poruchy**
   - *žádné* – čistá data ze skokového testu;

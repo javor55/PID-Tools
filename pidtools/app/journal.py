@@ -16,7 +16,7 @@ import numpy as np
 
 from .. import __version__
 from ..core import MODELS
-from ..i18n import T
+from ..i18n import T, num
 from . import project as prj
 from .domain.journal import KINDS, STATUSES, Snapshot  # noqa: F401
 
@@ -328,7 +328,7 @@ def _change_text(prev, cur):
     fa, fb = flatten(prev.content), flatten(cur.content)
 
     def f(x):
-        return f"{x:.4g}" if isinstance(x, float) else str(x)
+        return num(f"{x:.4g}") if isinstance(x, float) else str(x)
     out = []
     for sec in CHANGE_SECTIONS:
         for k in dict.fromkeys(list(fa.get(sec, {})) + list(fb.get(sec, {}))):

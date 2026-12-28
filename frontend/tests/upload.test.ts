@@ -58,7 +58,7 @@ describe("uploadRequest", () => {
     expect(seen).toEqual([[5, 10], [10, 10]]);
   });
 
-  it("an error status becomes ApiError with the server detail (or statusText)", async () => {
+  it("an error status becomes ApiError with the server detail (or a text key)", async () => {
     const c = await setup();
     const file = new File(["x"], "x.csv");
     const p1 = c.uploadRequest("POST", "/x", file).catch((e: unknown) => e);
@@ -71,7 +71,7 @@ describe("uploadRequest", () => {
     const p2 = c.uploadRequest("POST", "/x", file).catch((e: unknown) => e);
     await vi.waitFor(() => expect(FakeXhr.last).not.toBeNull());
     FakeXhr.last!.reply(502, "<html>oops</html>", "Bad Gateway");
-    expect((await p2 as Error).message).toBe("Bad Gateway");
+    expect((await p2 as Error).message).toBe("api_offline");
   });
 
   it("a network error and an abort reject", async () => {
@@ -80,7 +80,7 @@ describe("uploadRequest", () => {
     const p = c.uploadRequest("POST", "/x", file).catch((e: unknown) => e);
     await vi.waitFor(() => expect(FakeXhr.last?.sent).toBe(file));
     FakeXhr.last!.onerror?.();
-    expect(await p).toBeInstanceOf(TypeError);
+    expect((await p as Error).message).toBe("api_offline");
     FakeXhr.last = null;
     const ctl = new AbortController();
     const q = c.uploadRequest("POST", "/x", file, { signal: ctl.signal }).catch((e: unknown) => e);

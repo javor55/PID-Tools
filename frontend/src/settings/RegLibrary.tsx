@@ -1,10 +1,10 @@
 // Nastavení › Regulátory: knihovna (seznam vlevo, detail vpravo se záložkami), podle návrhu RegLibrary.
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { ApiError } from "../api/client";
+import { errText } from "../api/client";
 import { useT } from "../i18n";
 import { ctlApi, type Profile, saveBlob, type Summary, useControllers, useParts, useProfile } from "./ctlApi";
-import { blockChain, equationText, facts, groupControllers, isProgram, problemText, specials, tagsOf } from "./ctlHelpers";
+import { blockChain, equationText, facts, groupControllers, isProgram, problemText, specials, tagsOf, ctlName, verifNote } from "./ctlHelpers";
 import { useSettingsUi } from "./settingsStore";
 import "./settings.css";
 import { LoadingSkeleton } from "../components/QueryState";
@@ -36,7 +36,7 @@ function Detail({ id, sum }: { id: string; sum: Summary }) {
   const [err, setErr] = useState("");
   const memo = tests[id];
   const custom = sum.tag === "custom";
-  const run = async (f: () => Promise<void>) => { setErr(""); try { await f(); } catch (e) { setErr(problemText(e instanceof ApiError ? e.message : String(e))); } };
+  const run = async (f: () => Promise<void>) => { setErr(""); try { await f(); } catch (e) { setErr(T(problemText(errText(e)))); } };
   const makeCustom = () => run(async () => { const c = await ctlApi.create(id); await qc.invalidateQueries({ queryKey: ["ctl"] }); go("editor", c.id); });
   const remove = () => run(async () => {
     if (!window.confirm(T("rg_ui_confirm_delete", { name: sum.name }))) return;
@@ -49,9 +49,9 @@ function Detail({ id, sum }: { id: string; sum: Summary }) {
     <section className="card rg-detail" data-testid="rg-detail" data-id={id}>
       <div className="rg-dhead">
         <div>
-          <div className="rg-vendor">{sum.vendor}</div>
-          <h2 data-testid="rg-name">{sum.name}</h2>
-          <div className="rg-sub">{prof.system ?? ""}{prof.block ? ` · ${prof.block}` : ""}</div>
+          <div className="rg-vendor">{ctlName(T, sum.vendor)}</div>
+          <h2 data-testid="rg-name">{ctlName(T, sum.name)}</h2>
+          <div className="rg-sub">{prof.system ?? ""}{prof.block ? ` · ${ctlName(T, prof.block)}` : ""}</div>
         </div>
         <div className="rg-tags">
           {tagsOf(sum).map((t) => <TagChip key={t} tag={t} />)}
@@ -81,7 +81,7 @@ function Detail({ id, sum }: { id: string; sum: Summary }) {
             : <dl className="rg-facts">{facts(prof).map(([k, v]) => (
               <div key={k}><dt>{T(`rg_ui_kind_${k}`)}</dt><dd title={T(`ctl_part_${k}_${v}`)}>{T(`rg_ui_p_${k}_${v}`)}</dd></div>))}</dl>}
           <BlockChain p={prof} />
-          {prof.verification && <p className="rg-note">{String((prof.verification as { note?: string }).note ?? "")}</p>}
+          {prof.verification && <p className="rg-note">{verifNote(T, id, String((prof.verification as { note?: string }).note ?? ""))}</p>}
         </div>)}
       {tab === "par" && (
         <table className="tbl rg-params" data-testid="rg-pane-par">
@@ -128,9 +128,9 @@ export function RegLibrary() {
   const [msg, setMsg] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const all = list.data ?? [];
-  const groups = groupControllers(all, q);
+  const groups = groupControllers(all, q, T);
   const cur = all.find((c) => c.id === id) ?? all.find((c) => c.id === defaultCtl) ?? all[0];
-  const fail = (e: unknown) => setMsg(problemText(e instanceof ApiError ? e.message : String(e)));
+  const fail = (e: unknown) => setMsg(T(problemText(errText(e))));
   const create = async () => { setMsg(""); try { const c = await ctlApi.create("isa_ideal", T("rg_ui_new_name")); await qc.invalidateQueries({ queryKey: ["ctl"] }); go("editor", c.id); } catch (e) { fail(e); } };
   const onFile = async (f?: File) => {
     if (!f) return;
@@ -162,7 +162,7 @@ export function RegLibrary() {
               <li key={c.id}>
                 <button type="button" className={"rg-item" + (cur?.id === c.id ? " sel" : "")} data-testid={`rg-item-${c.id}`} aria-current={cur?.id === c.id}
                   onClick={() => go("library", c.id)}>
-                  <span className="rg-item-name">{c.name}</span>
+                  <span className="rg-item-name">{ctlName(T, c.name)}</span>
                   <span className="rg-item-tags">
                     {tagsOf(c).map((t) => <TagChip key={t} tag={t} />)}
                     {tests[c.id] && <span className={`rg-tag rg-verdict-${tests[c.id].verdict}`}>{tests[c.id].text}</span>}

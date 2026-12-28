@@ -247,7 +247,7 @@ def _set_of(ws, body):
         try:
             return ws.values_to_canon(body.values)
         except (ValueError, KeyError, TypeError) as ex:
-            raise HTTPException(422, str(ex)) from ex
+            raise HTTPException(422, i18n.err_text(ex)) from ex
     if body.Kc is not None and body.Ti is not None:
         return dict(Kc=body.Kc, Ti=body.Ti, Td=body.Td)
     raise HTTPException(422, "Kc and Ti, or values, required")
@@ -388,7 +388,7 @@ def router(get_proj, jobs):
         try:
             s = ws.suggest(method, body.tc)
         except (ValueError, RuntimeError) as ex:
-            raise HTTPException(400, str(ex)) from ex
+            raise HTTPException(400, i18n.err_text(ex)) from ex
         return _suggestion(ws, s, method, body.tc)
 
     @r.post("/tuning/suggest/job", response_model=JobInfo)
@@ -396,8 +396,10 @@ def router(get_proj, jobs):
         """Návrh jako úloha – pro optimalizaci na scénáři, která trvá sekundy (výsledek: GET /jobs/{id}/result = Suggestion)."""
         lean = need_model(wid).lean()
         method = _method(lean, body)
-        jid = jobs.submit(tasks.suggest, lean, method, body.tc, timeout=600,
-                          finish=lambda s: _suggestion(lean, s, method, body.tc).model_dump())
+        order = tasks.suggest_parts(lean, method, body.tc)      # výchozí body optimalizace na volných jádrech současně
+        jid = jobs.submit(tasks.suggest_part if order else tasks.suggest, lean, method, body.tc, timeout=600, parts=order,
+                          finish=lambda s: _suggestion(lean, tasks.suggest_join(lean, method, body.tc, order, s) if order else s,
+                                                       method, body.tc).model_dump())
         return job_info(jobs, jid)
 
     @r.put("/tuning/sets/{n}", response_model=TuningInfo)

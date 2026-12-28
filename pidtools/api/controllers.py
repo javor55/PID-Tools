@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict
 
 from .. import i18n
-from ..app import controller_check
+from ..app import controller_check, messages
 from ..controllers import Library, ProfileError, canonical_to_profile, load_preset, profile_to_canonical, validate_profile
 from ..controllers.loader import FORMAT, VERSION
 from ..controllers.parts import describe as describe_parts
@@ -192,9 +192,12 @@ def _compile(data):
             raise ProfileError(bad)
         make_profile(data)
     except ProfileError as ex:
-        raise HTTPException(422, dict(message=str(ex), problems=ex.problems)) from ex
+        bad = messages.problems(ex.problems)
+        raise HTTPException(422, dict(message="; ".join(f"{b['path']}: {b['message']}".removeprefix(": ") for b in bad),
+                                      problems=bad)) from ex
     except (ValueError, KeyError, NotImplementedError) as ex:
-        raise HTTPException(422, dict(message=str(ex), problems=[dict(path="", message=str(ex))])) from ex
+        text = messages.sentence(str(ex))
+        raise HTTPException(422, dict(message=text, problems=[dict(path="", message=text)])) from ex
 
 
 def _body(profile):
@@ -274,8 +277,8 @@ def router(lib: Library, writable=True):
     def create_custom(body: NewController):
         """„Vytvořit vlastní“: kopie předvolby / vlastního profilu pod novým id."""
         check_writable()
-        get(body.from_id)
-        return lib.create_custom(body.from_id, body.name)
+        name = body.name or f"{messages.ctl_name(get(body.from_id).get('name', body.from_id))} ({i18n.T('rg_ui_tag_custom')})"
+        return lib.create_custom(body.from_id, name)
 
     @r.post("/import", response_model=ControllerProfile, status_code=201, response_model_exclude_none=True)
     def import_controller(body: ControllerProfile):
@@ -331,7 +334,7 @@ def router(lib: Library, writable=True):
             m = canonical_to_profile(prof, c, _ranges(body))
             eff = profile_to_canonical(prof, m["values"], _ranges(body))
         except ValueError as ex:
-            raise HTTPException(422, str(ex)) from ex
+            raise HTTPException(422, i18n.err_text(ex)) from ex
         return MapResult(values={k: _num(v) if isinstance(v, float) else v for k, v in m["values"].items()},
                          warnings=[Warning_(key=k, text=i18n.T(k, **a)) for k, a in m["warnings"]],
                          effective=_canon(eff))
@@ -342,7 +345,7 @@ def router(lib: Library, writable=True):
         try:
             return _canon(profile_to_canonical(get(pid), body.values, _ranges(body)))
         except (ValueError, TypeError) as ex:
-            raise HTTPException(422, str(ex)) from ex
+            raise HTTPException(422, i18n.err_text(ex)) from ex
 
     return r
 

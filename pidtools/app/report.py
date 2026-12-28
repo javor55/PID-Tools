@@ -16,6 +16,8 @@ import numpy as np
 
 from .. import __version__
 from ..core import MODELS, iae, pidconl_sim_full, predict, propfac, robustness
+from .messages import ctl_name
+from .. import i18n
 from ..i18n import T, lang
 from .colors import C_DIST
 from .plots import C_MV, C_PV, C_SET1, C_SET2, C_SP, mkfig, report_template, tr
@@ -80,7 +82,7 @@ def _f(v, d=4):
         return "∞" if v is not None and isinstance(v, float) and np.isinf(v) else "—"
     if isinstance(v, bool):
         return "✓" if v else "✗"
-    return f"{v:.{d}g}"
+    return i18n.num(f"{v:.{d}g}")
 
 
 def _rng(rng, unit):
@@ -277,7 +279,7 @@ def _sec_data(r, c, ctx):
 
 def _sec_controller(r, c, ctx):
     ct = c.get("controller") or {}
-    out = [f"<p>{E(T('rp_c_profile'))}: <b>{E(str(ct.get('name') or '—'))}</b> · {E(T('rp_c_version'))} {E(_v(ct.get('version')))}"
+    out = [f"<p>{E(T('rp_c_profile'))}: <b>{E(ctl_name(str(ct.get('name') or '—')))}</b> · {E(T('rp_c_version'))} {E(_v(ct.get('version')))}"
            + (f" · {E(ct['verification'])}" if isinstance(ct.get("verification"), str) else "") + "</p>"]
     out.append(f"<p class='muted'>{E(T('rp_block'))}</p>" + _kv(sorted((c.get("block") or {}).items())))
     sets = c.get("sets") or {}
@@ -369,11 +371,11 @@ def build_summary(rows, meta):
              f"<h1>{E(T('rp_sum_title'))}</h1><table class='meta'>"
              f"<tr><td>{E(T('rp_plant'))}</td><td><b>{E(meta.get('plant') or '—')}</b></td></tr>"
              f"<tr><td>{E(T('rp_author'))}</td><td>{E(meta.get('author') or '—')}</td></tr>"
-             f"<tr><td>{E(T('rp_date'))}</td><td>{now:%d.%m.%Y %H:%M}</td></tr></table>"]
+             f"<tr><td>{E(T('rp_date'))}</td><td>{E(i18n.when(now))}</td></tr></table>"]
     if meta.get("comment"):
         parts.append(f"<div class='note'>{E(meta['comment'])}</div>")
     parts.append(f"<table><tr>{head}</tr>{body}</table>")
-    parts.append(f"<footer>{E(T('rp_footer', d=f'{now:%d.%m.%Y %H:%M}', v=__version__))}</footer>")
+    parts.append(f"<footer>{E(T('rp_footer', d=i18n.when(now), v=__version__))}</footer>")
     return (f"<!doctype html><html lang='{lang()}'><head><meta charset='utf-8'>"
             f"<meta name='viewport' content='width=device-width,initial-scale=1'><title>{E(T('rp_sum_title'))}</title>"
             f"<style>{_CSS}</style></head><body>{''.join(parts)}</body></html>")
@@ -399,7 +401,7 @@ def build_report(recs, meta, sections, chart_mode="inline", model_data=None, apc
              f"<tr><td>{E(T('rp_plant'))}</td><td><b>{E(meta.get('plant') or '—')}</b></td></tr>"
              f"<tr><td>{E(T('rp_loops'))}</td><td>{E(', '.join(r['name'] for r in recs) or '—')}</td></tr>"
              f"<tr><td>{E(T('rp_author'))}</td><td>{E(meta.get('author') or '—')}</td></tr>"
-             f"<tr><td>{E(T('rp_date'))}</td><td>{now:%d.%m.%Y %H:%M}</td></tr>"
+             f"<tr><td>{E(T('rp_date'))}</td><td>{E(i18n.when(now))}</td></tr>"
              + (f"<tr><td>{E(T('rp_version'))}</td><td>{E(str(meta['version']))}</td></tr>" if meta.get("version") else "")
              + f"<tr><td>{E(T('rp_status'))}</td><td><span class='badge b-{status}'>{E(T('rp_st_' + status))}</span></td></tr>"
              "</table>"]
@@ -530,7 +532,7 @@ def build_report(recs, meta, sections, chart_mode="inline", model_data=None, apc
                      f"<th>{E(T('rp_date'))}</th><th>{E(T('rp_signature'))}</th></tr>"
                      + "".join(f"<tr><td>{E(T(k))}</td><td></td><td></td><td></td></tr>"
                                for k in ("rp_sig_made", "rp_sig_approved", "rp_sig_deployed")) + "</table>")
-    parts.append(f"<footer>{E(T('rp_footer', d=f'{now:%d.%m.%Y %H:%M}', v=__version__))}</footer>")
+    parts.append(f"<footer>{E(T('rp_footer', d=i18n.when(now), v=__version__))}</footer>")
     title = f"{T('rp_title')} – {meta.get('plant') or ', '.join(r['name'] for r in recs)}"
     return (f"<!doctype html><html lang='{lang()}'><head><meta charset='utf-8'>"
             f"<meta name='viewport' content='width=device-width,initial-scale=1'><title>{E(title)}</title>"

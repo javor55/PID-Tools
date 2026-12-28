@@ -110,12 +110,12 @@ def freq_figs(res, sets, height=620):
     res = app.frequency.compare(...), sets = [(název, barva, čárkovaně)].
     """
     from . import frequency as fq
-    from ..i18n import T
+    from ..i18n import T, num
     bode = mkfig(2, [0.5, 0.5])
     nyq = go.Figure()
     sens = go.Figure()
     cx, cy = fq.ms_circle()
-    nyq.add_trace(go.Scatter(x=cx, y=cy, mode="lines", name=f"Ms = {fq.MS_TARGET}",
+    nyq.add_trace(go.Scatter(x=cx, y=cy, mode="lines", name=f"Ms = {num(str(fq.MS_TARGET))}",
                              line=dict(color="#f59e0b", dash="dash", width=1.2)))
     ux, uy = fq.ms_circle(1.0)
     nyq.add_trace(go.Scatter(x=ux, y=uy, mode="lines", showlegend=False, line=dict(color="#d1d5db", width=1)))

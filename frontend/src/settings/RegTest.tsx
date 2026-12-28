@@ -1,7 +1,8 @@
 // Nastavení › Regulátory › Test použitelnosti (návrh RegTest): verdikt, 12 kontrol s podrobnostmi, tisknutelný protokol.
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "../api/client";
-import { useT } from "../i18n";
+import { errText } from "../api/client";
+import { dateLocale, N, useT } from "../i18n";
+import { useUi } from "../store";
 import { ctlApi, type Protocol, saveBlob, useControllers } from "./ctlApi";
 import { countChecks, problemText } from "./ctlHelpers";
 import { useSettingsUi } from "./settingsStore";
@@ -13,7 +14,7 @@ const MARK: Record<string, string> = { ok: "✓", warn: "!", fail: "✕" };
 function Rows({ rows }: { rows: Record<string, unknown>[] }) {
   const T = useT();
   const cols = Object.keys(rows[0] ?? {});
-  const f = (v: unknown) => (typeof v === "number" ? String(+v.toPrecision(4)) : String(v));
+  const f = (v: unknown) => (typeof v === "number" ? N(+v.toPrecision(4)) : String(v));
   return (
     <table className="tbl rg-rows">
       <thead><tr>{cols.map((c) => <th key={c} title={T(`rg_ui_row_${c}_h`)}>{T(`rg_ui_row_${c}`)}</th>)}</tr></thead>
@@ -42,11 +43,11 @@ export function RegTest() {
     if (!id) return;
     ctlApi.test(id).then((p) => {
       if (!alive()) return;
-      const at = new Date().toLocaleString();
+      const at = new Date().toLocaleString(dateLocale(useUi.getState().lang));
       setRes({ p, at }); setBusy(false);
       putTest(id, { verdict: p.verdict, text: p.verdict_text, ...countChecks(p.checks), at });
-    }).catch((e) => { if (alive()) { setErr(problemText(e instanceof ApiError ? e.message : String(e))); setBusy(false); } });
-  }, [id, putTest]);
+    }).catch((e) => { if (alive()) { setErr(T(problemText(errText(e)))); setBusy(false); } });
+  }, [id, putTest, T]);
   const run = () => { setBusy(true); setErr(""); exec(); };
   useEffect(() => { let dead = false; exec(() => !dead); return () => { dead = true; }; }, [exec]);
   const n = res ? countChecks(res.p.checks) : null;

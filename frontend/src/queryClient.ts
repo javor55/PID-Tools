@@ -25,7 +25,7 @@ let onLost: () => void = () => undefined;
 export const setWorkspaceLostHandler = (fn: () => void) => { onLost = fn; };
 
 /** Server hlásí, že prostor neexistuje (přesný text `project()` v API). */
-const isLost = (e: unknown) => e instanceof ApiError && e.status === 404 && e.message === "workspace not found";
+const isLost = (e: unknown) => e instanceof ApiError && e.status === 404 && e.code === "workspace not found";
 
 // Dotazy, jejichž selhání zobrazuje stavový řádek / úvodní obrazovka sama; „upload“ = fáze nahrávání (chybu nahrání hlásí samo).
 const SELF_REPORTED = new Set(["health", "config", "upload"]);

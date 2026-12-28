@@ -3,11 +3,12 @@
 // názvů tagů a import mapování z CSV (návrh se nejdřív ukáže ke kontrole). Role jde zadat výběrem i přetažením sloupce.
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { errText } from "../../../api/client";
 import { Card } from "../../../components/Card";
 import { LabelHelp } from "../../../components/Ui";
 import { useT } from "../../../i18n";
 import { useUi } from "../../../store";
-import { errText, importCsv, type Sources, type Suggestions, useActiveLoop, useAct, useMappings, usePatchMapping } from "./api";
+import { importCsv, type Sources, type Suggestions, useActiveLoop, useAct, useMappings, usePatchMapping } from "./api";
 import { Commit, parse } from "./Commit";
 import {
   COL_MIME, loopName, mappingStatus, type MappingPatch, parseKey, type Ref, refKey, refLabel, type Role, rolePatch,
@@ -132,11 +133,11 @@ export function LoopsCard({ data }: { data: Sources | undefined }) {
 
   const run = async (f: () => Promise<unknown>) => {
     setErr(null); setBusy(true);
-    try { await f(); } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    try { await f(); } catch (e) { setErr(T(errText(e))); } finally { setBusy(false); }
   };
   const save = async (i: number, p: MappingPatch) => {           // jen změna, ne celé mapování ze starší kopie
     setErr(null);
-    try { await patch(i, p); } catch (e) { setErr(errText(e)); }
+    try { await patch(i, p); } catch (e) { setErr(T(errText(e))); }
   };
   const setRole = (i: number, role: Role, r: Ref | null) => void save(i, rolePatch(role, r));
 

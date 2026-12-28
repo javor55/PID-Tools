@@ -33,9 +33,15 @@ const base = ((typeof window !== "undefined" && window.__PID__?.api) || "") + "/
 export function setLang(l: string) { lang = l; }
 export function setToken(t: string | null) { token = t; }
 
+/** `message` = věta serveru v jazyce rozhraní (nebo klíč textu), `code` = stálý kód (`detail`), stejný ve všech jazycích. */
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public code = message) { super(message); }
 }
+/** Server neodpovídá (výpadek sítě, konec serveru). Zrušený požadavek zůstává `AbortError`. */
+const offline = (e: unknown) => (e instanceof TypeError ? new ApiError(0, "api_offline") : e);
+
+/** Text chyby pro uživatele; ukazuje se vždy přes `T()`, protože to může být klíč (`api_offline`, `pub_busy`). */
+export const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 function headers(extra: Record<string, string> = {}): Record<string, string> {
   const h: Record<string, string> = { "Accept-Language": lang, ...extra };
@@ -56,19 +62,17 @@ export function ensureSession(): Promise<Config | null> {
   return session;
 }
 
-/** Text chyby ze serveru z těla odpovědi: `detail` (řetězec, jinak JSON), bez čitelného těla `statusText`. */
-function detailText(body: () => unknown, statusText: string): string {
+/**
+ * Chyba z těla odpovědi: `message` = věta v jazyce rozhraní, `detail` = kód (řetězec, jinak JSON se seznamem problémů).
+ * Bez čitelného těla (chyba proxy) `api_offline`.
+ */
+function failure(status: number, body: () => unknown): ApiError {
   try {
-    const j = body() as { detail?: unknown } | null;
-    if (j?.detail === undefined) return statusText;
-    return typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
-  } catch { return statusText; }
-}
-
-async function errorText(r: Response): Promise<string> {
-  let j: unknown;
-  try { j = await r.json(); } catch { return r.statusText; }
-  return detailText(() => j, r.statusText);
+    const j = body() as { detail?: unknown; message?: unknown } | null;
+    if (j?.detail === undefined) return new ApiError(status, "api_offline");
+    const code = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
+    return new ApiError(status, typeof j.message === "string" ? j.message : code, code);
+  } catch { return new ApiError(status, "api_offline"); }
 }
 
 interface CallOpts { json?: unknown; raw?: ArrayBuffer | Blob; signal?: AbortSignal }
@@ -86,8 +90,11 @@ async function call(method: string, path: string, opts: CallOpts = {}): Promise<
   } else {
     init.headers = headers();
   }
-  const r = await fetch(base + path, init);
-  if (!r.ok) throw new ApiError(r.status, await errorText(r));
+  const r = await fetch(base + path, init).catch((e: unknown) => { throw offline(e); });
+  if (!r.ok) {
+    const j: unknown = await r.json().catch(() => null);
+    throw failure(r.status, () => j);
+  }
   return r;
 }
 
@@ -131,13 +138,13 @@ export async function uploadRequest<T>(method: string, path: string, body: Blob,
     x.responseType = "text";
     x.upload.onprogress = (e) => { if (e.lengthComputable) opts.onProgress?.(e.loaded, e.total); };
     x.onload = () => {
-      if (x.status < 200 || x.status >= 300) return fail(new ApiError(x.status, detailText(() => JSON.parse(x.responseText), x.statusText)));
+      if (x.status < 200 || x.status >= 300) return fail(failure(x.status, () => JSON.parse(x.responseText)));
       try {
         const out = JSON.parse(x.responseText) as T;
         resolve(out);
       } catch (e) { fail(e); }
     };
-    x.onerror = () => fail(new TypeError("Network request failed"));
+    x.onerror = () => fail(new ApiError(0, "api_offline"));
     x.onabort = () => fail(new DOMException("Upload aborted", "AbortError"));
     opts.signal?.addEventListener("abort", () => x.abort(), { once: true });
     x.send(body);
@@ -158,7 +165,7 @@ export async function bytes(method: string, path: string, body?: unknown, signal
 
 export const api = {
   health: () => request<Health>("GET", "/health"),
-  config: () => ensureSession().then((c) => { if (!c) throw new ApiError(0, "config"); return c; }),
+  config: () => ensureSession().then((c) => { if (!c) throw new ApiError(0, "api_offline"); return c; }),
   languages: () => request<Language[]>("GET", "/i18n"),
   texts: (l: string) => request<Record<string, string>>("GET", `/i18n/${l}`),
   createWorkspace: () => request<WorkspaceInfo>("POST", "/workspaces"),

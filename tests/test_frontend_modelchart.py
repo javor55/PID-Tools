@@ -363,7 +363,7 @@ def test_segment_label_contrast(chart, server, theme, mode):
     _call(server, chart, "PATCH", B + "/settings", {"win_mode": mode})
     _reload(chart)
     _tf._settings(chart)
-    chart.select_option('select[aria-label="theme"]', theme)
+    chart.select_option('select[data-theme-select]', theme)
     chart.locator('[data-testid="settings"] summary').click()                   # zavřít panel Nastavení
     chart.wait_for_function("t => document.querySelector('%s .pidv').classList.contains('dark') === (t === 'dark')" % M, arg=theme, timeout=20000)
     chart.wait_for_selector(f'{M} [data-testid="mw-wlab"]', timeout=20000)
@@ -378,7 +378,7 @@ def test_segment_label_contrast(chart, server, theme, mode):
         chart.locator(M).screenshot(path=os.path.join(SHOT, f"modelchart-{mode}-{theme}.png"))
     if theme == "dark":
         _tf._settings(chart)
-        chart.select_option('select[aria-label="theme"]', "light")
+        chart.select_option('select[data-theme-select]', "light")
         chart.locator('[data-testid="settings"] summary').click()
     _call(server, chart, "PUT", B + "/windows", {"wins": wins0})
     _call(server, chart, "PATCH", B + "/settings", {"win_mode": "common"})

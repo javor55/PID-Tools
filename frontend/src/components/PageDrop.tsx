@@ -2,7 +2,7 @@
 // neotevře místo aplikace. Kde se data načítají (`loads`: záložka Data a úvodní obrazovka), přidá se jako další zdroj
 // stejně jako v kartě Soubory; jinde se jen ukáže, kam patří. Co zachytí vlastní plocha karty, sem už nepatří.
 import { useEffect, useRef, useState } from "react";
-import { ApiError } from "../api/client";
+import { errText } from "../api/client";
 import { useWs } from "../data";
 import { useT } from "../i18n";
 import { useAddSource } from "../tabs/data/sources/api";
@@ -30,7 +30,7 @@ export function PageDrop({ loads, progress }: { loads: boolean; progress: boolea
         await add.mutateAsync(f);
         if (had) push({ kind: "ok", text: T("drop_added", { name: f.name }) });      // prázdný projekt se rovnou vyplní
       } catch (e) {
-        push({ kind: "err", text: `${f.name}: ${e instanceof ApiError ? T(e.message) : String(e)}` });
+        push({ kind: "err", text: `${f.name}: ${T(errText(e))}` });
       }
     }
     setMine(false);

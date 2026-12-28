@@ -14,6 +14,7 @@ import re
 
 import numpy as np
 
+from .. import i18n
 from ..core import harris_index, oscillation
 from .dataset import loop_grid
 from .diagnostics import valve
@@ -118,7 +119,7 @@ def analyse_loop(sig, d, Ts_user=None, window=None, harris_min=HARRIS_MIN):
     try:
         g = loop_grid(sig, d.pv, d.mv, d.sp, Ts_user, window)
     except Exception as ex:
-        out["err"] = str(ex)
+        out["err"] = i18n.err_text(ex)
         return out
     h = g.Ts
     if len(g.t) < 50:

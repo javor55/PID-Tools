@@ -133,7 +133,7 @@ function Summary() {
               <span data-testid="batch-counts" data-ok={n("ok")} data-skipped={n("skipped")} data-error={n("error")}>
                 {T("bt_res_counts", { ok: n("ok"), skipped: n("skipped"), error: n("error") })}</span></div>
             {d.job.state === "cancelled" && <div className="small" role="status" data-testid="batch-cancelled">{T("bt_res_cancelled")}</div>}
-            {(d.job.state === "error" || d.job.state === "timeout") && <div className="err small" role="alert">{T("bt_res_failed", { text: d.job.error ?? d.job.state })}</div>}
+            {(d.job.state === "error" || d.job.state === "timeout") && <div className="err small" role="alert">{T("bt_res_failed", { text: T(d.job.error ?? "job_lost") })}</div>}
             {bad.length > 0 && (
               <ul className="bt-reasons" data-testid="batch-reasons">{bad.map((r) => (
                 <li key={r.loop} data-testid={`batch-reason-${r.loop}`} data-status={r.status}>

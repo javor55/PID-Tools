@@ -1,5 +1,6 @@
 // Čisté funkce obrazovky Zdroje a smyčky: geometrie časových pruhů, stav mapování, změny rolí, minigraf, formáty.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { useUi } from "../src/store";
 import {
   fmtClock, fmtDur, fmtPeriod, fmtRange, hoursToSec, type LoopMapping, mappingStatus, niceStep, parseKey, refKey,
   refLabel, secToHours, sparkPath, ticks, timeline, rolePatch, usageOf, applyPatch,
@@ -8,6 +9,9 @@ import {
 const ref = (source: string, column: string) => ({ source, column });
 const loop = (over: Partial<LoopMapping["roles"]> = {}, rest: Partial<LoopMapping> = {}): LoopMapping => ({
   tag: "TIC101", description: "", roles: { dv: [], ...over }, has_data: true, sources: [], ...rest });
+
+const lang = (l: string) => useUi.setState({ lang: l });
+afterEach(() => lang("en"));
 
 describe("timeline", () => {
   const spans = [{ start: 0, end: 480 }, { start: 120, end: 480 }, { start: 180, end: 420 }];
@@ -53,6 +57,9 @@ describe("osa", () => {
   it("čas a rozsah s hodinami i bez nich", () => {
     const origin = "2026-10-08T06:00:00";
     expect(fmtClock(3600, origin)).toBe("7:00");
+    expect(fmtClock(3600, origin, true)).toBe("8 Oct 7:00");
+    expect(fmtRange(0, 30 * 3600, origin)).toBe("8 Oct 6:00 – 9 Oct 12:00");
+    lang("cs");
     expect(fmtClock(3600, origin, true)).toBe("8.10. 7:00");
     expect(fmtRange(0, 8 * 3600, origin)).toBe("8.10. 6:00–14:00");
     expect(fmtRange(0, 30 * 3600, origin)).toBe("8.10. 6:00 – 9.10. 12:00");
@@ -60,6 +67,8 @@ describe("osa", () => {
     expect(fmtRange(null, 5, origin)).toBe("–");
   });
   it("doby a periody", () => {
+    expect(fmtDur(0.5)).toBe("0.5 s");
+    lang("cs");
     expect(fmtDur(0.5)).toBe("0,5 s");
     expect(fmtDur(3600)).toBe("1 h");
     expect(fmtPeriod(0.5)).toBe("500 ms");

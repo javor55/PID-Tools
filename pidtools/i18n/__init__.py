@@ -13,12 +13,14 @@ Jazyk určuje frontend: buď nastaví jazyk přímo (`set_lang`, desktop), nebo 
 """
 import json
 import re
+import string
 from pathlib import Path
 
 DIR = Path(__file__).resolve().parent
 DEFAULT_LANG = "en"
 NAME_KEY = "_lang_name"                       # vlastní název jazyka v jeho souboru („Čeština“)
 DECIMAL_KEY = "_decimal"                      # desetinný oddělovač jazyka („,“ / „.“)
+DATE_KEY = "_date"                            # zápis dne (strftime): „2026-12-28“ / „28.12.2026“
 
 
 def _load(code):
@@ -66,8 +68,44 @@ def lang():
 
 
 def T(key, **kw):
+    """Text klíče v aktuálním jazyce; čísla doplněná do textu mají desetinný oddělovač toho jazyka."""
     s = TEXTS[lang()].get(key, key)
-    return s.format(**kw) if kw else s
+    if not kw:
+        return s
+    dec = decimal()
+    return s.format(**kw) if dec == "." else _Formatter(dec).vformat(s, (), kw)
+
+
+# hotové číslo jako text: „12.5“, „-0.3 %“, „1.5–2.5 min“; ne verze, datum, adresa ani jméno. Stejný výraz: frontend/src/lib/format.ts
+_NUMBER = r"[-+−±]?\d+(?:\.\d+)?(?:e[-+]?\d+)?"
+_NUMBERS = re.compile(rf"{_NUMBER}(?:\s?[–/×]\s?{_NUMBER})*(?:\s?[^\s.\d]{{1,8}})?")
+
+
+def num(s, dec=None):
+    """Číslo zapsané textem s desetinnou tečkou → s oddělovačem jazyka; jiný text beze změny."""
+    dec = dec or decimal()
+    return s.replace(".", dec) if dec != "." and _NUMBERS.fullmatch(s) else s
+
+
+def when(t):
+    """Datum a čas (datetime) podle zvyklosti jazyka."""
+    return t.strftime(TEXTS[lang()][DATE_KEY] + " %H:%M")
+
+
+class _Formatter(string.Formatter):
+    def __init__(self, dec):
+        self.dec = dec
+
+    def format_field(self, value, format_spec):
+        s = super().format_field(value, format_spec)
+        return s.replace(".", self.dec) if isinstance(value, float) else num(s, self.dec) if isinstance(value, str) else s
+
+
+def err_text(ex):
+    """Text výjimky pro uživatele: `ValueError` aplikace nese klíč nebo hotový text, ostatní (chyba knihovny) dostanou úvodní větu."""
+    if type(ex) is ValueError and ex.args:
+        return str(ex.args[0])
+    return T("err_data", ex=" ".join([type(ex).__name__, *map(str, ex.args[:1])]))
 
 
 def decimal(code=None):

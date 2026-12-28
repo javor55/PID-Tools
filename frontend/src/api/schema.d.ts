@@ -1642,7 +1642,8 @@ export interface paths {
         put?: never;
         /**
          * Batch Start
-         * @description Hromadná akce nad vybranými smyčkami jako jedna úloha (průběh „3 / 12 · název“, zrušení zachová hotové smyčky):
+         * @description Hromadná akce nad vybranými smyčkami jako jedna úloha; smyčky se počítají současně na volných jádrech (průběh
+         *     „hotovo / celkem · počítané smyčky“, zrušení zachová hotové smyčky):
          *     `identify` (výchozí nastavení smyčky), `tune` (návrh uložený u smyčky, Set 2 se nemění), `accept` (návrhy →
          *     Set 2). Smyčka bez použitelných dat se přeskočí s důvodem. Výsledek po smyčkách: GET /batch/{jid}.
          */

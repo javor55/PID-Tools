@@ -2,12 +2,12 @@
 // kurzory měření, přepínače simulace, porovnání metod. Patří k pracovnímu prostoru (při jeho změně se vynuluje).
 import { useEffect } from "react";
 import { create } from "zustand";
-import { request } from "../api/client";
+import { request, errText } from "../api/client";
 import type { components } from "../api/schema";
 import { useSettings } from "../data";
 import { useJobRunner } from "../jobs";
 import { useUi } from "../store";
-import { useT } from "../i18n";
+import { dateLocale, useT } from "../i18n";
 
 export type Suggestion = components["schemas"]["Suggestion"] & { sig?: string; t?: string; fromRow?: boolean };
 export type CmpRow = { method: string; crit: string | null; ctype: string; Kc: number; Ti: number; Td: number;
@@ -76,13 +76,13 @@ export function useCalc() {
       if (method === "OPT" && st.opt_target === "scen" && st.opt_crit !== "MIGO") {      // trvá sekundy: úloha, dá se zrušit
         const j = await run(SUGGEST_JOB, body, T("m_OPT"), { silent: true, groups: [] });
         if (j.state !== "done") {
-          useTun.setState({ err: j.state === "cancelled" ? null : j.error ?? j.state, busy: false });
+          useTun.setState({ err: j.state === "cancelled" ? null : T(j.error ?? "job_lost"), busy: false });
           return;
         }
         sug = await request<Suggestion>("GET", `/jobs/${j.id}/result`);
       } else sug = await request<Suggestion>("POST", `/workspaces/${wid}/tuning/suggest`, body);
       if (useUi.getState().wid !== wid) return;                // mezitím otevřený jiný projekt (stav už je vynulovaný)
-      useTun.setState({ sug: { ...sug, sig: `${method}|${sig}`, t: new Date().toLocaleTimeString() }, busy: false });
-    } catch (e) { useTun.setState({ err: String((e as Error).message), busy: false }); }
+      useTun.setState({ sug: { ...sug, sig: `${method}|${sig}`, t: new Date().toLocaleTimeString(dateLocale(useUi.getState().lang)) }, busy: false });
+    } catch (e) { useTun.setState({ err: T(errText(e)), busy: false }); }
   };
 }

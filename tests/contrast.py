@@ -89,7 +89,7 @@ INIT = """() => { if (window.__inkOn) { window.__ink = new WeakMap(); return; }
     if (String(t).trim()) m.set(k, String(t));
     return f.call(this, t, ...a); }; }"""
 # vzhled se mění stejným výběrem jako u uživatele (starší moduly se překreslují podle úložiště, ne jen podle data-theme)
-THEME = """(v) => { const e = document.querySelector('select[aria-label="theme"]');
+THEME = """(v) => { const e = document.querySelector('select[data-theme-select]');
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('change', { bubbles: true })); }"""
 
 
