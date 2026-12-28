@@ -2,7 +2,8 @@
 import numpy as np
 
 from ... import core
-from ...core import outer_with_inner, predict
+from ...core import outer_with_inner
+from ..model import fit_section
 from ..tuning import tune_method
 
 
@@ -24,14 +25,12 @@ def inner_range(raw, lo=None, hi=None):
     return lo, hi
 
 
-def fit_inner(ts, ipv, imv, Ts, fit_model=core.fit_model):
+def fit_inner(ts, ipv, imv, Ts):
     """Model vnitřní smyčky z dat (P1D a P2D, P2D jen když je o 0,5 % lepší). Vrací (výsledek nebo None, chyby)."""
-    k = int(np.ceil(len(ts) / 2500))
     best, errs = None, []
     for code in ("P1D", "P2D"):
         try:
-            r = dict(fit_model(code, ts[::k], ipv[::k], imv[::k], Ts * k))
-            r["fit"] = predict(code, r["p"], [], ts, ipv, imv, [], Ts)[1]
+            r = fit_section(code, ts, ipv, imv, Ts)
             if best is None or r["fit"] > best["fit"] + 0.5:
                 best = r
         except Exception as ex:

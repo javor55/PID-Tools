@@ -186,6 +186,13 @@ def identify(code, ts, pv, mv, Ts, d, s, fixed=None, stic_fixed=None, fn=core.id
     return dict(r, dv_flat=flat) if flat else r
 
 
+def fit_section(code, t, pv, mv, Ts):
+    """Model MV → PV z jednoho souvislého úseku bez poruch (vnitřní smyčka kaskády, pracovní bod gain schedulingu)."""
+    k = decimation(len(t))
+    r = core.identify(code, t, pv, mv, Ts, k=k)
+    return core.refine_full(code, r, t, pv, mv, Ts, k=k) if k > 1 else r
+
+
 def identify_all(ts, pv, mv, Ts, d, s, fn=core.identify, progress=None, d_full=None, dkinds=None):
     """Identifikace všech zvolených modelů. Vrací (výsledky {kód: výsledek}, chyby [(kód, text)])."""
     res, errs = {}, []
