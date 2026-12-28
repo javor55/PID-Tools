@@ -70,7 +70,9 @@ s naměřenou PV. Dopravní zpoždění se prohledává po krocích a pak upřes
 - **Velmi dlouhý úsek:** nad 200 000 vzorků se úsek počítá s hrubším krokem (týden po 1 s = 3 s), aplikace to ukáže u tlačítka
   *Identifikovat model*. Kratší úsek dá přesnější zpoždění.
 - **Hrubé vzorkování:** zpoždění vychází asi o jeden vzorek větší.
-- **Test stikce:** korelace MV–PV je podnět, ne důkaz – ověřte ho malými kroky ventilu v ručním režimu.
+- **Test stikce** je podnět, ne důkaz – ověřte ho malými kroky ventilu v ručním režimu. Závěr se ukáže, jen když se korelace a tvar
+  kmitání shodnou, takže asi čtyři z pěti smyček se stikcí skončí „bez závěru“. Vnější poruchu, která se mění skokem, od
+  zadrhávajícího ventilu odlišit nejde.
 
 ---
 
@@ -202,7 +204,7 @@ a k tomu:
 | **Výkon smyčky** | σ a IAE odchylky, pohyb a reverzace MV, čas na limitu | srovnání před / po přeladění |
 | **Harrisův index** | minimální rozptyl z AR modelu odchylky a zpoždění | blízko 1 = na hranici možností, malý = prostor ke zlepšení |
 | **Oscilace** | autokorelace (Thornhill) – perioda a pravidelnost r | r > 1 = pravidelné kmitání |
-| **Stikce** | vzájemná korelace MV–PV (Horch), fázový graf | lichá korelace (ρ(0) ≈ 0) ukazuje na stikci; sudá spíš na ladění nebo vnější poruchu |
+| **Stikce** | vzájemná korelace MV–PV (Horch) a tvar kmitání (podíl 2. až 7. harmonické), fázový graf | lichá korelace (poměr pod 0,35) a nesinusový tvar (nad 6 %): ověřit ventil; sudá korelace (nad 0,7) a sinus (pod 5 %): spíš ladění nebo vnější porucha; jinak bez závěru |
 | **Hystereze ventilu** | MV vs. zpětné hlášení polohy | velikost vůle / stikce v jednotkách MV |
 | **Nelinearita** | lokální zesílení pro každý skok MV vůči globálnímu modelu | poměr > 1,5 = jedna sada parametrů nesedí všude |
 
