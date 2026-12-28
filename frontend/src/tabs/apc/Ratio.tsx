@@ -68,8 +68,8 @@ export function RatioMain() {
   return (
     <div className="stack">
       <ACard title={T("ui_apc_verify")} testid="ratio-sim">
-        <LineChart series={flows} height={220} yLabel={T("ra_flows")} xLabel={T("time_s")} testid="ratio-flows" />
-        <LineChart series={lamS} height={140} yLabel="λ" xLabel={T("time_s")} testid="ratio-lam" />
+        <LineChart series={flows} height={220} yLabel={T("ra_flows")} time testid="ratio-flows" />
+        <LineChart series={lamS} height={140} yLabel="λ" time testid="ratio-lam" />
       </ACard>
       <ACard title={T("ui_apc_result")} testid="ratio-res">
         {sim && <div className="small" data-testid="ratio-result"><Bold text={T("ra_result", {

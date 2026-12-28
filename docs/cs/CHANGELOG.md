@@ -48,6 +48,10 @@
   spojení, názvy a poznámky vestavěných regulátorů, export pro řídicí systém a všechny popisky. Česky se říká „Sada 1“ a „Sada 2“.
   Chyby API nesou stálý kód v `detail` a větu pro uživatele v `message`. Jazykem se řídí i čísla a data (česky 1,5 a 8.10.2024,
   anglicky 1.5 a 8 Oct 2024) v tabulkách, grafech, hlášeních i ve zprávě.
+- **Nastavení › Grafy a jednotky:** desetinný oddělovač (čárka / tečka) a jednotka časové osy (s / min / h) teď opravdu fungují:
+  v tabulkách, grafech, hlášeních i ve zprávě. „Auto“ nechává vše jako dřív. Volby jednotky Ti a zobrazení zesílení zmizely; nikdy
+  neměly účinek a tabulky ladění ukazují jednotky regulátoru. Starší soubory nastavení se načtou dál.
+- **Přepnutí jazyka** změní i věty, které počítá server (např. *Další krok*), bez obnovení stránky.
 - **Ukázková data:** signál poruchy se jmenuje `FI100.Inflow` (dřív `FI100.Pritok`). Uložené projekty si drží svá jména.
 
 ## 4.0.0 beta 6 – jeden graf průběhů, jednotné tabulky modelů

@@ -39,7 +39,7 @@ export function ModelResiduals({ model }: { model: ModelState }) {
   return (
     <div className="card span-all" data-testid="residuals">
       <h3>{T("resid")}</h3>
-      {resid && <div data-testid="resid-chart" data-n={resid.n}><LineChart series={resid.s} height={180} xLabel="t [s]" /></div>}
+      {resid && <div data-testid="resid-chart" data-n={resid.n}><LineChart series={resid.s} height={180} time /></div>}
       {m && (
         <div className="grid2">
           <div><div className="small">{T("eval_acf_t")}</div>

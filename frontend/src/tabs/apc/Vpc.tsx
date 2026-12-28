@@ -65,9 +65,9 @@ export function VpcMain() {
   return (
     <div className="stack">
       <ACard title={T("ui_apc_verify")} testid="vpc-sim">
-        <LineChart series={curveSeries(curves, pv)} height={220} yLabel={`PV ${upv}`} xLabel={T("time_s")} testid="vpc-pv" />
-        <LineChart series={mv1} height={140} yLabel="MV1 [%]" xLabel={T("time_s")} testid="vpc-mv1" />
-        <LineChart series={curveSeries(curves, mv2)} height={140} yLabel="MV2 [%]" xLabel={T("time_s")} testid="vpc-mv2-chart" />
+        <LineChart series={curveSeries(curves, pv)} height={220} yLabel={`PV ${upv}`} time testid="vpc-pv" />
+        <LineChart series={mv1} height={140} yLabel="MV1 [%]" time testid="vpc-mv1" />
+        <LineChart series={curveSeries(curves, mv2)} height={140} yLabel="MV2 [%]" time testid="vpc-mv2-chart" />
       </ACard>
       <ACard title={T("ui_apc_result")} testid="vpc-result">
         <div className="small"><Bold text={T("vpc_result", { g: g(d.controller.Kc, 4), ti: g(d.controller.Ti, 4), k: g(k), t: g(t, 4),

@@ -8,7 +8,7 @@ import mountViewer, { type ViewerData } from "../legacy/viewer.js";
 import PIDViewAn from "../legacy/viewer_an.js";
 import "../legacy/viewer.css";
 import { useWs } from "../data";
-import { decOf, useT, useTexts } from "../i18n";
+import { useDec, useT, useTexts } from "../i18n";
 import { readable, usePalette } from "../lib/palette";
 import { useUi } from "../store";
 
@@ -30,16 +30,16 @@ export function useRawInfo() {
   return useLodInfo("raw", ["ws", wid, "rawsignals", ws?.fname, ws?.n, ws?.layout], !!ws?.has_data);
 }
 
-/** Texty, jazyk, vzhled a paleta; `col` upraví barvu řady podle čitelnosti na tmavém pozadí. */
+/** Texty, jazyk, oddělovač, jednotka času, vzhled a paleta; `col` upraví barvu řady podle čitelnosti na tmavém pozadí. */
 export function useViewerEnv() {
   const T = useT();
   const texts = useTexts();
-  const lang = useUi((s) => s.lang);
+  const lang = useUi((s) => s.lang), tunit = useUi((s) => s.tunit), dec = useDec();
   const dark = useUi((s) => s.theme) === "dark" || document.documentElement.dataset.theme === "dark";
   const pal = usePalette();
   const card = pal.card;
   const col = useCallback((c: string) => (dark ? readable(c, card) : c), [dark, card]);
-  return { T, texts, lang, dark, pal, col, dec: decOf(lang) };
+  return { T, texts, lang, dark, pal, col, dec, tunit };
 }
 
 /** Texty vw_* bez prefixu (tvar, který čte viewer.js). */
@@ -89,7 +89,7 @@ export function useViewerMount(box: RefObject<HTMLElement | null>, data: Omit<Vi
   const apply = useCallback(() => setRound((n) => n + 1), []);
   useEffect(() => { h.current = handlers; });
   const sig = useMemo(() => (data
-    ? [data.hash, data.dec, data.dark, JSON.stringify(data.sigs.map((s) => [s.name, s.role, s.color, s.unit])), fails].join("|") : ""), [data, fails]);
+    ? [data.hash, data.dec, data.tunit, data.dark, JSON.stringify(data.sigs.map((s) => [s.name, s.role, s.color, s.unit])), fails].join("|") : ""), [data, fails]);
   useEffect(() => {
     if (!box.current || !data) return;
     const inp = document.activeElement;

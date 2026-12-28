@@ -97,6 +97,7 @@ export default function (component) {
   const fmtG = (v, p) => (v === null || !isFinite(v) ? "–" : dc(String(+v.toPrecision(p || 5))));
   const U = { s: 1, min: 60, h: 3600 };
   const unitFor = (span) => (D.tunit in U ? D.tunit : span <= 1200 ? "s" : span <= 72000 ? "min" : "h");
+  const CLOCK = D.clock !== null && D.clock !== undefined && !(D.tunit in U);      // osa s časem na hodinách (ne při zvolené jednotce)
   function clockStr(s, mode) {             // mode: "tick" | "full"
     const d = new Date(D.clock + s * 1000);
     const hms = `${d.getUTCHours()}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`;
@@ -105,7 +106,7 @@ export default function (component) {
     return hms;
   }
   function fmtT(s) {                         // čas bodu (kurzor, tabulka)
-    if (D.clock !== null && D.clock !== undefined) return clockStr(s, "full");
+    if (CLOCK) return clockStr(s, "full");
     const u = unitFor(S.view[1] - S.view[0]);
     const d = clamp(Math.ceil(-Math.log10(MIN_DT / U[u])) + 1, 0, 7);
     return `${dc((s / U[u]).toFixed(d))} ${u}`;
@@ -1247,7 +1248,7 @@ export default function (component) {
 
     function xTicks(w) {                     // [[t, text]] pro šířku w
       const span = S.view[1] - S.view[0], n = Math.max(2, Math.floor(w / 110)), out = [];
-      if (D.clock !== null && D.clock !== undefined) {
+      if (CLOCK) {
         const steps = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800];
         const st = steps.find((s) => span / s <= n) || 604800;
         const off = (((D.clock / 1000) % st) + st) % st;
@@ -1469,7 +1470,7 @@ export default function (component) {
       for (const [t, s] of ticks) { const x = tx(t, P); if (x < L + 10 || x > w - R - 30) continue; g.fillText(s, x, 4); }
       if (unit) { g.textAlign = "right"; g.fillText(unit, w - 2, 4); }
       g.textAlign = "left";
-      g.fillText(D.clock !== null && D.clock !== undefined ? "" : (X.time || ""), 2, 4);
+      g.fillText(CLOCK ? "" : (X.time || ""), 2, 4);
     }
     let navImg = null;
     function drawNav() {

@@ -167,10 +167,10 @@ function AuditResults() {
       {cur?.ok && (
         <Card title={`${T("au_detail")} · ${cur.name}`} testid="audit-detail"
           right={rec && <button className="btn" title={T("au_open_help")} onClick={() => void open(rec)} data-testid="audit-open">{T("au_open_loop")}</button>}>
-          <LineChart height={220} yLabel="PV" xLabel="t [s]" testid="audit-pv"
+          <LineChart height={220} yLabel="PV" time testid="audit-pv"
             series={[...(cur.sp ? [{ name: "SP", x: cur.t, y: cur.sp.map((v) => v ?? NaN), color: "#9aa5b1", dash: "5 4" }] : []),
               { name: "PV", x: cur.t, y: cur.pv.map((v) => v ?? NaN), color: "#1f5fa8" }]} />
-          <LineChart height={140} yLabel="MV" xLabel="t [s]" testid="audit-mv"
+          <LineChart height={140} yLabel="MV" time testid="audit-mv"
             series={[{ name: "MV", x: cur.t, y: cur.mv.map((v) => v ?? NaN), color: "#c2410c" }]} />
         </Card>)}
     </>

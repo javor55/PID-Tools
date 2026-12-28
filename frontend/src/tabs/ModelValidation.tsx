@@ -111,8 +111,8 @@ export function ValidationCard({ model }: { model: ModelState }) {
           <div className={"small " + (v.verdict === "ok" ? "" : "warn")} data-testid="val-verdict" data-verdict={v.verdict}>
             {T("mdl_ui_verdict_" + v.verdict)}</div>
           <RatingTable v={v} unit={unitPv} />
-          <div data-testid="val-chart" data-n={v.t.length}><LineChart series={ser} height={220} xLabel="t [s]" yLabel={unitPv} /></div>
-          {eff === "cl" && <LineChart series={serMv} height={140} xLabel="t [s]" yLabel="MV" />}
+          <div data-testid="val-chart" data-n={v.t.length}><LineChart series={ser} height={220} time yLabel={unitPv} /></div>
+          {eff === "cl" && <LineChart series={serMv} height={140} time yLabel="MV" />}
           {eff === "cl" && <div className="muted small">{T("val_cl_help")}</div>}
         </>
       )}
@@ -151,7 +151,7 @@ export function ModelViews({ model }: { model: ModelState }) {
       <Seg value={view} options={["step", "all"] as const} label={T("compare_title")} testid="views-seg"
         fmt={(x) => (x === "step" ? T("step_title") : T("compare_all"))} onChange={setView} />
       <div data-testid={view === "step" ? "step-chart" : "compare-chart"} data-n={ser.length}>
-        <LineChart series={ser} height={260} xLabel="t [s]" />
+        <LineChart series={ser} height={260} time />
       </div>
     </div>
   );

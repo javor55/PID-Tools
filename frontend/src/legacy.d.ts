@@ -41,7 +41,7 @@ declare module "*/viewer.js" {
     times: { off: number; n: number }[];  // společné časové osy balíku
     T: number; decim: number; hash: string;
     clock: number | null;                 // ms epochy pro t = 0, nebo null
-    tunit: string;                        // "auto" | "s" | "min" | "h"
+    tunit: string;                        // "auto" | "s" | "min" | "h"; zvolená jednotka = čas od začátku i u záznamu s hodinami
     dec: string;                          // desetinný oddělovač
     dark: boolean;
     txt: Record<string, string>;          // texty vw_* bez prefixu

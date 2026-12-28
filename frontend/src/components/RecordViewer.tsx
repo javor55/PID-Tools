@@ -11,7 +11,7 @@ import mountViewer, { type ViewerData } from "../legacy/viewer.js";
 import PIDViewAn from "../legacy/viewer_an.js";
 import "../legacy/viewer.css";
 import { useSettings, useWs } from "../data";
-import { decOf } from "../i18n";
+import { useDec } from "../i18n";
 import { usePalette } from "../lib/palette";
 import { useUi } from "../store";
 
@@ -23,7 +23,7 @@ export function RecordViewer({ texts, simple }: { texts: Record<string, string>;
   const box = useRef<HTMLDivElement>(null);
   const destroy = useRef<(() => void) | null>(null);   // odpojení viewer.js; volá se jen při odchodu komponenty
   const wid = useUi((s) => s.wid);
-  const lang = useUi((s) => s.lang);
+  const lang = useUi((s) => s.lang), tunit = useUi((s) => s.tunit), dec = useDec();
   const dark = useUi((s) => s.theme) === "dark" || document.documentElement.dataset.theme === "dark";
   const pal = usePalette();                             // barvy z proměnných CSS; mění se s data-theme
   const ws = useWs().data;
@@ -55,11 +55,11 @@ export function RecordViewer({ texts, simple }: { texts: Record<string, string>;
     const lay = simple ? fixed : typeof st.dview === "string" ? st.dview : null;
     const data: Omit<ViewerData, "sig"> = {
       key: simple ? "quality_view" : "data_view", view_key: `${simple ? "q|" : ""}${ws.fname}|${meta.hash}|${ws.pv}`, sigs, times: [], T: meta.T, decim: 1,
-      hash: meta.hash, clock: Number.isFinite(clock) ? clock : null, tunit: "auto", dec: decOf(lang),
+      hash: meta.hash, clock: Number.isFinite(clock) ? clock : null, tunit, dec,
       dark, txt, fname: ws.fname, layout: lay, b64: null, url: null,
       lod: makeLodApi(qc, wid, specs, meta.tmin, meta.T, meta.hash, toastError),
     };
-    const sig = `${meta.hash}|${lang}|${dark}|${JSON.stringify(sigs.map((s) => [s.name, s.role, s.color, s.unit]))}`;
+    const sig = `${meta.hash}|${lang}|${dec}|${tunit}|${dark}|${JSON.stringify(sigs.map((s) => [s.name, s.role, s.color, s.unit]))}`;
     destroy.current = mountViewer({
       data: { ...data, sig }, parentElement: box.current,
       setStateValue: (key, value) => {
@@ -69,7 +69,7 @@ export function RecordViewer({ texts, simple }: { texts: Record<string, string>;
         }
       },
     });
-  }, [pack.data, ws, settings.data, texts, lang, dark, pal, wid, simple, qc]);
+  }, [pack.data, ws, settings.data, texts, lang, dec, tunit, dark, pal, wid, simple, qc]);
 
   // ne v úklidu efektu výše (ten běží při každé změně dat a modul by ztratil zoom): odpojit až s komponentou
   useEffect(() => () => { destroy.current?.(); destroy.current = null; }, []);

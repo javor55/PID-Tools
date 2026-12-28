@@ -1,5 +1,7 @@
 """TICKET-044: OPT na scénáři a hromadné akce na více jádrech – stejné výsledky jako postupný výpočet, průběžný zápis."""
+import os
 import time
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -27,10 +29,16 @@ class Big:
         Big.loaded += 1
 
 
-def _count(part, progress=None):
+def _count(meet, part, progress=None):
+    """Části 0 a 1 na sebe počkají, takže je vždy počítají dva procesy (nezávisí na rychlosti startu procesu)."""
     progress(0.5, f"P{part.i}")
-    time.sleep(0.4)
-    return part.i, Big.loaded
+    if part.i < 2:
+        (Path(meet) / str(part.i)).touch()
+        end = time.monotonic() + 45
+        while not (Path(meet) / str(1 - part.i)).exists() and time.monotonic() < end:
+            time.sleep(0.02)
+        time.sleep(0.3)                                            # průběh obou částí stihne dojít
+    return part.i, Big.loaded, os.getpid()
 
 
 def _echo(part):
@@ -44,12 +52,13 @@ def jm():
     m.shutdown()
 
 
-def test_process_gets_only_its_own_parts(jm):
+def test_process_gets_only_its_own_parts(jm, tmp_path):
     texts = []
-    j = jm.submit(_count, parts=[Big(i) for i in range(4)], note=lambda run: texts.append(list(run)) or f"{len(run)}")
+    j = jm.submit(_count, str(tmp_path), parts=[Big(i) for i in range(4)], note=lambda run: texts.append(list(run)) or f"{len(run)}")
     out = jm.result(j, 60)
-    assert [i for i, _ in out] == [0, 1, 2, 3]                     # výsledky v pořadí částí
-    assert sum(n for _, n in out) <= 1 + 2 + 3 + 4 and out[0][1] == 1 and max(n for _, n in out) <= 3
+    assert [i for i, _, _ in out] == [0, 1, 2, 3]                  # výsledky v pořadí částí
+    for pid in {p for _, _, p in out}:                             # proces rozbalil jen části, které sám počítal
+        assert sorted(n for _, n, p in out if p == pid) == list(range(1, 1 + sum(p == pid for _, _, p in out)))
     assert ["P0", "P1"] in texts or ["P1", "P0"] in texts          # dvě části najednou
     assert texts[-1] == [] and jm.status(j)["text"] == "0"
 

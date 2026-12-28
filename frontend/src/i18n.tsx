@@ -12,7 +12,7 @@ export function useTexts() {
 }
 
 export type { Language };
-export { dateLocale, dayText, decOf, N } from "./lib/locale";
+export { dateLocale, dayText, decOf, intlNum, N } from "./lib/locale";
 
 /** Dostupné jazyky (soubory pidtools/i18n/*.json), angličtina první. */
 export function useLanguages(): Language[] {
@@ -22,6 +22,7 @@ export function useLanguages(): Language[] {
 
 export function useDec(): string {
   const lang = useUi((s) => s.lang);
+  useUi((s) => s.decimal);                       // změna oddělovače v Nastavení překreslí čísla i věty (useT)
   return decOf(lang, useTexts());
 }
 

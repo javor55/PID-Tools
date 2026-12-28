@@ -23,7 +23,7 @@ export function LiveMain() {
   const box = useRef<HTMLDivElement>(null);
   const wid = useUi((s) => s.wid);
   const lang = useUi((s) => s.lang);
-  const theme = useUi((s) => s.theme);
+  const theme = useUi((s) => s.theme), tunit = useUi((s) => s.tunit);
   const qc = useQueryClient();
   const ws = useWs().data;
   const cfg = useQuery({
@@ -38,7 +38,7 @@ export function LiveMain() {
     const host = box.current;
     if (!host || !json) return;
     // texty nového vzhledu (karty, poruchy, ukazatele) z i18n; ostatní přicházejí v konfiguraci z API
-    const data = JSON.parse(json) as { labels: Record<string, string> };
+    const data = { ...JSON.parse(json), tunit } as { labels: Record<string, string>; tunit: string };
     for (const [k, v] of [["now", "now"], ["kpi_change", "change"], ["same", "same"], ["sec_dist", "sec_dist"],
       ["dist_shape", "shape"], ["dist_where", "where"], ["dist_size", "size"], ["dist_period", "period"],
       ["period_hint", "period_hint"], ["noise_pv", "noise_pv"], ["mv_man", "mv_man"], ["run_dist", "run_dist"],
@@ -75,7 +75,7 @@ export function LiveMain() {
       side.prepend(bar);
     }
     return () => { if (typeof cleanup === "function") cleanup(); host.replaceChildren(); };
-  }, [json, wid, qc, theme, T]);
+  }, [json, wid, qc, theme, tunit, T]);
 
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
   if (cfg.isError) return <div className="card muted">{T("need_model")}</div>;

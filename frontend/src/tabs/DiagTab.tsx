@@ -226,11 +226,11 @@ export function DiagSide() {
   const T = useT();
   const ws = useWs().data;
   const win = useDiagWin();
-  const setDiag = useUi((s) => s.setDiag);
+  const setDiag = useUi((s) => s.setDiag), tunit = useUi((s) => s.tunit);
   const setDataSub = useUi((s) => s.setDataSub);
   const a = useDiag(win?.a ?? null);
   if (!ws?.has_data || !win) return null;
-  const dur = ws.duration ?? 0, unit = timeUnit(dur);
+  const dur = ws.duration ?? 0, unit = timeUnit(dur, tunit);
   const clamp = (w: Win): Win => {
     const lo = Math.max(0, Math.min(w[0], w[1])), hi = Math.min(dur, Math.max(w[0], w[1]));
     return hi - lo > 0 ? [lo, hi] : win.a;

@@ -84,9 +84,9 @@ export function SplitMain() {
   return (
     <div className="stack">
       <ACard title={T("ui_apc_verify")} testid="split-sim">
-        <LineChart series={curveSeries(curves, pv)} height={220} yLabel={`PV ${upv}`} xLabel={T("time_s")} testid="split-pv" />
-        <LineChart series={curveSeries(curves, u)} height={140} yLabel={T("sr_u")} xLabel={T("time_s")} testid="split-u" />
-        <LineChart series={curveSeries(curves, v)} height={140} yLabel={T("sr_valves")} xLabel={T("time_s")} testid="split-valves" />
+        <LineChart series={curveSeries(curves, pv)} height={220} yLabel={`PV ${upv}`} time testid="split-pv" />
+        <LineChart series={curveSeries(curves, u)} height={140} yLabel={T("sr_u")} time testid="split-u" />
+        <LineChart series={curveSeries(curves, v)} height={140} yLabel={T("sr_valves")} time testid="split-valves" />
       </ACard>
       <ACard title={T("ui_apc_result")} testid="split-result">
         <div className="small"><Bold text={T("sr_result", { b: d.bstar.toFixed(1), lo: g(d.now.lower.k), up: g(d.now.upper.k),

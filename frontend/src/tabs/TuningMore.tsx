@@ -10,6 +10,7 @@ import { affected } from "../queryKeys";
 import { useLoopSettings, useObjectEdit, useSettings, useWs, useWsQuery, usePatchSettings } from "../data";
 import { N, useDec, useT } from "../i18n";
 import { useJobRunner } from "../jobs";
+import { timeUnit, UNIT_S } from "../lib/series";
 import { useUi } from "../store";
 import { CopyTableButton } from "../components/Card";
 import { toastError } from "../components/Toasts";
@@ -28,9 +29,11 @@ export type Pid = { Kc: number; Ti: number; Td: number };
 
 const TYPES = ["step", "ramp", "sine", "pulse", "rpulse", "noise"] as const;
 const SET_COLORS: Record<string, string> = { set1: "#64748b", set2: "#15803d", sug: "#7c3aed" };
-export const UNITS = { s: 1, min: 60, h: 3600 } as const;
-export const autoUnit = (span: number): "s" | "min" | "h" => (span <= 1200 ? "s" : span <= 72000 ? "min" : "h");
-export const unitOf = (u: Unit, span: number) => (u === "auto" ? autoUnit(span) : u);
+/** Jednotka času v Ladění: volba na záložce, jinak Nastavení › Grafy a jednotky, jinak podle délky. */
+export function useUnitOf() {
+  const pref = useUi((s) => s.tunit);
+  return (u: Unit, span: number) => timeUnit(span, u === "auto" ? pref : u).u;
+}
 
 /** Číslo v textu podle jazyka (desetinná čárka) a s danou přesností. */
 export const fnum = (x: number | null | undefined, dec: string, p = 3) =>
@@ -127,13 +130,14 @@ export function ScenarioSide() {
   const sc = useScenario();
   const { sim } = useSim();
   const { tend, lenUnit, set } = useTun();
+  const unitOf = useUnitOf();
   if (!sc.data || !st) return null;
   const s = sc.data;
   const rows = s.rows as Row[];
   const uPv = st.u_pv, uMv = st.u_mv;
   const replay = s.kind === "replay";
   const T_end = tend ?? sim.data?.T_end ?? s.T_end;
-  const lu = unitOf(lenUnit, T_end), mult = UNITS[lu];
+  const lu = unitOf(lenUnit, T_end), mult = UNIT_S[lu];
   const iSp = rows.findIndex((r) => r[1] === "SP"), iDv = rows.findIndex((r) => r[1] !== "SP");
   const [sp0, sp1] = s.sp_from_to;
   const setRow = edit.cell;

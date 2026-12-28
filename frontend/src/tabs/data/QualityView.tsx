@@ -7,7 +7,7 @@ import type { components } from "../../api/schema";
 import { Card } from "../../components/Card";
 import { RecordViewer } from "../../components/RecordViewer";
 import { useWs, useWsQuery } from "../../data";
-import { useDec, useT, useTexts } from "../../i18n";
+import { intlNum, useDec, useT, useTexts } from "../../i18n";
 import { dur } from "../../lib/format";
 import { useUi } from "../../store";
 import { DataQualityCard } from "../DataQuality";
@@ -94,7 +94,7 @@ export function QualityMain() {
                   <tr key={i} className="pick" data-testid="dq-event" title={T("dq_events_h")} {...rowPick(() => goto(e.t))}>
                     <td className="mono">{t(e.t)}</td>
                     <td>{T(`dq_ev_${e.kind}`, { m: e.text ?? "" })}{e.size != null ? (e.size > 0 ? " ↑" : " ↓") : ""}</td>
-                    <td className="r mono">{e.size != null ? (+e.size.toPrecision(3)).toLocaleString(lang) : ""}</td></tr>))}</tbody>
+                    <td className="r mono">{e.size != null ? intlNum(+e.size.toPrecision(3), lang) : ""}</td></tr>))}</tbody>
               </table></div>)}
           </Card>
           <Card title={T("dq_segs")} help="dq_segs_h" testid="dq-segs">

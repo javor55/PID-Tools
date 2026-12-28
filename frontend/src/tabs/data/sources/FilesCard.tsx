@@ -6,7 +6,7 @@ import { Card } from "../../../components/Card";
 import { IdStepWarn } from "../../../components/IdStepWarn";
 import { UploadProgress } from "../../../components/UploadProgress";
 import { LabelHelp, Seg } from "../../../components/Ui";
-import { useDec, useT } from "../../../i18n";
+import { intlNum, useDec, useT } from "../../../i18n";
 import { useUi } from "../../../store";
 import { useUploads } from "../../../upload";
 import { fmtDuration } from "../../../components/Header";
@@ -173,7 +173,7 @@ function ActiveData() {
   return (
     <div className="src-active small" data-testid="data-info">
       <span className="muted">{T("src_ui_active_data")}</span> <b>{ws.fname}</b>{" · "}
-      {T("ui_data_samples", { n: ws.n_src.toLocaleString(lang), ts: num(ws.Ts_src), d: fmtDuration(ws.duration, lang) })}
+      {T("ui_data_samples", { n: intlNum(ws.n_src, lang), ts: num(ws.Ts_src), d: fmtDuration(ws.duration, lang) })}
       {ws.n_src > ws.n && <span className="muted" data-testid="data-thin">{" · "}{T("ui_data_thin", { ts: num(ws.Ts) })}</span>}
       <IdStepWarn />
       <ReadStatus />

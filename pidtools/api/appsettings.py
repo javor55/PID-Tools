@@ -42,10 +42,8 @@ class AppAppearance(BaseModel):
 
 class AppCharts(BaseModel):
     height: int = Field(default=220, ge=120, le=1000)
-    time_unit: Literal["auto", "s", "min", "h", "clock"] = "auto"
-    decimal: Literal["auto", "comma", "dot"] = "auto"
-    ti_unit: Literal["s", "min"] = "s"
-    gain_view: Literal["kc", "pb"] = "kc"
+    time_unit: Literal["auto", "s", "min", "h"] = "auto"         # časová osa grafů; auto = podle grafu
+    decimal: Literal["auto", "comma", "dot"] = "auto"            # auto = podle jazyka; server ho dostává v hlavičce X-Decimal
 
 
 class AppDiagnostics(BaseModel):

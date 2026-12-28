@@ -1,4 +1,6 @@
 // Pomocné funkce pro grafy záznamu: úseky, kde je maska zapnutá (vyloučené části), a jednotka časové osy.
+import type { TimeUnit } from "../store";
+
 type Arr = ArrayLike<number>;
 
 /** Úseky [od, do] [s], kde je `mask` nenulová (nejvýš 300). */
@@ -13,7 +15,10 @@ export function runs(mask: Arr, t: Arr): [number, number][] {
   return out;
 }
 
-export function timeUnit(span: number): { u: string; f: number } {
-  const u = span <= 1200 ? "s" : span <= 72000 ? "min" : "h";
-  return { u, f: u === "s" ? 1 : u === "min" ? 60 : 3600 };
+export const UNIT_S = { s: 1, min: 60, h: 3600 } as const;
+
+/** Jednotka časové osy: volba `pref` (Nastavení › Grafy a jednotky), „auto“ = podle délky `span` [s]. */
+export function timeUnit(span: number, pref: TimeUnit = "auto"): { u: keyof typeof UNIT_S; f: number } {
+  const u = pref !== "auto" ? pref : span <= 1200 ? "s" : span <= 72000 ? "min" : "h";
+  return { u, f: UNIT_S[u] };
 }

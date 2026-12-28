@@ -7,7 +7,7 @@ import type { components } from "../api/schema";
 import { RecordViewer } from "../components/RecordViewer";
 import { Seg } from "../components/Ui";
 import { useWs } from "../data";
-import { useT, useTexts } from "../i18n";
+import { intlNum, useT, useTexts } from "../i18n";
 import { useUi } from "../store";
 import "../styles/data.css";
 
@@ -21,7 +21,7 @@ const CHUNK = 200;
 function useFmt() {
   const lang = useUi((s) => s.lang);
   return (v: number | null | undefined) => v === null || v === undefined ? "" :
-    v.toLocaleString(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    intlNum(v, lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function previewQuery(wid: string | null, ws: { fname?: string; n?: number; pv?: string | null; mv?: string | null; sp?: string | null;
@@ -176,7 +176,7 @@ export function FullPreview({ onClose }: { onClose: () => void }) {
       onClose={onClose} onClick={(e) => { if (e.target === dlg.current) dlg.current?.close(); }}>
       <div className="dtf-head">
         <h2>{T("prev_full_title", { f: (ws?.fname ?? "").split("|")[0] })}</h2>
-        <span className="dt-sub">{T("ui_data_rows_cols", { n: (tot?.n_all ?? ws?.n ?? 0).toLocaleString(lang), c: nCols })}</span>
+        <span className="dt-sub">{T("ui_data_rows_cols", { n: intlNum(tot?.n_all ?? ws?.n ?? 0, lang), c: nCols })}</span>
         <div className="dt-end">
           <Seg value={lay} options={["both", "charts", "table"] as const} onChange={setLay} label={T("ui_data_lay_both")}
             fmt={(v) => T(`ui_data_lay_${v}`)} small testid="full-lay" />
@@ -199,7 +199,7 @@ export function FullPreview({ onClose }: { onClose: () => void }) {
           </div>
           <Table filter={filter} goto={goto} onTotals={onTotals} onRange={setRange} />
           <div className="dtf-foot">
-            <span>{T("ui_data_rows_range", { a: range[0].toLocaleString(lang), b: range[1].toLocaleString(lang), n: (tot?.total ?? 0).toLocaleString(lang) })} · {T("ui_data_scroll_note")}</span>
+            <span>{T("ui_data_rows_range", { a: intlNum(range[0], lang), b: intlNum(range[1], lang), n: intlNum(tot?.total ?? 0, lang) })} · {T("ui_data_scroll_note")}</span>
             <span className="dtf-leg">{T("ui_data_warn_legend")}</span>
           </div>
         </div>

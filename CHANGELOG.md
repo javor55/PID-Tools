@@ -54,6 +54,10 @@
   connection, names and notes of the built-in controllers, the export for the control system and all labels are now translated too.
   API errors carry a stable code in `detail` and a sentence for the user in `message`. Numbers and dates follow the language too
   (1.5 and 8 Oct 2024 in English, 1,5 and 8.10.2024 in Czech) in tables, charts, messages and reports.
+- **Settings › Charts and units:** the decimal separator (comma / dot) and the unit of the time axis (s / min / h) now work: in tables,
+  charts, messages and reports. “Auto” keeps everything as before. The choices for the Ti unit and the gain display were removed;
+  they never had any effect and the tuning tables show the units of the controller. Old settings files still load.
+- **Switching the language** also changes the sentences calculated by the server (e.g. *Next step*) without reloading the page.
 - **Demo data:** the disturbance signal is now called `FI100.Inflow` (was `FI100.Pritok`). Saved projects keep their names.
 
 ## 4.0.0 beta 6 – one time-series chart, consistent model tables

@@ -60,6 +60,27 @@ def set_lang_provider(fn):
     _provider = fn
 
 
+_dec = ""
+_dec_provider = None
+
+
+def set_decimal(sep):
+    """Oddělovač zvolený uživatelem („,“ / „.“) místo oddělovače jazyka; prázdný = podle jazyka."""
+    global _dec
+    _dec = sep if sep in (",", ".") else ""
+
+
+def set_decimal_provider(fn):
+    """Funkce vracející zvolený oddělovač nebo prázdný text (web – volba z požadavku); None = zrušit."""
+    global _dec_provider
+    _dec_provider = fn
+
+
+def chosen_decimal():
+    """Oddělovač zvolený uživatelem, nebo prázdný text (podle jazyka)."""
+    return _dec_provider() if _dec_provider is not None else _dec
+
+
 def lang():
     if _provider is not None:
         code = _provider()
@@ -109,5 +130,5 @@ def err_text(ex):
 
 
 def decimal(code=None):
-    """Desetinný oddělovač jazyka (výchozí aktuální jazyk)."""
-    return TEXTS.get(code or lang(), TEXTS[DEFAULT_LANG]).get(DECIMAL_KEY, ".")
+    """Desetinný oddělovač: volba uživatele, jinak podle jazyka (výchozí aktuální jazyk)."""
+    return chosen_decimal() or TEXTS.get(code or lang(), TEXTS[DEFAULT_LANG]).get(DECIMAL_KEY, ".")

@@ -27,10 +27,12 @@ function readToken(): string | null {
 
 let token: string | null = typeof window !== "undefined" ? readToken() : null;
 let lang = "en";
+let decimal = "auto";                            // zvolený desetinný oddělovač; „auto“ se neposílá (server ho vezme podle jazyka)
 // Stabilní cesty API mají prefix /api/v1 (cesty bez prefixu jsou jen dočasný alias pro starší klienty).
 const base = ((typeof window !== "undefined" && window.__PID__?.api) || "") + "/api/v1";
 
-export function setLang(l: string) { lang = l; }
+/** Jazyk a desetinný oddělovač textů ze serveru. */
+export function setLocale(l: string, dec: string) { lang = l; decimal = dec; }
 export function setToken(t: string | null) { token = t; }
 
 /** `message` = věta serveru v jazyce rozhraní (nebo klíč textu), `code` = stálý kód (`detail`), stejný ve všech jazycích. */
@@ -45,6 +47,7 @@ export const errText = (e: unknown): string => (e instanceof Error ? e.message :
 
 function headers(extra: Record<string, string> = {}): Record<string, string> {
   const h: Record<string, string> = { "Accept-Language": lang, ...extra };
+  if (decimal !== "auto") h["X-Decimal"] = decimal;
   if (token) h.Authorization = `Bearer ${token}`;
   return h;
 }

@@ -1,7 +1,8 @@
 // Formát textů jako Python str.format (hodnoty ověřené v Pythonu).
 import { describe, expect, it } from "vitest";
 import { dur, format, formatValue, num } from "../src/lib/format";
-import { dayText, N } from "../src/lib/locale";
+import { dayText, intlNum, N } from "../src/lib/locale";
+import { timeUnit } from "../src/lib/series";
 import { useUi } from "../src/store";
 
 describe("formatValue", () => {
@@ -37,6 +38,21 @@ describe("language of the interface", () => {
     useUi.setState({ lang: "cs" });
     expect([N(0.5), dayText(d), dayText(d, true)]).toEqual(["0,5", "8.10.", "8.10.2024"]);
     useUi.setState({ lang: was });
+  });
+});
+
+describe("Settings › Charts and units", () => {
+  it("chosen separator beats the language, thousands never use the same character", () => {
+    const st = (lang: string, decimal: "auto" | "comma" | "dot") => { useUi.setState({ lang, decimal }); return [N(0.5), intlNum(1234.5, lang)]; };
+    expect(st("en", "auto")).toEqual(["0.5", "1,234.5"]);
+    expect(st("en", "comma")).toEqual(["0,5", "1\u00a0234,5"]);
+    expect(st("cs", "auto")).toEqual(["0,5", "1\u00a0234,5"]);
+    expect(st("cs", "dot")).toEqual(["0.5", "1\u00a0234.5"]);
+    useUi.setState({ lang: "en", decimal: "auto" });
+  });
+  it("time unit: by length unless chosen", () => {
+    expect([600, 7200, 90000].map((s) => timeUnit(s).u)).toEqual(["s", "min", "h"]);
+    expect(timeUnit(600, "h")).toEqual({ u: "h", f: 3600 });
   });
 });
 

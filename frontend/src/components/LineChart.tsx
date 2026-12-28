@@ -1,6 +1,7 @@
 // Jednoduchý graf průběhů (SVG) – odezvy ladění, frekvenční charakteristiky. Řady se zředí na ~1500 bodů.
 import { N } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { UNIT_S } from "../lib/series";
 import { useUi } from "../store";
 import { ChartMenu, Readout, useChartTexts, type Geo } from "./LineChartTools";
 
@@ -22,14 +23,17 @@ function ticks(lo: number, hi: number, n = 5): number[] {
 /** Podbarvené pásmo osy x (úseky dat, doba řízení omezujícím regulátorem); label = číslo / text uprostřed pásma. */
 export interface Band { from: number; to: number; color?: string; label?: string }
 
-export function LineChart({ series, height: heightProp, xLabel, yLabel, logX, testid, xDomain, yDomain, bands, title, tools = true }: {
-  series: Series[]; height?: number; xLabel?: string; yLabel?: string; logX?: boolean; testid?: string;
+export function LineChart({ series, height: heightProp, xLabel: xLab, time, yLabel, logX, testid, xDomain, yDomain, bands, title, tools = true }: {
+  series: Series[]; height?: number; xLabel?: string; time?: boolean; yLabel?: string; logX?: boolean; testid?: string;
   xDomain?: [number, number]; yDomain?: [number, number];        // pevný rozsah os (v jednotkách dat, bez logX)
   bands?: Band[];                                                // svislá pásma (bez logX)
   title?: string;                                                // přístupný název grafu (výchozí: názvy řad a popisky os)
   tools?: boolean;                                               // odečet hodnot, nabídka exportu a skrývání řad v legendě (výchozí zapnuto)
 }) {
   const { T, dec } = useChartTexts();
+  // `time`: osa x je čas v sekundách; popisky ukazují jednotku z Nastavení (auto = sekundy), data a export zůstávají v sekundách
+  const tunit = useUi((st) => st.tunit), xu = time && tunit !== "auto" ? tunit : "s", xf = UNIT_S[xu];
+  const xLabel = time ? T("time_u", { u: xu }) : xLab, xExport = time ? T("time_s") : xLab ?? T("lc_x");
   const svgRef = useRef<SVGSVGElement>(null);
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());    // skryté řady (klíč = pořadí + název); jen stav komponenty
   const hkey = (s: Series, i: number) => `${i}:${s.name}`;
@@ -80,7 +84,7 @@ export function LineChart({ series, height: heightProp, xLabel, yLabel, logX, te
   if (!prep) return null;
   const { x0, x1, y0, y1, sx, sy, paths } = prep;
   const geo: Geo = { W, H, L, R, Tm, B, x0, x1, sx };
-  const xt = logX ? Array.from({ length: Math.floor(x1) - Math.ceil(x0) + 1 }, (_, i) => 10 ** (Math.ceil(x0) + i)) : ticks(x0, x1);
+  const xt = logX ? Array.from({ length: Math.floor(x1) - Math.ceil(x0) + 1 }, (_, i) => 10 ** (Math.ceil(x0) + i)) : ticks(x0 / xf, x1 / xf);
   return (
     <figure className="chart" data-testid={testid} ref={box} tabIndex={tools ? 0 : undefined}>
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" role="img"
@@ -95,15 +99,15 @@ export function LineChart({ series, height: heightProp, xLabel, yLabel, logX, te
         })}
         {ticks(y0, y1).map((v) => <g key={v}><line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} className="grid" />
           <text x={L - 4} y={sy(v) + 3} textAnchor="end">{N(+v.toPrecision(4))}</text></g>)}
-        {xt.map((v) => <g key={v}><line x1={sx(v)} x2={sx(v)} y1={Tm} y2={H - B} className="grid" />
-          <text x={sx(v)} y={H - B + 14} textAnchor="middle">{N(+v.toPrecision(4))}</text></g>)}
+        {xt.map((v) => <g key={v}><line x1={sx(v * xf)} x2={sx(v * xf)} y1={Tm} y2={H - B} className="grid" />
+          <text x={sx(v * xf)} y={H - B + 14} textAnchor="middle">{N(+v.toPrecision(4))}</text></g>)}
         {series.map((s, i) => !hidden.has(hkey(s, i)) && <path key={i} d={paths[i]} fill="none" stroke={s.color} strokeWidth={s.width ?? (s.dots ? 4 : 1.6)}
           strokeDasharray={s.dash} strokeLinecap={s.dots ? "round" : undefined} vectorEffect="non-scaling-stroke" />)}
         {xLabel && <text x={W - R} y={H - 2} textAnchor="end" className="lab">{xLabel}</text>}
         {yLabel && <text x={4} y={12} className="lab">{yLabel}</text>}
       </svg>
-      {tools && <Readout host={box} svgRef={svgRef} geo={geo} logX={logX} series={shown} xName={xLabel ?? T("lc_x")} dec={dec} T={T} />}
-      {tools && <ChartMenu series={shown} legend={shown.map((s) => ({ name: s.name, color: s.color }))} xName={xLabel ?? T("lc_x")} dec={dec}
+      {tools && <Readout host={box} svgRef={svgRef} geo={geo} logX={logX} series={shown} xName={xLabel ?? T("lc_x")} xf={xf} dec={dec} T={T} />}
+      {tools && <ChartMenu series={shown} legend={shown.map((s) => ({ name: s.name, color: s.color }))} xName={xExport} dec={dec}
         name={testid ?? "chart"} svgRef={svgRef} W={W} H={H} T={T} />}
       <figcaption>{series.map((s, i) => s.legend !== false && (tools
         ? <span key={i} className={hidden.has(hkey(s, i)) ? "off" : undefined}>

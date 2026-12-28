@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { components } from "../api/schema";
 import { useWs, useWsQuery } from "../data";
-import { dateLocale, useLanguages, useT } from "../i18n";
+import { dateLocale, intlNum, useLanguages, useT } from "../i18n";
 import { type DataSub, isDiagSub, MODEL_SUBS, type ModelSub, NAV_TABS, type Theme, useUi } from "../store";
 import { HelpButton } from "./Guide";
 import { useSettingsUi } from "../settings/settingsStore";
@@ -22,7 +22,7 @@ type UndoState = components["schemas"]["UndoState"];
 /** Délka záznamu stručně: 45 s, 12 min, 2 h, 1,5 h. */
 export function fmtDuration(s: number | null | undefined, lang: string) {
   if (!s || !Number.isFinite(s)) return "";
-  const nf = (v: number) => v.toLocaleString(lang, { maximumFractionDigits: v < 10 ? 1 : 0 });
+  const nf = (v: number) => intlNum(v, lang, { maximumFractionDigits: v < 10 ? 1 : 0 });
   if (s < 120) return `${nf(s)} s`;
   if (s < 7200) return `${nf(s / 60)} min`;
   return `${nf(s / 3600)} h`;
