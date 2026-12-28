@@ -154,9 +154,9 @@ function SimCard({ d, loop }: { d: CascadeInfo; loop?: number }) {
     <ACard title={T("ui_apc_verify")} testid="cas-sim">
       {unstable ? <div className="err small" data-testid="cas-unstable">⛔ {T("err_sim_unstable", { n: T("apc_cascade") })}</div> : (
         <>
-          <LineChart series={curveSeries(cv.data, pvo)} height={200} yLabel={`PV ${String(st.u_pv ?? "")}`} xLabel={T("time_s")} testid="cas-pv" />
-          <LineChart series={curveSeries(cv.data, pvi)} height={140} yLabel={T("cas_inner_pct")} xLabel={T("time_s")} testid="cas-pvi" />
-          <LineChart series={curveSeries(cv.data, valve)} height={120} yLabel={T("cas_valve_pct")} xLabel={T("time_s")} testid="cas-valve" />
+          <LineChart series={curveSeries(cv.data, pvo)} height={200} yLabel={`PV ${String(st.u_pv ?? "")}`} time testid="cas-pv" />
+          <LineChart series={curveSeries(cv.data, pvi)} height={140} yLabel={T("cas_inner_pct")} time testid="cas-pvi" />
+          <LineChart series={curveSeries(cv.data, valve)} height={120} yLabel={T("cas_valve_pct")} time testid="cas-valve" />
         </>
       )}
       <p className="small muted">{T("cas_sim_help")}</p>

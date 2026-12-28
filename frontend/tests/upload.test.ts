@@ -41,7 +41,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 describe("uploadRequest", () => {
   it("sends the file itself as the body with the usual headers and reports progress", async () => {
     const c = await setup();
-    c.setLang("cs");
+    c.setLocale("cs", "comma");
     c.setToken("tok");
     const file = new File(["a;b\n1;2\n"], "x.csv");
     const seen: number[][] = [];
@@ -50,7 +50,7 @@ describe("uploadRequest", () => {
     const x = FakeXhr.last!;
     expect(x.method).toBe("POST");
     expect(x.url).toBe("/api/v1/workspaces/w/sources?name=x.csv");
-    expect(x.headers).toMatchObject({ Authorization: "Bearer tok", "Accept-Language": "cs", "Content-Type": "application/octet-stream" });
+    expect(x.headers).toMatchObject({ Authorization: "Bearer tok", "Accept-Language": "cs", "X-Decimal": "comma", "Content-Type": "application/octet-stream" });
     x.progress(5, 10);
     x.progress(10, 10);
     x.reply(200, '{"id":"s1"}');

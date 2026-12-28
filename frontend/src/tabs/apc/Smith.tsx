@@ -118,8 +118,8 @@ function SimCard({ d }: { d: SmithInfo }) {
     { name: T("sm_smith"), key: "mv_smith", color: "#15803d" }];
   return (
     <ACard title={T("ui_apc_verify")} testid="sm-sim">
-      <LineChart series={curveSeries(cv.data, pv)} height={220} yLabel={`PV ${String(st.u_pv ?? "")}`} xLabel={T("time_s")} testid="sm-pv" />
-      <LineChart series={curveSeries(cv.data, mv)} height={140} yLabel={`MV ${String(st.u_mv ?? "")}`} xLabel={T("time_s")} testid="sm-mv" />
+      <LineChart series={curveSeries(cv.data, pv)} height={220} yLabel={`PV ${String(st.u_pv ?? "")}`} time testid="sm-pv" />
+      <LineChart series={curveSeries(cv.data, mv)} height={140} yLabel={`MV ${String(st.u_mv ?? "")}`} time testid="sm-mv" />
       <p className="small muted">{T("sm_help", { m: T("model_" + d.model) })}</p>
     </ACard>
   );

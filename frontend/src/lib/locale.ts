@@ -17,11 +17,22 @@ function intlDec(lang: string): string {
 }
 
 /**
- * Desetinný oddělovač jazyka: klíč `_decimal` jazykového souboru (stejně jako Python i18n.decimal), jinak podle Intl –
+ * Desetinný oddělovač: volba v Nastavení, jinak jazyk – klíč `_decimal` jazykového souboru (stejně jako Python i18n.decimal), jinak podle Intl –
  * soubor ještě není načtený nebo klíč nemá.
  */
-export const decOf = (lang: string, texts = queryClient.getQueryData<Record<string, string>>(["i18n", lang])) =>
-  texts?._decimal ?? intlDec(lang);
+export function decOf(lang: string, texts = queryClient.getQueryData<Record<string, string>>(["i18n", lang])): string {
+  const { decimal } = useUi.getState();
+  return decimal === "comma" ? "," : decimal === "dot" ? "." : texts?._decimal ?? intlDec(lang);
+}
+
+const nums = new Map<string, Intl.NumberFormat>();
+/** Číslo s oddělovačem tisíců podle jazyka; desetinný oddělovač jako všude jinde (tisíce ho nikdy nemají stejný). */
+export function intlNum(v: number, lang: string, opts: Intl.NumberFormatOptions = {}): string {
+  const key = lang + JSON.stringify(opts), dec = decOf(lang);
+  let f = nums.get(key);
+  if (!f) nums.set(key, (f = new Intl.NumberFormat(lang, opts)));
+  return f.formatToParts(v).map((p) => (p.type === "decimal" ? dec : p.type === "group" && p.value === dec ? "\u00a0" : p.value)).join("");
+}
 
 /** Číslo pro zobrazení (tabulka, dlaždice, osa grafu) s desetinným oddělovačem zvoleného jazyka; jiný text beze změny. */
 export const N = (x: number | string): string => num(String(x), decOf(useUi.getState().lang));

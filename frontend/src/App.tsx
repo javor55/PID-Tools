@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { setLang } from "./api/client";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Toasts } from "./components/Toasts";
 import { Header } from "./components/Header";
@@ -41,11 +40,9 @@ function useTheme() {
 
 export default function App() {
   const T = useT();
-  const lang = useUi((s) => s.lang);
   const tab = useUi((s) => s.tab);
   const sub = useUi((s) => s.dataSub);
   const sideAll = useUi((s) => s.sideAll);
-  useEffect(() => { setLang(lang); document.documentElement.lang = lang; }, [lang]);
   useTheme();
   useWorkspace();
   usePendingOpen();

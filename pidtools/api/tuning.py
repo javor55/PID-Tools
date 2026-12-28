@@ -40,6 +40,7 @@ class Note(BaseModel):
 class Warn(BaseModel):
     key: str
     text: str
+    args: dict[str, Any] = {}                # hodnoty do textu; návrh drží rozhraní a po změně jazyka si větu složí znovu
 
 
 class Robust(BaseModel):
@@ -222,7 +223,7 @@ def _view(ws, kc, ti, td):
     except (ValueError, KeyError, ZeroDivisionError):
         return {}, []
     return ({k: _num(v) for k, v in m["values"].items()},
-            [Warn(key=k, text=i18n.T(k, **a)) for k, a in m["warnings"]])
+            [Warn(key=k, text=i18n.T(k, **a), args=a) for k, a in m["warnings"]])
 
 
 def _sets(ws):

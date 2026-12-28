@@ -147,8 +147,9 @@ def _worker(wid, inp, q):
     („p“, wid, podíl, text) = průběh, („r“, wid, data) = částečný výsledek, („ok“, wid, část, výsledek) / („err“, wid, text, trace).
     """
     try:
-        fn, args, kwargs, lang = pickle.loads(inp.recv_bytes())
+        fn, args, kwargs, lang, dec = pickle.loads(inp.recv_bytes())
         i18n.set_lang(lang)                     # texty výsledku a chyb v jazyce toho, kdo úlohu zadal
+        i18n.set_decimal(dec)
         if _wants(fn, "progress"):
             def progress(frac, text=""):
                 q.put(("p", wid, float(frac), str(text)))
@@ -192,7 +193,7 @@ class Job:
         self.parts_done: list = []          # popis hotových částí pro uživatele (on_part)
         self.state, self.progress, self.text = "queued", 0.0, ""
         self.result = self.error = self.trace = None
-        self.cached, self.lang = False, i18n.lang()
+        self.cached, self.lang, self.dec = False, i18n.lang(), i18n.chosen_decimal()
         self.created, self.started, self.finished = time.time(), None, None
         self.procs: dict[int, _Proc] = {}
         self.q = self.payload = None
@@ -332,7 +333,7 @@ class JobManager:
                 job.result = job.finish([]) if job.finish is not None else []
                 self._finish(job, "done", progress=1.0)
                 return
-            job.payload = pickle.dumps((job.fn, job.args, job.kwargs, job.lang), protocol=pickle.HIGHEST_PROTOCOL)
+            job.payload = pickle.dumps((job.fn, job.args, job.kwargs, job.lang, job.dec), protocol=pickle.HIGHEST_PROTOCOL)
             self._add_proc(job)
         except Exception as ex:                     # noqa: BLE001 – nepřenositelný vstup nebo proces nejde spustit: chyba úlohy
             self._finish(job, "error", error=f"{type(ex).__name__}: {ex}")

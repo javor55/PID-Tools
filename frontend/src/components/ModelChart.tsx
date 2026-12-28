@@ -38,7 +38,7 @@ const SPAN_TXT = ["mode", "h_mode", "common", "inputs", "zoom_win", "win", "drag
 const MODEL_TXT = ["m_all", "m_mv", "m_dv", "r_win", "r_full", "resid"];
 
 export function ModelChart({ ws, grid, curves, raw, windows, model, winMode, units, layout, onWins, onMode, onLayout }: ModelChartProps) {
-  const { T, texts, dark, pal, col, dec } = useViewerEnv();
+  const { T, texts, dark, pal, col, dec, tunit } = useViewerEnv();
   const box = useRef<HTMLDivElement>(null);
 
   const wid = useUi((s) => s.wid);
@@ -102,12 +102,12 @@ export function ModelChart({ ws, grid, curves, raw, windows, model, winMode, uni
     });
     const excl = winMode === "inputs" && validRuns ? validRuns : [];
     return {
-      mode: winMode, common: ws.rng ?? [0, Tend], step: Ts, unit: timeUnit(Tend),
+      mode: winMode, common: ws.rng ?? [0, Tend], step: Ts, unit: timeUnit(Tend, tunit),
       ccol: MV_STYLE[0], cbd: MV_STYLE[1], ctx: MV_STYLE[1], cbg: MV_STYLE[2],
       inputs: inputs.map(({ nm, ...r }) => ({ ...r, sig: nm })), excl: excl as number[][],
       txt: Object.fromEntries(SPAN_TXT.map((k) => [k, T("mw_" + k)])),
     };
-  }, [ws, grid, curves, windows, model, winMode, validRuns, T]);
+  }, [ws, grid, curves, windows, model, winMode, validRuns, tunit, T]);
 
   const data = useMemo<Omit<ViewerData, "sig"> | null>(() => {
     if (!built || !spans || !ws || !texts) return null;
@@ -135,7 +135,7 @@ export function ModelChart({ ws, grid, curves, raw, windows, model, winMode, uni
     } : undefined;
     return {
       key: "model_view", view_key: `model|${ws.fname}|${merged.hash}`, sigs, times: [], T: merged.T, decim: 1,
-      hash: merged.hash, clock: clockOf(ws, merged.tmin), tunit: "auto", dec, dark, txt: viewerTxt(texts),
+      hash: merged.hash, clock: clockOf(ws, merged.tmin), tunit, dec, dark, txt: viewerTxt(texts),
       fname: ws.fname, layout, b64: null, url: null, spans, model: model_,
       lod: makeLodApi(qc, wid, specs, merged.tmin, merged.T, merged.hash, toastError),
       defaults: { panels: [
@@ -146,7 +146,7 @@ export function ModelChart({ ws, grid, curves, raw, windows, model, winMode, uni
       groups: undefined,
       compact: true,
     };
-  }, [built, spans, ws, wid, qc, texts, dec, dark, pal, col, T, layout, units.pv, units.mv]);
+  }, [built, spans, ws, wid, qc, texts, dec, tunit, dark, pal, col, T, layout, units.pv, units.mv]);
 
   useViewerMount(box, data, { onLayout, onWins: (w) => onWins(w as WinsOut), onMode });
 

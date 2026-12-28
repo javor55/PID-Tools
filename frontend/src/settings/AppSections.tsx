@@ -112,20 +112,12 @@ export function ChartsSec({ s }: { s: AppSettings }) {
           onCommit={(v) => { const n = num(v, 120, 1000); if (n !== undefined) set((x) => { x.charts.height = Math.round(n); }); }} />
       </Row>
       <Row label={T("app_s_tunit")} help="app_s_tunit_help">
-        <Choice value={c.time_unit} options={["auto", "s", "min", "h", "clock"] as const} label={T("app_s_tunit")} testid="set-tunit"
+        <Choice value={c.time_unit} options={["auto", "s", "min", "h"] as const} label={T("app_s_tunit")} testid="set-tunit"
           fmt={(v) => T(`app_s_tunit_${v}`)} onChange={(v) => set((n) => { n.charts.time_unit = v; })} />
       </Row>
       <Row label={T("app_s_decimal")} help="app_s_decimal_h">
         <Choice value={c.decimal} options={["auto", "comma", "dot"] as const} label={T("app_s_decimal")} testid="set-decimal"
           fmt={(v) => T(`app_s_decimal_${v}`)} onChange={(v) => set((n) => { n.charts.decimal = v; })} />
-      </Row>
-      <Row label={T("app_s_tiunit")} help="app_s_tiunit_h">
-        <Choice value={c.ti_unit} options={["s", "min"] as const} label={T("app_s_tiunit")} testid="set-tiunit"
-          fmt={(v) => v} onChange={(v) => set((n) => { n.charts.ti_unit = v; })} />
-      </Row>
-      <Row label={T("app_s_gainview")} help="app_s_gainview_h">
-        <Choice value={c.gain_view} options={["kc", "pb"] as const} label={T("app_s_gainview")} testid="set-gainview"
-          fmt={(v) => T(`app_s_gainview_${v}`)} onChange={(v) => set((n) => { n.charts.gain_view = v; })} />
       </Row>
     </Sec>
   );

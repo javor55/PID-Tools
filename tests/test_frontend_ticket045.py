@@ -38,7 +38,6 @@ Gain IAE TdFiltRatio PropWeight mv_lo mv_hi MV_Lo MV_Hi""".split()
 SIGNAL = re.compile(r"\b[A-Z]+\d+\.[A-Za-z]+|\b[PI]\d[DIZ]*\b|\b(?:In|TI|TD|MV|PV|Tp)\d\b")   # LIC101.PV, kódy modelů P1D, vstupy a body In2, TI1
 VERSION = re.compile(r"\b\d+\.\d+\.\d+(?:b\d+)?\b|\bV\d+\.\d+")                             # 4.0.0b6, V9.1
 DOT = re.compile(r"\d\.\d")
-INTL = ("#data-preview", "#stats")              # tabulky, které formátuje prohlížeč (toLocaleString) – umělý jazyk nezná, skutečné ano
 LATIN = re.compile(r"[A-Za-zÀ-ž_][A-Za-zÀ-ž0-9_]{2,}")
 
 GRAB = r"""() => {
@@ -112,7 +111,7 @@ def _check(pg, *views):
         pg.wait_for_timeout(120)
         for text, where in pg.evaluate(GRAB):
             n += 1
-            if _foreign(text) or (DOT.search(VERSION.sub("", text)) and not where.startswith(INTL)):
+            if _foreign(text) or DOT.search(VERSION.sub("", text)):
                 bad.setdefault(text[:160], f"{name}: {where}")
     assert n > 150, "obrazovky jsou prázdné, test by nic nezkontroloval"
     assert not bad, json.dumps(bad, indent=1, ensure_ascii=False)

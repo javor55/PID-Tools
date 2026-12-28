@@ -60,6 +60,8 @@ class Config(BaseModel):
 
 
 _LANG = contextvars.ContextVar("pidtools_lang", default=i18n.DEFAULT_LANG)
+_DEC = contextvars.ContextVar("pidtools_decimal", default="")
+DECIMALS = {"comma": ",", "dot": "."}                                # hlavička X-Decimal (Nastavení › Grafy a jednotky)
 
 
 def _request_lang(request):
@@ -232,14 +234,17 @@ def create_app(token=None, cors_origins=(), workspace_ttl=3600.0, max_workspaces
                   description="Identification, tuning and simulation of PIDConL loops (PCS 7).")
     app.state.store = WorkspaceStore(workspace_ttl, max_workspaces)
     i18n.set_lang_provider(_LANG.get)            # texty výpočtů (doporučení, protokol) v jazyce požadavku
+    i18n.set_decimal_provider(_DEC.get)          # a čísla v nich s oddělovačem, který si uživatel zvolil
 
     @app.middleware("http")
     async def lang_mw(request, call_next):
         tok = _LANG.set(_request_lang(request))
+        dec = _DEC.set(DECIMALS.get(request.headers.get("x-decimal", ""), ""))
         try:
             return await call_next(request)
         finally:
             _LANG.reset(tok)
+            _DEC.reset(dec)
 
     errors.install(app, _request_lang)
     _serialize_workspaces(app)

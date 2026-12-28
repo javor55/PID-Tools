@@ -86,9 +86,9 @@ function SimCard({ d, loop }: { d: OvInfo; loop?: number }) {
   const bands = actBands(cv.data);
   return (
     <ACard title={T("ui_apc_verify")} testid="ov-sim">
-      <LineChart series={curveSeries(cv.data, pva)} height={200} yLabel={`PV ${d.a}`} xLabel={T("time_s")} testid="ov-pv-a" bands={bands} />
-      <LineChart series={curveSeries(cv.data, pvb)} height={200} yLabel={`PV ${d.b}`} xLabel={T("time_s")} testid="ov-pv-b" bands={bands} />
-      <LineChart series={curveSeries(cv.data, mv)} height={140} yLabel="MV" xLabel={T("time_s")} testid="ov-mv" bands={bands} />
+      <LineChart series={curveSeries(cv.data, pva)} height={200} yLabel={`PV ${d.a}`} time testid="ov-pv-a" bands={bands} />
+      <LineChart series={curveSeries(cv.data, pvb)} height={200} yLabel={`PV ${d.b}`} time testid="ov-pv-b" bands={bands} />
+      <LineChart series={curveSeries(cv.data, mv)} height={140} yLabel="MV" time testid="ov-mv" bands={bands} />
       <p className="small muted" title={T("apc_ui_ov_bands_h")}>{T("ov_sim_help", { b: d.b })}{" "}
         <span className="apc-bandkey" data-testid="ov-bands-key"><i />{T("apc_ui_ov_bands")}: {T("apc_ui_ov_band_legend")}</span></p>
     </ACard>

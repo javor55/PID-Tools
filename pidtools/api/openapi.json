@@ -59,15 +59,6 @@
       "title": "Decimal",
       "type": "string"
      },
-     "gain_view": {
-      "default": "kc",
-      "enum": [
-       "kc",
-       "pb"
-      ],
-      "title": "Gain View",
-      "type": "string"
-     },
      "height": {
       "default": 220,
       "maximum": 1000.0,
@@ -75,23 +66,13 @@
       "title": "Height",
       "type": "integer"
      },
-     "ti_unit": {
-      "default": "s",
-      "enum": [
-       "s",
-       "min"
-      ],
-      "title": "Ti Unit",
-      "type": "string"
-     },
      "time_unit": {
       "default": "auto",
       "enum": [
        "auto",
        "s",
        "min",
-       "h",
-       "clock"
+       "h"
       ],
       "title": "Time Unit",
       "type": "string"
@@ -289,9 +270,7 @@
       "$ref": "#/components/schemas/AppCharts",
       "default": {
        "decimal": "auto",
-       "gain_view": "kc",
        "height": 220,
-       "ti_unit": "s",
        "time_unit": "auto"
       }
      },
@@ -12765,6 +12744,12 @@
    },
    "Warn": {
     "properties": {
+     "args": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Args",
+      "type": "object"
+     },
      "key": {
       "title": "Key",
       "type": "string"

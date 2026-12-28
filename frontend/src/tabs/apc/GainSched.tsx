@@ -95,9 +95,9 @@ function SimCard({ d }: { d: GsInfo }) {
   const pv = [{ name: "SP", key: "sp", color: "#64748b", dash: "2 3" }, ...SERIES(T, "pv", d.ctrl_set)];
   return (
     <ACard title={T("gs_sim_title")} testid="gs-sim">
-      <LineChart series={curveSeries(cv.data, pv)} height={220} yLabel={`PV ${String(st.u_pv ?? "")}`} xLabel={T("time_s")} testid="gs-pv" />
-      <LineChart series={curveSeries(cv.data, SERIES(T, "mv", d.ctrl_set))} height={140} yLabel={`MV ${String(st.u_mv ?? "")}`} xLabel={T("time_s")} testid="gs-mv" />
-      <LineChart series={curveSeries(cv.data, SERIES(T, "gain", d.ctrl_set))} height={120} yLabel="Gain" xLabel={T("time_s")} testid="gs-gain" />
+      <LineChart series={curveSeries(cv.data, pv)} height={220} yLabel={`PV ${String(st.u_pv ?? "")}`} time testid="gs-pv" />
+      <LineChart series={curveSeries(cv.data, SERIES(T, "mv", d.ctrl_set))} height={140} yLabel={`MV ${String(st.u_mv ?? "")}`} time testid="gs-mv" />
+      <LineChart series={curveSeries(cv.data, SERIES(T, "gain", d.ctrl_set))} height={120} yLabel="Gain" time testid="gs-gain" />
       <p className="small muted">{T("gs_sim_help")}</p>
     </ACard>
   );
@@ -128,9 +128,9 @@ function SegmentsCard({ d }: { d: GsInfo }) {
   return (
     <ACard title={T("apc_ui_gs_seg_title")} help={T("apc_ui_gs_seg_help")} testid="gs-segments">
       <LineChart series={curveSeries(cv.data, [{ name: "PV", key: "pv", color: "#1f5fa8" }])} height={160} yLabel={`PV ${String(st.u_pv ?? "")}`}
-        xLabel={T("time_s")} testid="gs-seg-pv" bands={bands} />
+        time testid="gs-seg-pv" bands={bands} />
       <LineChart series={curveSeries(cv.data, [{ name: "MV", key: "mv", color: "#15803d" }])} height={120} yLabel={`MV ${String(st.u_mv ?? "")}`}
-        xLabel={T("time_s")} testid="gs-seg-mv" bands={bands} />
+        time testid="gs-seg-mv" bands={bands} />
     </ACard>
   );
 }

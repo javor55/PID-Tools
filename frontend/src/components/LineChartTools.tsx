@@ -26,13 +26,14 @@ type T = (key: string, args?: Record<string, unknown>) => string;
 export function useChartTexts(): { T: T; dec: string } {
   const lang = useUi((st) => st.lang);
   const texts = useQuery({ queryKey: ["i18n", lang], queryFn: () => api.texts(lang), staleTime: Infinity }, queryClient).data;
+  useUi((st) => st.decimal);
   const dec = decOf(lang, texts);
   return { T: (key, args) => format(texts?.[key] ?? key, args, dec), dec };
 }
 
-export function Readout({ host, svgRef, geo, logX, series, xName, dec, T }: {
+export function Readout({ host, svgRef, geo, logX, series, xName, xf = 1, dec, T }: {
   host: RefObject<HTMLElement | null>; svgRef: RefObject<SVGSVGElement | null>; geo: Geo; logX?: boolean;
-  series: ShownSeries[]; xName: string; dec: string; T: T;
+  series: ShownSeries[]; xName: string; xf?: number; dec: string; T: T;      // xf = kolik jednotek dat je jedna jednotka osy x (čas v min / h)
 }) {
   const [hover, setHover] = useState<number | null>(null);     // x (v datech) vzorku pod ukazatelem
   const [pins, setPins] = useState<number[]>([]);              // připíchnuté čáry A, B (x v datech)
@@ -124,8 +125,8 @@ export function Readout({ host, svgRef, geo, logX, series, xName, dec, T }: {
         <table>
           {(two || pins.length > 0) && <thead><tr><th />{pts.map((_, i) => <th key={i}>{labels[i]}</th>)}{two && <th>{T("lc_delta")}</th>}</tr></thead>}
           <tbody>
-            <tr><th>{xName}</th>{pts.map((x, i) => <td key={i} data-testid={`lc-x-${i}`}>{showNum(x, dec, 5)}</td>)}
-              {two && <td data-testid="lc-dx" title={T("lc_dx")}>{showNum(dx, dec, 5)}</td>}</tr>
+            <tr><th>{xName}</th>{pts.map((x, i) => <td key={i} data-testid={`lc-x-${i}`}>{showNum(x / xf, dec, 5)}</td>)}
+              {two && <td data-testid="lc-dx" title={T("lc_dx")}>{showNum(dx === null ? null : dx / xf, dec, 5)}</td>}</tr>
             {rows.map(({ s, k, v }) => (
               <tr key={k} data-testid={`lc-row-${k}`}>
                 <th><i style={{ background: s.color }} />{s.name}</th>

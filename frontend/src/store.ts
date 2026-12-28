@@ -45,6 +45,8 @@ export function modelSubOf(testid: string): ModelSub | null {
   return null;
 }
 export type Theme = "system" | "light" | "dark";
+export type Decimal = "auto" | "comma" | "dot";
+export type TimeUnit = "auto" | "s" | "min" | "h";
 
 function load<T>(k: string, d: T): T {
   try { const v = localStorage.getItem(k); return v === null ? d : (JSON.parse(v) as T); } catch { return d; }
@@ -72,6 +74,10 @@ interface UiState {
   wid: string | null;
   /** Výška grafů z nastavení aplikace (výchozí výška LineChart). */
   chartH: number;
+  /** Desetinný oddělovač a jednotka časové osy z nastavení aplikace (auto = podle jazyka / podle grafu). */
+  decimal: Decimal;
+  tunit: TimeUnit;
+  setUnits: (u: { decimal: Decimal; tunit: TimeUnit }) => void;
   jobs: Record<string, UiJob>;
   diag: DiagWin | null;
   setDiag: (d: DiagWin) => void;
@@ -101,6 +107,14 @@ export const useUi = create<UiState>((set) => ({
   apcTech: load("pid.apc", "ff"),
   wid: (() => { try { return sessionStorage.getItem("pid.wid"); } catch { return null; } })(),
   chartH: 220,
+  // zapamatované v prohlížeči: první požadavky po startu odejdou dřív, než se načte nastavení ze serveru
+  decimal: load<Decimal>("pid.decimal", "auto"),
+  tunit: load<TimeUnit>("pid.tunit", "auto"),
+  setUnits: (u) => set((s) => {
+    if (s.decimal === u.decimal && s.tunit === u.tunit) return s;
+    save("pid.decimal", u.decimal); save("pid.tunit", u.tunit);
+    return u;
+  }),
   jobs: {},
   diag: null,
   setDiag: (diag) => set({ diag }),

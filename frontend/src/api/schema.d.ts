@@ -3606,28 +3606,16 @@ export interface components {
              */
             decimal: "auto" | "comma" | "dot";
             /**
-             * Gain View
-             * @default kc
-             * @enum {string}
-             */
-            gain_view: "kc" | "pb";
-            /**
              * Height
              * @default 220
              */
             height: number;
             /**
-             * Ti Unit
-             * @default s
-             * @enum {string}
-             */
-            ti_unit: "s" | "min";
-            /**
              * Time Unit
              * @default auto
              * @enum {string}
              */
-            time_unit: "auto" | "s" | "min" | "h" | "clock";
+            time_unit: "auto" | "s" | "min" | "h";
         };
         /** AppConnections */
         AppConnections: {
@@ -3770,9 +3758,7 @@ export interface components {
             /**
              * @default {
              *       "decimal": "auto",
-             *       "gain_view": "kc",
              *       "height": 220,
-             *       "ti_unit": "s",
              *       "time_unit": "auto"
              *     }
              */
@@ -8321,6 +8307,13 @@ export interface components {
         };
         /** Warn */
         Warn: {
+            /**
+             * Args
+             * @default {}
+             */
+            args: {
+                [key: string]: unknown;
+            };
             /** Key */
             key: string;
             /** Text */

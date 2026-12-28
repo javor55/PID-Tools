@@ -51,9 +51,9 @@ function SimCard({ d }: { d: GsErInfo }) {
   const gain = ["fixed", "sched"].map((n) => ({ name: T(NAMES[n], { set: d.ctrl_set }), key: `gain_${n}`, color: COLORS[n], dash: n === "sched" ? undefined : "5 4" }));
   return (
     <ACard title={T("gs_er_sim")} testid="er-sim">
-      <LineChart series={curveSeries(cv.data, pv)} height={220} yLabel={`PV ${String(st.u_pv ?? "")}`} xLabel={T("time_s")} testid="er-pv" />
-      <LineChart series={curveSeries(cv.data, mv)} height={140} yLabel={`MV ${String(st.u_mv ?? "")}`} xLabel={T("time_s")} testid="er-mv" />
-      <LineChart series={curveSeries(cv.data, gain)} height={120} yLabel="Gain" xLabel={T("time_s")} testid="er-gain" />
+      <LineChart series={curveSeries(cv.data, pv)} height={220} yLabel={`PV ${String(st.u_pv ?? "")}`} time testid="er-pv" />
+      <LineChart series={curveSeries(cv.data, mv)} height={140} yLabel={`MV ${String(st.u_mv ?? "")}`} time testid="er-mv" />
+      <LineChart series={curveSeries(cv.data, gain)} height={120} yLabel="Gain" time testid="er-gain" />
       <p className="small muted">{T("gs_er_sim_help")}</p>
     </ACard>
   );

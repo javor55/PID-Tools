@@ -7,7 +7,7 @@ import type { components } from "../api/schema";
 import { PrimaryAction, SideCard } from "../components/Ui";
 import { UploadProgress } from "../components/UploadProgress";
 import { uploadFile, useSettings, useWs, useWsQuery } from "../data";
-import { useT } from "../i18n";
+import { intlNum, useT } from "../i18n";
 import { useUi } from "../store";
 import "../styles/data.css";
 import { QualityMain } from "./data/QualityView";
@@ -68,7 +68,7 @@ export function DataMain() {
 }
 
 const fmtStat = (v: number | null | undefined, lang: string) => v === null || v === undefined ? "–"
-  : (+v.toPrecision(4)).toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 6 });
+  : intlNum(+v.toPrecision(4), lang, { minimumFractionDigits: 1, maximumFractionDigits: 6 });
 
 /** Smyčka jen pro čtení: role a sloupce aktivní smyčky; úpravy jsou jen ve Zdrojích a smyčkách. */
 function LoopCard() {

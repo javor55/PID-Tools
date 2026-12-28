@@ -10,7 +10,7 @@ import { type LodSigSpec, makeLodApi, sigInfo, useLodInfo } from "../../api/lod"
 import { Card } from "../../components/Card";
 import { toastError } from "../../components/Toasts";
 import { LabelHelp, Seg, SideCard } from "../../components/Ui";
-import { decOf, useTexts, useT } from "../../i18n";
+import { useDec, useTexts, useT } from "../../i18n";
 import { useUi } from "../../store";
 import "../../styles/trends.css";
 import mountViewer from "../../legacy/viewer.js";
@@ -57,7 +57,7 @@ export function TrendsMain() {
   const texts = useTexts();
   const qc = useQueryClient();
   const wid = useUi((s) => s.wid);
-  const lang = useUi((s) => s.lang);
+  const lang = useUi((s) => s.lang), tunit = useUi((s) => s.tunit), dec = useDec();
   const setTab = useUi((s) => s.setTab);
   const setDiag = useUi((s) => s.setDiag);
   const dark = useUi((s) => s.theme) === "dark" || document.documentElement.dataset.theme === "dark";
@@ -101,12 +101,12 @@ export function TrendsMain() {
     const o = meta.origin ? Date.parse(meta.origin.replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(meta.origin) ? "" : "Z")) : NaN;
     const clock = Number.isFinite(o) ? o + meta.tmin * 1000 : null;
     const txt = Object.fromEntries(Object.entries(texts).filter(([k]) => k.startsWith("vw_")).map(([k, v]) => [k.slice(3), v]));
-    const sig = `${meta.hash}|${lang}|${dark}|${JSON.stringify(sigs.map((s) => [s.name, s.role, s.color]))}`;
+    const sig = `${meta.hash}|${lang}|${dec}|${tunit}|${dark}|${JSON.stringify(sigs.map((s) => [s.name, s.role, s.color]))}`;
     const fresh = !(window as unknown as { __pidViewState?: Record<string, unknown> }).__pidViewState?.[`trends|${meta.hash}`];
     destroy.current = mountViewer({
       data: {
         key: KEY, view_key: `trends|${meta.hash}`, sigs, times: [], T: meta.T, decim: 1, hash: meta.hash,
-        clock, tunit: "auto", dec: decOf(lang), dark, txt, fname: "trends", layout: null, b64: null, url: null, groups, sig,
+        clock, tunit, dec, dark, txt, fname: "trends", layout: null, b64: null, url: null, groups, sig,
         lod: makeLodApi(qc, wid, specs, meta.tmin, meta.T, meta.hash, toastError),
       },
       parentElement: box.current, listHost: useTrendsUi.getState().host ?? undefined,
@@ -114,7 +114,7 @@ export function TrendsMain() {
     });
     if (fresh) setTimeout(() => api()?.setPanels?.(presetPanels("loop")), 0);      // výchozí: panel na smyčku
     useTrendsUi.getState().set({ names });
-  }, [pack.data, meta, texts, lang, dark, pal, ui.host, wid]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pack.data, meta, texts, lang, dec, tunit, dark, pal, ui.host, wid]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // ne v úklidu efektu výše (ten běží při změně balíku / hostitele a modul by ztratil zoom): odpojit až s komponentou
   useEffect(() => () => { destroy.current?.(); destroy.current = null; }, []);

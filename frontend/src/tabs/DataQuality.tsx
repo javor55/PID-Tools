@@ -3,7 +3,7 @@
 import type { components } from "../api/schema";
 import { Help } from "../components/Ui";
 import { type LoopMode, type Quality, useWsQuery } from "../data";
-import { decOf, useT } from "../i18n";
+import { decOf, intlNum, useT } from "../i18n";
 import { useUi } from "../store";
 import "../styles/data.css";
 
@@ -12,7 +12,7 @@ type DataQualityT = components["schemas"]["DataQuality"];
 /** Čísla v argumentech textů: desetinný oddělovač podle jazyka, delší reálná čísla se zaokrouhlí na 4 platné číslice. */
 function loc(args: Record<string, unknown>, lang: string): Record<string, unknown> {
   return Object.fromEntries(Object.entries(args).map(([k, v]) => [k,
-    typeof v === "number" && Number.isFinite(v) ? (+v.toPrecision(4)).toLocaleString(lang, { maximumFractionDigits: 6 })
+    typeof v === "number" && Number.isFinite(v) ? intlNum(+v.toPrecision(4), lang, { maximumFractionDigits: 6 })
       : typeof v === "string" && decOf(lang) !== "." ? v.replace(/(\d)\.(\d)/g, `$1${decOf(lang)}$2`) : v]));
 }
 

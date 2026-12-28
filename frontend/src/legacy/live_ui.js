@@ -616,8 +616,8 @@ export default function (component) {
       g.fillText(lab, g.textAlign === "left" ? xNow + 5 : xNow - 5, yTop + 9);
     }
     g.lineWidth = 1;
-    // časová osa (minuty, u krátkého okna sekundy)
-    const mins = (xr[1] - xr[0]) >= 120, sc = mins ? 60 : 1, unit = mins ? "min" : "s";
+    // časová osa: jednotka z Nastavení, jinak minuty (u krátkého okna sekundy)
+    const U = { s: 1, min: 60, h: 3600 }, unit = CFG.tunit in U ? CFG.tunit : (xr[1] - xr[0]) >= 120 ? "min" : "s", sc = U[unit];
     g.font = "11px " + MONO; g.fillStyle = theme.muted; g.textAlign = "center";
     const endTxt = unit + (S.view ? " · " + L.zoomed : ""), ew = g.measureText(endTxt).width;
     nice(xr[0] / sc, xr[1] / sc, 6).forEach((tk) => {

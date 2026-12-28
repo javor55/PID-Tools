@@ -27,7 +27,7 @@ _ID = re.compile(r"^[a-z0-9][a-z0-9_\-]{0,63}$")
 DEFAULTS = {
     "general": {"autosave_min": 1, "embed_data": True},
     "appearance": {"language": "", "theme": "", "font_size": "m"},
-    "charts": {"height": 220, "time_unit": "auto", "decimal": "auto", "ti_unit": "s", "gain_view": "kc"},
+    "charts": {"height": 220, "time_unit": "auto", "decimal": "auto"},
     "diagnostics": {"thresholds": {}},
     "defaults": {"controller": "pcs7_pidconl", "sim": {"ctype": "PI", "opt_ms": 1.6, "opt_ovs": 2, "opt_robust": False}},
     "journal": {"author": "", "require_note": False},
@@ -38,8 +38,7 @@ DEFAULTS = {
 CHOICES = {
     ("general", "autosave_min"): (0, 1, 5, 15, 30), ("appearance", "language"): ("", *i18n.LANGS),
     ("appearance", "theme"): ("", "system", "light", "dark"), ("appearance", "font_size"): ("s", "m", "l", "xl"),
-    ("charts", "time_unit"): ("auto", "s", "min", "h", "clock"), ("charts", "decimal"): ("auto", "comma", "dot"),
-    ("charts", "ti_unit"): ("s", "min"), ("charts", "gain_view"): ("kc", "pb"),
+    ("charts", "time_unit"): ("auto", "s", "min", "h"), ("charts", "decimal"): ("auto", "comma", "dot"),
     ("report", "language"): ("app", *i18n.LANGS),
 }
 SIM_CTYPES = ("PI", "PID", "PD")

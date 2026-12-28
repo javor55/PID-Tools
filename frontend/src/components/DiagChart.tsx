@@ -31,7 +31,7 @@ const SPAN_TXT = ["zoom_win", "drag_win", "start", "end", "zoom_one"];
 const RESERVED = new Set(["pv", "mv", "sp", "valid"]);
 
 function Chart({ ws, win, grid, raw, units, layout, onWins, onLayout }: DiagChartProps & { ws: Ws; grid: LodInfo; raw: LodInfo | undefined }) {
-  const { T, texts, dark, pal, col, dec } = useViewerEnv();
+  const { T, texts, dark, pal, col, dec, tunit } = useViewerEnv();
   const box = useRef<HTMLDivElement>(null);
   const wid = useUi((s) => s.wid);
   const qc = useQueryClient();
@@ -63,14 +63,14 @@ function Chart({ ws, win, grid, raw, units, layout, onWins, onLayout }: DiagChar
     const Tend = pv.last;
     const tx = (c: string) => readable(c, pal.card, 4.5);     // text štítků úseků: kontrast ≥ 4,5 : 1 proti pozadí štítku
     const spans: ViewerSpans = {
-      mode: "ab", step: ws.Ts_src ?? 1, unit: timeUnit(Tend), inputs: [], excl: [],
+      mode: "ab", step: ws.Ts_src ?? 1, unit: timeUnit(Tend, tunit), inputs: [], excl: [],
       ab: { a: win.a, b: win.cmp ? win.b : null, ca: pal.segA, cb: pal.segB, ta: tx(pal.segA), tb: tx(pal.segB), bg: pal.card,
         la: T("seg_a"), lb: T("seg_b") },
       txt: Object.fromEntries(SPAN_TXT.map((k) => [k, T("mw_" + k)])),
     };
     return {
       key: "diag_view", view_key: `diag|${ws.fname}|${merged.hash}`, sigs, times: [], T: merged.T, decim: 1,
-      hash: merged.hash, clock: clockOf(ws, merged.tmin), tunit: "auto", dec, dark, txt: viewerTxt(texts),
+      hash: merged.hash, clock: clockOf(ws, merged.tmin), tunit, dec, dark, txt: viewerTxt(texts),
       fname: ws.fname, layout, b64: null, url: null, spans, compact: true,
       lod: makeLodApi(qc, wid, specs, merged.tmin, merged.T, merged.hash, toastError),
       defaults: { panels: [
@@ -78,7 +78,7 @@ function Chart({ ws, win, grid, raw, units, layout, onWins, onLayout }: DiagChar
         { sigs: [disp.mv], h: 150 },
       ] },
     };
-  }, [ws, win, grid, raw, wid, qc, texts, dec, dark, pal, col, T, layout, units.pv, units.mv]);
+  }, [ws, win, grid, raw, wid, qc, texts, dec, tunit, dark, pal, col, T, layout, units.pv, units.mv]);
 
   useViewerMount(box, data, {
     onLayout,

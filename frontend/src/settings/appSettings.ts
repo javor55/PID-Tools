@@ -1,5 +1,5 @@
 // Nastavení aplikace ze serveru (`/app-settings`): dotaz, uložení změny, jednorázový převod starých hodnot z localStorage
-// (výchozí regulátor, poslední testy) a promítnutí do rozhraní (jazyk, vzhled, velikost písma, výška grafů).
+// (výchozí regulátor, poslední testy) a promítnutí do rozhraní (jazyk, vzhled, velikost písma, výška grafů, oddělovač, časová osa).
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { bytes, rawRequest, request } from "../api/client";
@@ -21,6 +21,7 @@ export const useThresholdSchema = () =>
 
 function mirror(s: AppSettings) {
   useSettingsUi.setState({ defaultCtl: s.defaults.controller, tests: s.controller_tests });
+  useUi.getState().setUnits({ decimal: s.charts.decimal, tunit: s.charts.time_unit });
 }
 
 export function setSettings(s: AppSettings) {

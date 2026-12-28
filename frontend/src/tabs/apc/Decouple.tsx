@@ -69,10 +69,10 @@ function SimCard({ d, loop }: { d: DecInfo; loop?: number }) {
   return (
     <ACard title={T("ui_apc_verify")} testid="dec-sim">
       <LineChart series={curveSeries(cv.data, chart("sp_a", "pv_a_none", "pv_a", d.a, "#1f5fa8"))} height={200} yLabel={`PV ${d.a}`}
-        xLabel={T("time_s")} testid="dec-pv-a" />
+        time testid="dec-pv-a" />
       <LineChart series={curveSeries(cv.data, chart("sp_b", "pv_b_none", "pv_b", d.b, "#7c3aed"))} height={200} yLabel={`PV ${d.b}`}
-        xLabel={T("time_s")} testid="dec-pv-b" />
-      <LineChart series={curveSeries(cv.data, mv)} height={140} yLabel="MV" xLabel={T("time_s")} testid="dec-mv" />
+        time testid="dec-pv-b" />
+      <LineChart series={curveSeries(cv.data, mv)} height={140} yLabel="MV" time testid="dec-mv" />
       <p className="small muted">{T("dec_sim_help")}</p>
     </ACard>
   );

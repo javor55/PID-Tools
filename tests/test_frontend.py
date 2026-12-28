@@ -608,7 +608,11 @@ def test_apc_tab_recommendations_ff_smith(page, server):
         page.wait_for_selector('[data-testid="ff-kpis-dynamic-iae"]', timeout=20000)
         assert page.locator('[data-testid="ff-kpis"] tbody tr').count() == 2      # tabulka variant: sloupce = varianty
         page.wait_for_selector('[data-testid="ff-values-0"] tbody tr', timeout=20000)    # hodnoty pro PIDConL
-        cur = _api(server, "/api/v1/workspaces/{wid}/apc/ff", page)["dists"][0]
+        for _ in range(50):                                                # dvě změny jdou na server po sobě; tabulka výše je hotová i bez druhé
+            cur = _api(server, "/api/v1/workspaces/{wid}/apc/ff", page)["dists"][0]
+            if cur["design"]["dyn"]:
+                break
+            page.wait_for_timeout(100)
         assert cur["design"]["use"] and cur["design"]["dyn"]
         page.locator('[data-testid="ff-gain-0"]').fill("2.5")
         page.locator('[data-testid="ff-gain-0"]').press("Enter")

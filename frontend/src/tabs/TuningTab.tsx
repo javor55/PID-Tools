@@ -21,7 +21,8 @@ import "../styles/tuning.css";
 import { useApc } from "./apc/common";
 import { type Line, ScenarioChart } from "./TuningChart";
 import { ControllerCard, ExportBox, PlantBody, RobTable, TcRow, TuningWarnings, useRob } from "./TuningProfile";
-import { CompareCard, FreqCard, ScenarioEvents, ScenarioSide, UNITS, fnum, unitOf, useFreq, useScenario, useSim } from "./TuningMore";
+import { UNIT_S } from "../lib/series";
+import { CompareCard, FreqCard, ScenarioEvents, ScenarioSide, fnum, useFreq, useScenario, useSim, useUnitOf } from "./TuningMore";
 import { type Suggestion, type Unit, type View, settingsSig, useCalc, useTun, useTunSync, SUGGEST_JOB } from "./tuningState";
 import { LoadingSkeleton } from "../components/QueryState";
 
@@ -59,6 +60,7 @@ export function TuningMain() {
   const setTab = useUi((s) => s.setTab);
   const setTech = useUi((s) => s.setApcTech);
   const { view, unit, measure, sug, set } = useTun();
+  const unitOf = useUnitOf();
   const { sim, curves, preview, spread } = useSim();
   const freq = useFreq(preview);
   const sc = useScenario();
@@ -164,7 +166,7 @@ function ResponseCard({ curves, sc, T_end, u, spread, sug, dec, set2Empty, busy 
             borderTopWidth: l.dash ? 2 : 3 }} />{l.name}{l.name === mainName && sug ? ` (${T("m_" + sug.method)})` : ""}</span>))}
         </span>
       </div>
-      <ScenarioChart pv={pv} mv={mv} markers={markers} unitSec={UNITS[u]} unitName={u} cur={cur} measure={measure} dec={dec}
+      <ScenarioChart pv={pv} mv={mv} markers={markers} unitSec={UNIT_S[u]} unitName={u} cur={cur} measure={measure} dec={dec}
         pvLabel={`PV ${st?.u_pv || ""}`.trim()} mvLabel={`MV ${st?.u_mv || ""}`.trim()} mainName={mainName}
         onCursor={(t) => set({ cur: cur.length >= 2 ? [t] : [...cur, t] })} testid="resp-pv" />
       {measure && cur.length === 0 && <div className="tn-note">{T("ui_tuning_measure_hint")}</div>}
@@ -348,7 +350,7 @@ export function TuningSide() {
         {err && <div className="err small">{err}</div>}
         {sug && sug.notes.map((n) => <div key={n.key} className="tn-info" data-testid="sug-note">💡 {T(n.key, n.args)}</div>)}
         {sug && sug.Kc < 0 && <div className="tn-warn">⚠ {T("warn_neg_gain")}</div>}
-        {sug && sug.warnings.map((w) => <div key={w.key} className="tn-warn" data-testid="sug-map-warn">⚠ {w.text}</div>)}
+        {sug && sug.warnings.map((w) => <div key={w.key} className="tn-warn" data-testid="sug-map-warn">⚠ {T(w.key, w.args)}</div>)}
         {sug?.robust?.stable && <div className="tn-note" data-testid="sug-robust">{T("tun_ui_sug_ms", { ms: fnum(sug.robust.Ms, dec, 3),
           mt: fnum(sug.robust.Mt, dec, 3), gm: fnum(sug.robust.GM, dec, 3), pm: fnum(sug.robust.PM, dec, 3) })}</div>}
         {sug?.approximate && <div className="tn-info">{T("tun_ui_sug_approx")}</div>}
