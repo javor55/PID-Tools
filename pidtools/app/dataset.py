@@ -12,7 +12,8 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
-from .dataio import ROWS, detect_column, pair_time_columns, pairs_to_wide, parse_time, resample, row_time, time_columns, to_num
+from .dataio import (MAX_PART, ROWS, detect_column, pair_time_columns, pairs_to_wide, parse_time, resample_grid, resample_spans,
+                     row_time, time_columns, to_num)
 
 LAYOUTS = ("wide", "pairs", "long")
 UNITS = {"s": 1.0, "ms": 1e-3, "min": 60.0, "h": 3600.0}
@@ -132,16 +133,46 @@ class Grid:
     sp_e: np.ndarray
     dists: list
     has_sp: bool
+    Ts0: float = 0.0               # krok dat před zhuštěním (ruční perioda, jinak medián kroku PV); 0 = neznámý
+
+    @property
+    def thinned(self):
+        """Záznam je delší než mřížka: krok je hrubší než v datech (TICKET-041)."""
+        return self.Ts0 > 0 and self.Ts > self.Ts0 * (1 + 1e-9)
+
+    def cut(self, m):
+        """Část mřížky podle masky nebo indexů (krok zůstává)."""
+        return Grid(self.t[m], self.Ts, self.T0, self.pv_e[m], self.mv_e[m], self.sp_e[m], [d[m] for d in self.dists],
+                    self.has_sp, self.Ts0)
+
+
+def _columns(s, c_pv, c_mv, c_sp, c_d):
+    has_sp = c_sp not in (None, "", "—")
+    return has_sp, [s.get(c_pv), s.get(c_mv)] + [s.get(c) for c in c_d] + ([s.get(c_sp)] if has_sp else [])
+
+
+def _grid(t, Ts, T0, rs, n_d, has_sp, Ts0):
+    return Grid(t, Ts, T0, rs[0], rs[1], rs[-1] if has_sp else np.full_like(rs[0], np.nan), list(rs[2:2 + n_d]), has_sp,
+                Ts0)
 
 
 def to_grid(s, c_pv, c_mv, c_sp=None, c_d=(), Ts_user=None):
-    """Převzorkování PV, MV (podržení hodnoty), SP a měřených poruch na společnou mřížku."""
-    has_sp = c_sp not in (None, "", "—")
-    cols = [s.get(c_pv), s.get(c_mv)] + [s.get(c) for c in c_d] + ([s.get(c_sp)] if has_sp else [])
-    t, Ts, rs, T0 = resample(s.t_all, cols, zoh={1}, Ts_user=Ts_user, ref=0)
-    pv_e, mv_e = rs[0], rs[1]
-    return Grid(t, Ts, T0, pv_e, mv_e, rs[-1] if has_sp else np.full_like(pv_e, np.nan), list(rs[2:2 + len(c_d)]),
-                has_sp)
+    """Převzorkování PV, MV (podržení hodnoty), SP a měřených poruch na společnou mřížku celého záznamu."""
+    has_sp, cols = _columns(s, c_pv, c_mv, c_sp, c_d)
+    t, Ts, rs, T0, Ts0 = resample_grid(s.t_all, cols, zoh={1}, Ts_user=Ts_user, ref=0)
+    return _grid(t, Ts, T0, rs, len(c_d), has_sp, Ts0)
+
+
+def part_step(g, spans, limit=MAX_PART):
+    """Krok, se kterým se úseky `spans` čtou: krok dat, nebo hrubší, aby vzorků nebylo víc než `limit`."""
+    return max(g.Ts0, sum(b - a for a, b in spans) / (limit - 1))
+
+
+def part_grid(s, g, c_pv, c_mv, c_sp, c_d, spans, Ts):
+    """Veličiny smyčky jen v úsecích `spans` [(od, do) s na ose mřížky g] s krokem Ts přímo ze signálů."""
+    has_sp, cols = _columns(s, c_pv, c_mv, c_sp, c_d)
+    t, rs = resample_spans(s.t_all, cols, {1}, g.T0, Ts, spans)
+    return _grid(t, Ts, g.T0, rs, len(c_d), has_sp, g.Ts0)
 
 
 def on_grid(s, g, col, zoh=False):
@@ -157,6 +188,16 @@ def on_grid(s, g, col, zoh=False):
         j = np.clip(np.searchsorted(tv, g.t + g.T0, side="right") - 1, 0, len(tv) - 1)
         return cv[j]
     return np.interp(g.t + g.T0, tv, cv)
+
+
+def loop_grid(s, c_pv, c_mv, c_sp=None, Ts_user=None, window=None):
+    """Data smyčky v úseku `window` (od, do) [s] nebo v celém záznamu v kroku dat (nejvýš MAX_PART vzorků)."""
+    g = to_grid(s, c_pv, c_mv, c_sp, (), Ts_user)
+    a, b = window or (0.0, float(g.t[-1]))
+    a, b = max(0.0, float(a)), min(float(b), float(g.t[-1]))
+    if g.thinned and b > a:
+        return part_grid(s, g, c_pv, c_mv, c_sp, (), [(a, b)], part_step(g, [(a, b)]))
+    return g.cut((g.t >= a) & (g.t <= b))
 
 
 DEMO_SET1 = (-2.0, 200.0, 0.0)     # „současné“ parametry ukázkové smyčky (odtokový ventil → záporné zesílení)

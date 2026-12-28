@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { binary, request } from "../api/client";
 import type { components } from "../api/schema";
 import { series, unframe } from "../api/signals";
+import { IdStepWarn } from "../components/IdStepWarn";
 import { paramLabel, SetInput } from "../components/SetInput";
 import { toastError } from "../components/Toasts";
 import { Help, PrimaryAction, SideCard, Seg } from "../components/Ui";
@@ -444,7 +445,7 @@ export function ModelSide() {
   const modelFits: Record<string, number> = {};
   model?.results.forEach((x) => { const v = x.fit_live ?? x.fit; if (v != null) modelFits[x.code] = v; });
   const perInput = win && sel?.method === "win" && windows.data
-    ? windowFits(windows.data.wins, sel.window_fits, ws.Ts ?? 1) : null;
+    ? windowFits(windows.data.wins, sel.window_fits, ws.Ts_src ?? 1) : null;
   const fitOfInput = (name: string): number | null => (perInput ? mean(perInput[name] ?? []) : name === "MV" ? (sel ? (sel.fit_live ?? sel.fit ?? null) : null) : null);
   const srcOf = (name: string) => {
     const w = windows.data?.wins?.[name] ?? [];
@@ -462,6 +463,7 @@ export function ModelSide() {
         <PrimaryAction onClick={() => void identify()} disabled={busy || chosen.length === 0} testid="identify">
           {T("ui_model_run")}</PrimaryAction>
         <div className="small muted">{T("ms_fit_note")}</div>
+        <IdStepWarn />
         {err && <div className="err small" role="alert">{err}</div>}
       </div>
 

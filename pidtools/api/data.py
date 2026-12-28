@@ -141,8 +141,11 @@ class WorkspaceInfo(BaseModel):
     sp: str | None = None
     dists: list[str] = []
     pos: str | None = None
-    n: int = 0
-    Ts: float | None = None
+    n: int = 0                       # vzorky společné mřížky (nejvýš 30 001; přehledy celého záznamu)
+    Ts: float | None = None          # krok společné mřížky [s]
+    n_src: int = 0                   # vzorky v kroku dat – větší než n = mřížka je zhuštěná
+    Ts_src: float | None = None      # krok dat [s] (ruční perioda, jinak medián kroku PV)
+    Ts_id: float | None = None       # krok, se kterým se identifikuje [s]; větší než Ts_src = příliš dlouhý úsek
     duration: float | None = None
     rng: list[float] | None = None
     layout: str = "wide"
@@ -302,7 +305,8 @@ def info(wid, ws):
     return WorkspaceInfo(
         id=wid, has_data=has, fname=ws.fname or "", columns=[str(c) for c in (sig.sigs if sig is not None else [])],
         pv=_none(ws.c_pv), mv=_none(ws.c_mv), sp=_none(ws.c_sp), dists=[str(d) for d in ws.c_d], pos=_none(ws.c_pos),
-        n=len(ws.t) if has else 0, Ts=float(ws.grid.Ts) if has else None,
+        n=len(ws.t) if has else 0, Ts=float(ws.grid.Ts) if has else None, n_src=ws.n_src if has else 0,
+        Ts_src=float(ws.grid.Ts0 or ws.grid.Ts) if has else None, Ts_id=ws.id_step if has else None,
         duration=float(ws.t[-1]) if has else None, rng=[float(x) for x in ws.rng] if has else None,
         layout=ws.layout, time_note=getattr(sig, "time_note", "") if sig is not None else "",
         origin=str(sig.origin) if sig is not None and sig.origin is not None else None)

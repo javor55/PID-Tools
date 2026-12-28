@@ -248,7 +248,7 @@ def model_state(ws):
     out = []
     try:
         ts, pv, mv, d = ws.segment()
-        summ = {q["code"]: q for q in mdl.summary(res, ts, pv, mv, d, ws.grid.Ts)}
+        summ = {q["code"]: q for q in mdl.summary(res, ts, pv, mv, d, ws.seg.Ts)}
         live = ws.live_fits()
     except Exception:                                   # data se od identifikace změnila (jiné sloupce)
         summ, live = {}, {}
@@ -263,7 +263,7 @@ def model_state(ws):
             method=r.get("method"), mixed=bool(r.get("mixed")), fit_cl_pv=_f(r.get("fit_cl_pv")),
             fit_cl_mv=_f(r.get("fit_cl_mv")), p_open=r.get("p_open"), stic=_f(r.get("stic")) or 0.0, structs=list(wn.structs(c, r)),
             window_fits=[_f(x) for x in wf],
-            checks=[Check(key=k, args=_plain(a)) for k, a in lm.model_checks(c, r["p"], ws.grid.Ts)]))
+            checks=[Check(key=k, args=_plain(a)) for k, a in lm.model_checks(c, r["p"], ws.id_step)]))
     m = ws.model
     cur = dict(code=m[0], p=[float(x) for x in m[1]], pdl=[[float(x) for x in d_] for d_ in m[2]]) if m else None
     cv = ws.cv["res"] if ws.cv and ws.cv.get("key") == ws.fit_key() else None
@@ -289,6 +289,9 @@ def _set_windows(ws, body):
         ws.excl_tol = float(body.tol)
 
 
+CURVE_NAMES = {"all": "model", "mv": "model_mv", "dv": "model_dv", "full_all": "full"}
+
+
 def curves_columns(ws):
     """
     Průběhy modelu na mřížce smyčky v inženýrských jednotkách (jako /signals?source=grid): pv, mv, model (all), model_mv,
@@ -296,13 +299,29 @@ def curves_columns(ws):
     """
     c = ws.model_curves()
     cols = {"pv": ws.EP(ws.pv), "mv": ws.EM(ws.mv)}
-    names = {"all": "model", "mv": "model_mv", "dv": "model_dv", "full_all": "full"}
     for k, v in c.items():
-        if k in names and v is not None:
-            cols[names[k]] = ws.EP(np.asarray(v, float))
+        if k in CURVE_NAMES and v is not None:
+            cols[CURVE_NAMES[k]] = ws.EP(np.asarray(v, float))
     if "model" in cols:
         cols["residual"] = cols["pv"] - cols["model"]
     return cols
+
+
+def curves_axes(ws):
+    """
+    Průběhy modelu pro graf {název: (čas, hodnoty v inženýrských jednotkách, osa)}: názvy jako `curves_columns`, každá
+    část ve svém kroku (úseky dlouhého záznamu v kroku dat, celý záznam zhuštěný).
+    """
+    parts, _ = ws.curve_parts()
+    g = ws.grid
+    out = {"pv": (g.t, g.pv_e, "grid"), "mv": (g.t, g.mv_e, "grid")}
+    for k, name in CURVE_NAMES.items():
+        if k in parts:
+            t, y = parts[k]
+            out[name] = (t, ws.EP(np.asarray(y, float)), "full" if k.startswith("full") else "win")
+    t, y, _axis = out["model"]
+    out["residual"] = (t, (ws.win_grid if ws.win_fit else ws.seg).pv_e - y, "win")
+    return out
 
 
 def _curves_frame(ws):

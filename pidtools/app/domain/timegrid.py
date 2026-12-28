@@ -16,7 +16,14 @@ import numpy as np
 from ...i18n import T
 from .model import TimeGrid
 
-MAX_POINTS = 30000          # nejvyšší počet bodů mřížky (jako app.dataio.resample): delší záznam se zhrubí
+MAX_CELLS = 3_000_000       # nejvyšší počet hodnot složené tabulky (24 MB): delší záznam nebo víc signálů = hrubší krok
+MAX_POINTS = 1_000_000      # nejvyšší počet bodů mřížky i pro málo signálů
+MIN_POINTS = 30_000         # tolik bodů smí mřížka mít vždy (jako přehledová mřížka smyčky, app.dataio.MAX_GRID)
+
+
+def max_points(n_series):
+    """Nejvyšší počet bodů mřížky pro daný počet řad: z týdne po 1 s se 4 signály zůstane krok 1 s (TICKET-041)."""
+    return max(MIN_POINTS, min(MAX_POINTS, MAX_CELLS // max(n_series, 1)))
 
 
 def clean(t, v):
@@ -87,9 +94,10 @@ def common_grid(series, tg: TimeGrid | None = None, zoh=(), own=None) -> GridRes
         raise ValueError(T("err_overlap"))
     Ts = choose_period(cl, tg, own)
     n = int(np.floor((t1 - t0) / Ts + 1e-6)) + 1
-    if n > MAX_POINTS:
-        Ts = (t1 - t0) / MAX_POINTS
-        n = MAX_POINTS + 1
+    top = max_points(len(cl))
+    if n > top:
+        Ts = (t1 - t0) / top
+        n = top + 1
     tgrid = t0 + np.arange(n) * Ts
     out, gaps = [], []
     for i, (tv, cv) in enumerate(cl):

@@ -20,7 +20,7 @@ class IdentMixin(WsBase):
                               float(self.get("dist_strength")), self.get("gain_sign"), bool(self.get("id_stic")))
 
     def fit_key(self):
-        key = mdl.fit_key(self.fname, tuple(self.id_rng), self.id_settings(), self.norm, self.grid.Ts, self.c_pv,
+        key = mdl.fit_key(self.fname, tuple(self.id_rng), self.id_settings(), self.norm, self.id_step, self.c_pv,
                           self.c_mv, self.c_d, self.layout == "long") + (tuple(self.dkinds()),)
         if self.inputs_mode:
             key = key + ("win", tuple(self.win_idx), self.excl_key, tuple(self.dsigns()))
@@ -67,7 +67,7 @@ class IdentMixin(WsBase):
         if self.grid is None or self.inputs_mode:      # úseky podle vstupů: režim má každý úsek MV (mv_modes)
             return "open"
         has_sp = self.grid.has_sp
-        ex = cl.excitation(self.sp[self.sel_mask], self.pv[self.sel_mask], self.mv[self.sel_mask])["ok"] if has_sp else False
+        ex = cl.excitation(*self._loop_data())["ok"] if has_sp else False
         return lm.resolve_mode(self.id_mode, self.auto_frac(), has_sp, ex, self.set1_ok)
 
     @property
@@ -99,8 +99,9 @@ class IdentMixin(WsBase):
         modes = self.mv_modes()
         if "auto" not in modes or not self.grid.has_sp:
             return None
-        op, cl_, nmv = wn.mode_indices(self.t, self.wins_s, self.c_d, float(max(self.grid.Ts, self.t[-1] / 1000)), modes)
-        return dict(sp=self.sp, ctrl=self.set_ctrl_plain(1), open=op, closed=cl_, open_mv=nmv)
+        g = self.win_grid
+        op, cl_, nmv = wn.mode_indices(g.t, self.wins_s, self.c_d, self.win_min, modes)
+        return dict(sp=self.P(g.sp_e), ctrl=self.set_ctrl_plain(1), open=op, closed=cl_, open_mv=nmv)
 
     def manual_span(self):
         from .. import loopmode as lm
@@ -125,12 +126,13 @@ class IdentMixin(WsBase):
         if self.inputs_mode:
             return self._identify_windows(progress)
         ts, pv, mv, d = self.segment()
-        res, errs = mdl.identify_all(ts, pv, mv, self.grid.Ts, d, self.id_settings(), progress=progress,
+        Ts = self.seg.Ts
+        res, errs = mdl.identify_all(ts, pv, mv, Ts, d, self.id_settings(), progress=progress,
                                      d_full=list(self.grid.dists), dkinds=self.dkinds())
         if res and self.id_closed:
             n = len(res)
             ctrl = {k: v for k, v in self.set_ctrl_plain(1).items()}
-            res, e2 = mdl.identify_cl_all(res, ts, self.sp[self.sel_mask], pv, mv, self.grid.Ts, d, ctrl,
+            res, e2 = mdl.identify_cl_all(res, ts, self.P(self.seg.sp_e), pv, mv, Ts, d, ctrl,
                                           self.id_settings(),
                                           progress=(lambda i, c: progress(n + i, c)) if progress else None)
             errs = errs + e2
@@ -144,10 +146,8 @@ class IdentMixin(WsBase):
     def _identify_windows(self, progress=None):
         if not self.win_idx:
             return [("—", "err_no_windows")]
-        g = self.grid
-        res, errs = mdl.identify_windows_all(self.t, self.pv, self.mv, g.Ts, list(g.dists), self.win_idx, self.valid,
-                                             self.id_settings(), self.dkinds(), self.dsigns(), progress=progress,
-                                             mixed=self.mixed())
+        res, errs = mdl.identify_windows_all(*self.win_data(), self.id_settings(), self.dkinds(), self.dsigns(),
+                                             progress=progress, mixed=self.mixed(), d_full=list(self.grid.dists))
         for c in res:
             res[c]["dv_chk"] = self.window_checks(c, res[c])
         if res:
@@ -159,27 +159,25 @@ class IdentMixin(WsBase):
 
     def window_checks(self, code, r):
         """Zesílení MV a poruch zvlášť v každém jejich úseku (kontrola, zda úseky souhlasí)."""
-        g = self.grid
-        return wn.window_checks(code, r, self.t, self.pv, self.mv, g.Ts, list(g.dists), self.wins_s, self.valid,
-                                self.dsigns(), self.c_d)
+        t, pv, mv, Ts, d, _idx, valid = self.win_data()
+        return wn.window_checks(code, r, t, pv, mv, Ts, d, self.wins_s, valid, self.dsigns(), self.c_d,
+                                d_full=list(self.grid.dists))
 
     def refit(self, code, fixed, stic_fixed=None):
         """Dofitování modelu se zafixovanými parametry ({"p<i>": v, "d<j>_<i>": v}) a zvolenými strukturami poruch."""
         r0 = self.fit_res()[code]
         dk = [wn.dsel(self.get, code, r0, j) for j in range(len(r0["pdl"]))]
-        g = self.grid
+        full = list(self.grid.dists)
         mix = self.mixed()
         if r0.get("method") == "win" and self.inputs_mode and mix and mix["closed"]:
-            r = mdl.identify_mixed(code, self.t, self.pv, self.mv, g.Ts, list(g.dists), self.win_idx, self.valid,
-                                   self.id_settings(), dk, self.dsigns(), mix, fixed)
+            r = mdl.identify_mixed(code, *self.win_data(), self.id_settings(), dk, self.dsigns(), mix, fixed, d_full=full)
             r["dv_chk"] = self.window_checks(code, r)
         elif r0.get("method") == "win" and self.inputs_mode:
-            r = mdl.identify_windows(code, self.t, self.pv, self.mv, g.Ts, list(g.dists), self.win_idx, self.valid,
-                                     self.id_settings(), dk, self.dsigns(), fixed)
+            r = mdl.identify_windows(code, *self.win_data(), self.id_settings(), dk, self.dsigns(), fixed, d_full=full)
             r["dv_chk"] = self.window_checks(code, r)
         else:
             ts, pv, mv, d = self.segment()
-            r = mdl.identify(code, ts, pv, mv, g.Ts, d, self.id_settings(), fixed, stic_fixed, d_full=list(g.dists),
+            r = mdl.identify(code, ts, pv, mv, self.seg.Ts, d, self.id_settings(), fixed, stic_fixed, d_full=full,
                              dkinds=dk)
         self.fit_res()[code] = r
         self.reset_edits(code)
@@ -187,16 +185,15 @@ class IdentMixin(WsBase):
     def cross_validate(self, progress=None):
         """Křížové ověření (úseky podle vstupů): fit bez každého úseku a shoda na něm. {kód: [FIT]}."""
         from ...core import cross_validate
-        g = self.grid
+        data = self.win_data()
         out = {}
         sets = self.id_settings()
         items = [(c, r) for c, r in self.fit_res().items() if r.get("method") == "win"]
         for i, (c, r) in enumerate(items):
             if progress:
                 progress(i, c)
-            out[c] = cross_validate(c, self.t, self.pv, self.mv, g.Ts, list(g.dists), self.win_idx, self.valid,
-                                    theta_max=sets.th_max, sign=mdl.SIGN[sets.gain_sign], dsign=tuple(self.dsigns()),
-                                    dstruct=wn.structs(c, r))
+            out[c] = cross_validate(c, *data, theta_max=sets.th_max, sign=mdl.SIGN[sets.gain_sign],
+                                    dsign=tuple(self.dsigns()), dstruct=wn.structs(c, r), d_full=list(self.grid.dists))
         self.cv = dict(key=self.fit_key(), res=out)
         return out
 
@@ -284,7 +281,7 @@ class IdentMixin(WsBase):
         from ...core import bootstrap_models
         code, p, pdl = self.model
         ts, pv, mv, d = self.segment()
-        bs = bootstrap_models(code, ts, pv, mv, self.grid.Ts, d, float(self.get("thmax")), {"p": p, "pdl": pdl}, n=n,
+        bs = bootstrap_models(code, ts, pv, mv, self.seg.Ts, d, float(self.get("thmax")), {"p": p, "pdl": pdl}, n=n,
                               progress=progress, local=len(ts) > 1500)
         self.unc = dict(code=code, key=self.fit_key(), ps=[b["p"] for b in bs])
         return self.unc
@@ -301,49 +298,53 @@ class IdentMixin(WsBase):
         r = self.fit_res()[code]
         ts, pv, mv, d = self.segment()
         ev = mdl.evaluate(code, p, pdl, self.model_stic(code, r), r.get("level", "none"), r.get("Th"),
-                          ts, pv, mv, d, self.grid.Ts)
+                          ts, pv, mv, d, self.seg.Ts)
         if r.get("method") == "win" and self.inputs_mode:   # shoda a průběh modelu jen v úsecích (vlastní posun)
             from ...core import dyn_scale, model_metrics, predict_windows
-            g = self.grid
-            ye, fits, f = predict_windows(code, p, pdl, self.t, self.pv, self.mv, g.Ts, list(g.dists), self.win_idx,
-                                          self.valid)
-            ev = dict(ev, fit=f, fits=fits, y_plot=ye[self.sel_mask], y_full=ye)
-            mw = np.isfinite(ye) & (self.valid if self.valid is not None else True)
+            t, pv, mv, Ts, d, idx, valid = self.win_data()
+            ye, fits, f = predict_windows(code, p, pdl, t, pv, mv, Ts, d, idx, valid)
+            ev = dict(ev, fit=f, fits=fits, y_plot=wn.on_axis(self.seg.t, t, ye, Ts))
+            mw = np.isfinite(ye) & (valid if valid is not None else True)
             if mw.sum() > 20:
-                ev["metrics"] = model_metrics(self.pv[mw], ye[mw], self.mv[mw], g.Ts, dyn_scale(code, p))
-                ev["sigma_pv"] = float(np.std(np.diff(self.pv[mw] - ye[mw])) / np.sqrt(2))
+                ev["metrics"] = model_metrics(pv[mw], ye[mw], mv[mw], Ts, dyn_scale(code, p))
+                ev["sigma_pv"] = float(np.std(np.diff(pv[mw] - ye[mw])) / np.sqrt(2))
         return ev
 
-    def model_curves(self):
-        """Průběhy modelu na celém záznamu: v úsecích a přes celý záznam (viz app.windows.model_curves)."""
+    @property
+    def win_fit(self):
+        """Je aktuální model fitovaný z úseků podle vstupů (a ty jsou zapnuté)?"""
+        return self.inputs_mode and self.fit_res()[self.model[0]].get("method") == "win"
+
+    def curve_parts(self):
+        """Průběhy modelu {název: (časy, hodnoty)} v kroku dat každé části a full_h (viz app.windows.model_curves)."""
         code, p, pdl = self.model
         r = self.fit_res()[code]
-        g = self.grid
-        win = r.get("method") == "win" and self.inputs_mode
-        seg = None
-        if not win:
-            m = self.sel_mask
-            ts, pv, mv, d = self.segment()
-            seg = (m, ts, pv, mv, d, self.evaluate()["y_plot"])
-        return wn.model_curves(code, p, pdl, self.model_stic(code, r), self.t, self.pv, self.mv, list(g.dists), g.Ts,
-                               self.valid, self.win_idx if win else None, seg)
+        win = self.win_fit
+        rec, g = self.piece(0.0, float(self.t[-1])), self.seg
+        seg = None if win else (g.t, self.P(g.pv_e), self.M(g.mv_e), g.Ts, list(g.dists), self.evaluate()["y_plot"])
+        return wn.model_curves(code, p, pdl, self.model_stic(code, r),
+                               (rec.t, self.P(rec.pv_e), self.M(rec.mv_e), rec.Ts, list(rec.dists)), self.valid_in(rec),
+                               self.win_data() if win else None, seg)
+
+    def model_curves(self):
+        """Průběhy modelu na mřížce celého záznamu: v úsecích (jinde NaN) a přes celý záznam (viz `curve_parts`)."""
+        parts, H = self.curve_parts()
+        out = {k: wn.on_axis(self.t, t, y, 1.01 * float(np.median(np.diff(t)))) for k, (t, y) in parts.items()}
+        return dict(out, full_h=H)
 
     def window_fits(self, code):
         """Shody nafitovaného modelu v jednotlivých (sloučených) úsecích podle vstupů [%]."""
         from ...core import predict_windows
-        r, g = self.fit_res()[code], self.grid
-        return predict_windows(code, r["p"], r["pdl"], self.t, self.pv, self.mv, g.Ts, list(g.dists), self.win_idx,
-                               self.valid)[1]
+        r = self.fit_res()[code]
+        return predict_windows(code, r["p"], r["pdl"], *self.win_data())[1]
 
     def live_fits(self):
         """{kód: FIT na aktuálních úsecích} (úseky podle vstupů; jinak FIT z identifikace)."""
         from ...core import predict_windows
-        g = self.grid
         out = {}
         for c, r in self.fit_res().items():
             if r.get("method") == "win" and self.inputs_mode:
-                out[c] = predict_windows(c, r["p"], r["pdl"], self.t, self.pv, self.mv, g.Ts, list(g.dists),
-                                         self.win_idx, self.valid)[2]
+                out[c] = predict_windows(c, r["p"], r["pdl"], *self.win_data())[2]
             else:
                 out[c] = r["fit"]
         return out
@@ -365,15 +366,14 @@ class IdentMixin(WsBase):
         """
         code, p, pdl = self.model
         r = self.fit_res()[code]
-        g = self.grid
+        g = self.piece(*rv)
         stic = self.model_stic(code, r)
-        sv, tv = mdl.segment(self.t, rv)
-        if len(tv) < 20:
+        if len(g.t) < 20:
             raise ValueError("short")
-        pv, mv, d = self.pv[sv], self.mv[sv], [x[sv] for x in g.dists]
+        tv, pv, mv, d = g.t - g.t[0], self.P(g.pv_e), self.M(g.mv_e), list(g.dists)
         ev = mdl.evaluate(code, p, pdl, stic, r.get("level", "none"), r.get("Th"), tv, pv, mv, d, g.Ts)
         out = dict(rng=rv, overlap=mdl.overlap(rv, self.id_rng), id=self.evaluate()["metrics"], val=ev["metrics"],
-                   t=self.t[sv], pv=self.EP(pv), mv=self.EM(mv), sp=None, sim_pv=None, sim_mv=None, fit_pv=None,
+                   t=g.t, pv=self.EP(pv), mv=self.EM(mv), sp=None, sim_pv=None, sim_mv=None, fit_pv=None,
                    fit_mv=None, stable=True)
         if mode == "pred":
             yv, fv = predict(code, p, pdl, tv, pv, mv, d, g.Ts, stic)
@@ -385,10 +385,10 @@ class IdentMixin(WsBase):
             raise ValueError("no sp")
         ctrl = self.set_ctrl(1 if which == 1 else 2)
         ctrl.update(Stic=stic, ValveChar=self.get("vchar_last"))
-        vr = mdl.validate_cl(code, p, pdl, ctrl, tv, self.sp[sv], pv, mv, d, g.Ts, float(self.get("samp")))
-        out.update(sp=self.EP(self.sp[sv]), stable=vr["stable"], fit_pv=vr["fit_pv"], fit_mv=vr["fit_mv"])
+        vr = mdl.validate_cl(code, p, pdl, ctrl, tv, self.P(g.sp_e), pv, mv, d, g.Ts, float(self.get("samp")))
+        out.update(sp=self.EP(self.P(g.sp_e)), stable=vr["stable"], fit_pv=vr["fit_pv"], fit_mv=vr["fit_mv"])
         if vr["stable"]:
-            out.update(sim_pv=self.EP(vr["PV"]), sim_mv=self.EM(vr["MV"]), sim_t=self.t[sv][0] + vr["t"])
+            out.update(sim_pv=self.EP(vr["PV"]), sim_mv=self.EM(vr["MV"]), sim_t=g.t[0] + vr["t"])
         out["verdict"] = ("same" if out["overlap"] > 0.5 else "ok" if (vr["fit_pv"] or 0) >= 60 else "weak") \
             if vr["stable"] else "unstable"
         self._remember_validation(out["verdict"])
@@ -411,19 +411,22 @@ class IdentMixin(WsBase):
         return v[1]
 
     # ---- uzavřená smyčka (M2): Set 1 ze záznamu, jeho kontrola, buzení
+    def _loop_data(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(SP, PV, MV) úseku identifikace v % rozsahů, v kroku dat."""
+        g = self.seg
+        return self.P(g.sp_e), self.P(g.pv_e), self.M(g.mv_e)
+
     def excitation(self):
         """Buzení v úseku identifikace (změny SP, rozkmit MV) – bez SP None."""
         from .. import closedloop as cl
         if not self.grid.has_sp:
             return None
-        m = self.sel_mask
-        return cl.excitation(self.sp[m], self.pv[m], self.mv[m])
+        return cl.excitation(*self._loop_data())
 
     def estimate_set1(self):
         """Set 1 = PI regulátor odhadnutý ze záznamu (úsek identifikace); při úspěchu se zapíše do nastavení."""
         from .. import closedloop as cl
-        m = self.sel_mask
-        est = cl.estimate_ctrl(self.sp[m], self.pv[m], self.mv[m], self.grid.Ts)
+        est = cl.estimate_ctrl(*self._loop_data(), self.seg.Ts)
         if est["ok"]:
             ti = float(est["ti"]) if np.isfinite(est["ti"]) else 1e9
             self.set(set1_gain=float(est["gain"]), set1_ti=ti, set1_td=0.0)
@@ -437,22 +440,21 @@ class IdentMixin(WsBase):
             return None
         r = self.fit_res()[code]
         ts, pv, mv, d = self.segment()
-        return cl.check_set1(code, r["p"], r["pdl"], ts, self.sp[self.sel_mask], pv, mv, d, self.grid.Ts,
+        return cl.check_set1(code, r["p"], r["pdl"], ts, self.P(self.seg.sp_e), pv, mv, d, self.seg.Ts,
                              self.set_ctrl_plain(1))
 
     # ---- odezva na skok a porovnání modelů
     def compare_models(self):
         """Predikce každého nafitovaného modelu na úseku identifikace: (t, PV, {kód: (průběh, FIT)}) v jednotkách PV."""
-        m = self.sel_mask
         ts, pv, mv, d = self.segment()
-        g = self.grid
+        g = self.seg
         out = {}
         for c, r in self.fit_res().items():
             if r.get("method") == "win" and self.inputs_mode:
-                ye, _fits, f = predict_windows(c, r["p"], r["pdl"], self.t, self.pv, self.mv, g.Ts, list(g.dists),
-                                               self.win_idx, self.valid)
-                y = ye[m]
+                win = self.win_data()
+                ye, _fits, f = predict_windows(c, r["p"], r["pdl"], *win)
+                y = wn.on_axis(g.t, win[0], ye, win[3])
             else:
                 y, f = predict(c, r["p"], r["pdl"], ts, pv, mv, d, g.Ts, self.model_stic(c, r))
             out[c] = (self.EP(np.asarray(y, float)), float(f))
-        return self.t[m], self.EP(pv), out
+        return g.t, self.EP(pv), out

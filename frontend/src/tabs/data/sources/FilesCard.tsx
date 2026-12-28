@@ -3,9 +3,10 @@
 import { useRef, useState } from "react";
 import { request } from "../../../api/client";
 import { Card } from "../../../components/Card";
+import { IdStepWarn } from "../../../components/IdStepWarn";
 import { UploadProgress } from "../../../components/UploadProgress";
 import { LabelHelp, Seg } from "../../../components/Ui";
-import { useT } from "../../../i18n";
+import { useDec, useT } from "../../../i18n";
 import { useUi } from "../../../store";
 import { useUploads } from "../../../upload";
 import { fmtDuration } from "../../../components/Header";
@@ -166,11 +167,15 @@ function ActiveData() {
   const T = useT();
   const lang = useUi((s) => s.lang);
   const ws = useWs().data;
+  const dec = useDec();
   if (!ws?.has_data) return null;
+  const num = (x?: number | null) => String(+(x ?? 0).toPrecision(3)).replace(".", dec);
   return (
     <div className="src-active small" data-testid="data-info">
       <span className="muted">{T("src_ui_active_data")}</span> <b>{ws.fname}</b>{" · "}
-      {T("ui_data_samples", { n: (ws.n ?? 0).toLocaleString(lang), ts: +(ws.Ts ?? 0).toPrecision(3), d: fmtDuration(ws.duration, lang) })}
+      {T("ui_data_samples", { n: ws.n_src.toLocaleString(lang), ts: num(ws.Ts_src), d: fmtDuration(ws.duration, lang) })}
+      {ws.n_src > ws.n && <span className="muted" data-testid="data-thin">{" · "}{T("ui_data_thin", { ts: num(ws.Ts) })}</span>}
+      <IdStepWarn />
       <ReadStatus />
       <ManualRead />
     </div>

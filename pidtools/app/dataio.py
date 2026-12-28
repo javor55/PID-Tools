@@ -546,34 +546,62 @@ def to_num(col):
                          errors="coerce").to_numpy(float)
 
 
+MAX_GRID = 30_000           # nejvyšší počet kroků přehledové mřížky celého záznamu (grafy, diagnostika, přehledy)
+MAX_PART = 200_000          # nejvyšší počet vzorků, se kterými se počítá v úseku (identifikace, ověření) – TICKET-041
+
+
+def clean_series(t, c):
+    """Řada bez neplatných vzorků, seřazená podle času, bez opakovaných časů (seřazená data se znovu neřadí)."""
+    m = np.isfinite(t) & np.isfinite(c)
+    tv, cv = t[m], c[m]
+    if len(tv) < 2 or np.all(tv[1:] > tv[:-1]):
+        return tv, cv
+    o = np.argsort(tv, kind="stable")
+    tv, cv = tv[o], cv[o]
+    tv, idx = np.unique(tv, return_index=True)
+    return tv, cv[idx]
+
+
+def _at(tg, tv, cv, hold):
+    """Hodnoty řady v časech tg: podržení poslední hodnoty (MV), nebo lineární interpolace."""
+    if hold:
+        return cv[np.clip(np.searchsorted(tv, tg, side="right") - 1, 0, len(tv) - 1)]
+    return np.interp(tg, tv, cv)
+
+
 def resample(t, cols, zoh, Ts_user=None, ref=0):
-    valid = []
-    for c in cols:
-        m = np.isfinite(t) & np.isfinite(c)
-        tv, cv = t[m], c[m]
-        o = np.argsort(tv, kind="stable")
-        tv, cv = tv[o], cv[o]
-        tv, idx = np.unique(tv, return_index=True)
-        valid.append((tv, cv[idx]))
+    """Společná mřížka sloupců přes celý záznam: (čas od začátku, krok, hodnoty, začátek) – viz `resample_grid`."""
+    return resample_grid(t, cols, zoh, Ts_user, ref)[:4]
+
+
+def resample_grid(t, cols, zoh, Ts_user=None, ref=0):
+    """
+    Společná mřížka sloupců přes celý záznam, nejvýš MAX_GRID kroků (delší záznam se zhustí). Vrací (čas od začátku,
+    krok, hodnoty, začátek, krok před zhuštěním = ruční, jinak medián kroku sloupce `ref`).
+    """
+    valid = [clean_series(t, c) for c in cols]
     if any(len(v[0]) < 5 for v in valid):
         raise ValueError(T("err_few"))
     t0 = max(v[0][0] for v in valid)
     t1 = (min(v[0][-1] for i, v in enumerate(valid) if i not in zoh) if len(zoh) < len(valid)
           else max(v[0][-1] for v in valid))
-    Ts = Ts_user if Ts_user else float(np.median(np.diff(valid[ref][0])))
+    Ts = Ts0 = float(Ts_user) if Ts_user else float(np.median(np.diff(valid[ref][0])))
     n = int(np.floor((t1 - t0) / Ts + 1e-6)) + 1     # tolerance: uložená mřížka nesmí při načtení ztratit konec
-    if n > 30000:
-        Ts = (t1 - t0) / 30000
-        n = 30001
+    if n > MAX_GRID:
+        Ts = (t1 - t0) / MAX_GRID
+        n = MAX_GRID + 1
     tg = t0 + np.arange(n) * Ts
-    out = []
-    for i, (tv, cv) in enumerate(valid):
-        if i in zoh:
-            j = np.clip(np.searchsorted(tv, tg, side="right") - 1, 0, len(tv) - 1)
-            out.append(cv[j])
-        else:
-            out.append(np.interp(tg, tv, cv))
-    return tg - t0, Ts, out, t0
+    return tg - t0, Ts, [_at(tg, tv, cv, i in zoh) for i, (tv, cv) in enumerate(valid)], t0, Ts0
+
+
+def resample_spans(t, cols, zoh, t0, Ts, spans):
+    """
+    Sloupce jen v úsecích `spans` [(od, do) s od t0] na mřížce s krokem Ts, která prochází začátkem záznamu t0.
+    Vrací (čas od t0, hodnoty); uvnitř úseku je krok stálý, mezi úseky čas přeskočí.
+    """
+    k = np.concatenate([np.arange(int(np.ceil(a / Ts - 1e-6)), int(np.floor(b / Ts + 1e-6)) + 1) for a, b in spans])
+    tg = t0 + k * Ts
+    return k * Ts, [_at(tg, *clean_series(t, c), i in zoh) for i, c in enumerate(cols)]
 
 
 def compression_warnings(t, v, name):

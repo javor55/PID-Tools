@@ -3005,5 +3005,7 @@
  "au_p_harris_lo": "very low Harris",
  "drop_elsewhere": "Files are loaded in the Data tab",
  "drop_type": "{name} cannot be loaded here – use CSV, TXT, XLSX or XLS. A project (.pidproj) is opened with the Open project button.",
- "drop_added": "{name} added – assign its signals in Data › Sources & loops"
+ "drop_added": "{name} added – assign its signals in Data › Sources & loops",
+ "ui_data_thin": "charts and overviews of the whole record every {ts} s",
+ "id_step_warn": "The identification segment is long, so it is calculated with a step of {ts} s (the data have {t0} s). A shorter segment gives a more accurate dead time."
 }

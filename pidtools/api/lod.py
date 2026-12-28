@@ -3,7 +3,8 @@ API – úrovně detailu časových řad pro prohlížeč záznamu (Data › Tre
 celý záznam, ale přehled celého záznamu a pak detail zobrazeného výřezu (`app.lod`).
 
 Zdroje signálů (`src`): `all` = signály všech zdrojů na společné ose (Trendy), `raw` = signály záznamu smyčky ze souboru,
-`grid` = mřížka smyčky (pv, mv, sp, d0 … valid), `curves` = průběhy modelu na mřížce smyčky. Časy v odpovědích jsou
+`grid` = signály smyčky na společné mřížce (pv, mv, sp, d0 … valid; u dlouhého záznamu v kroku dat, ne na zhuštěné
+mřížce), `curves` = průběhy modelu (každá část má svou časovou osu). Časy v odpovědích jsou
 vztažené k `t0` (počátek osy z popisu zdroje, `GET /signals/lod/info`), tj. na stejné ose jako binární balík `/signals`.
 
   GET  /signals/lod/info    popis zdroje: signály (počet vzorků, rozsah, perioda), délka, počátek, otisk dat
@@ -20,11 +21,12 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
-from ..app import lod, signal_events, signalpack
+from ..app import dataset, lod, signal_events, signalpack
 from .sources import _stem
 
 Src = Literal["all", "raw", "grid", "curves"]
 MAX_ITEMS = 400
+MAX_VIEW = 1_000_000        # nejvíc vzorků jednoho signálu dlouhého záznamu, ze kterých se kreslí detail (src = grid)
 
 
 class LodItem(BaseModel):
@@ -137,24 +139,36 @@ class LodBinsRequest(BaseModel):
     n: int = Field(ge=2, le=65536)
 
 
-def grid_cols(ws):
-    """Signály mřížky smyčky (jako `GET /signals?source=grid`): pv, mv, sp, d0 …, valid."""
+def view_grid(ws):
+    """
+    Mřížka smyčky pro graf. Mřížka dlouhého záznamu je zhuštěná a po přiblížení by nebylo vidět, kdy MV skočila
+    (kurzory by dopravní zpoždění odečetly o krok špatně), proto se kreslí z dat v jejich kroku (nejvýš MAX_VIEW vzorků).
+    """
     g = ws.grid
+    if not g.thinned:
+        return g
+    spans = [(0.0, float(g.t[-1]))]
+    return dataset.part_grid(ws.sig, g, ws.c_pv, ws.c_mv, ws.c_sp, ws.c_d, spans, dataset.part_step(g, spans, MAX_VIEW))
+
+
+def grid_cols(ws, g):
+    """Signály smyčky na mřížce g {název: (čas, hodnoty, osa)}: pv, mv, sp, d0 …, valid."""
     cols = {"pv": g.pv_e, "mv": g.mv_e}
     if g.has_sp:
         cols["sp"] = g.sp_e
     cols.update({f"d{j}": d for j, d in enumerate(g.dists)})
-    if ws.valid is not None:
-        cols["valid"] = ws.valid.astype(float)
-    return g.t, cols
+    valid = ws.valid_in(g)
+    if valid is not None:
+        cols["valid"] = valid.astype(float)
+    return {k: (g.t, v, "grid") for k, v in cols.items()}
 
 
 def curves_cols(ws):
-    """Průběhy modelu na mřížce smyčky (jako `GET /model/curves`); bez modelu 409."""
-    from .model import curves_columns
+    """Průběhy modelu {název: (čas, hodnoty, osa)}; bez modelu 409."""
+    from .model import curves_axes
     if ws.model is None:
         raise HTTPException(409, "no model")
-    return ws.t, curves_columns(ws)
+    return curves_axes(ws)
 
 
 class _Cache:
@@ -194,6 +208,7 @@ class Resolver:
     def __init__(self, get_proj):
         self.get_proj = get_proj
         self.curves = _Cache()
+        self.grids = _Lru(2)        # signály dlouhých záznamů v kroku dat (desítky MB) – jen naposledy otevřené smyčky
 
     def resolve(self, wid, src):
         """({název: (popisek, časy osy zdroje, funkce hodnot, osa)}, počátek hodin) – surová pole, bez čištění.
@@ -211,11 +226,12 @@ class Resolver:
             org = getattr(sig, "origin", None)
             return {str(c): (str(c), t, lambda c=c: sig.get(c), "raw") for c in sig.sigs}, (str(org) if org is not None else None)
         if src == "grid":
-            t, cols = grid_cols(ws)
+            g = self.grids.get(id(ws.grid), lambda: (ws.grid, view_grid(ws)))[1] if ws.grid.thinned else ws.grid
+            cols = grid_cols(ws, g)
         else:
             key = (wid, p.rev, id(ws.fit), repr(ws.model), repr(ws.wins), repr(getattr(ws, "excl", None)), ws.rng)
-            t, cols = self.curves.get(key, lambda: curves_cols(ws))
-        return {k: (k, t, lambda v=v: v, src) for k, v in cols.items()}, None
+            cols = self.curves.get(key, lambda: curves_cols(ws))
+        return {k: (k, t, lambda v=v: v, axis) for k, (t, v, axis) in cols.items()}, None
 
     @staticmethod
     def _all(p):

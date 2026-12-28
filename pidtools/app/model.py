@@ -244,22 +244,22 @@ def valid_mask(n, signals, limits, tol):
     return m
 
 
-def identify_windows(code, t, pv, mv, Ts, d, wins, valid, s, dkinds, dsigns, fixed=None, fn=core.fit_windows):
+def identify_windows(code, t, pv, mv, Ts, d, wins, valid, s, dkinds, dsigns, fixed=None, fn=core.fit_windows, d_full=None):
     """
-    Identifikace jednoho modelu z úseků (indexy do celého záznamu). dkinds – typ přenosu každé poruchy
+    Identifikace jednoho modelu z úseků (indexy do t). d_full – poruchy v celém záznamu, když t nese jen úseky. dkinds – typ přenosu každé poruchy
     (DIST_CHOICES: „pv“ = struktura jako MV, „auto“ = nejlepší z P0D … I1D, nebo daná struktura).
     """
     wins_t = tuple(map(tuple, wins))
 
     def fit(structs, fx2):
         return fn(code, t, pv, mv, Ts, d, wins_t, valid, s.th_max, {**(fixed or {}), **(fx2 or {})} or None,
-                  SIGN[s.gain_sign], tuple(dsigns), None, 12, structs)
+                  SIGN[s.gain_sign], tuple(dsigns), None, 12, structs, d_full)
     r = fit_dists(fit, code, dist_structs(code, dkinds, len(d)), _dv_metrics(code, t, pv, mv, d, Ts))
     return dict(r, method="win", stic=0.0, fit_raw=r["fit"])
 
 
 def identify_mixed(code, t, pv, mv, Ts, d, wins, valid, s, dkinds, dsigns, mixed, fixed=None, fn=core.fit_windows,
-                   cl_fn=None):
+                   cl_fn=None, d_full=None):
     """
     Kombinovaná identifikace z úseků: ruční úseky (otevřená smyčka, core.fit_windows – i modely poruch) dají
     počáteční model, pak společný fit procesu přes ruční úseky a úseky se smyčkou v AUTO (simulace smyčky s regulátorem
@@ -271,7 +271,7 @@ def identify_mixed(code, t, pv, mv, Ts, d, wins, valid, s, dkinds, dsigns, mixed
     cl_fn = cl_fn or cl.identify_mixed
     op, cw = list(mixed["open"]), list(mixed["closed"])
     r = identify_windows(code, t, pv, mv, Ts, d, op if mixed.get("open_mv") else wins, valid, s, dkinds, dsigns,
-                         fixed, fn)
+                         fixed, fn, d_full)
     if not cw:
         return r
     rc = cl_fn(code, r["p"], r["pdl"], t, mixed["sp"], pv, mv, d, Ts, mixed["ctrl"], op, cw, valid, s.th_max,
@@ -283,7 +283,7 @@ def identify_mixed(code, t, pv, mv, Ts, d, wins, valid, s, dkinds, dsigns, mixed
 
 
 def identify_windows_all(t, pv, mv, Ts, d, wins, valid, s, dkinds, dsigns, fn=core.fit_windows, progress=None,
-                         mixed=None):
+                         mixed=None, d_full=None):
     """
     Identifikace všech zvolených modelů z úseků (mixed = úseky MV se smyčkou v AUTO, viz identify_mixed).
     Vrací (výsledky {kód: výsledek}, chyby [(kód, text)]).
@@ -294,9 +294,9 @@ def identify_windows_all(t, pv, mv, Ts, d, wins, valid, s, dkinds, dsigns, fn=co
             progress(i, c)
         try:
             if mixed and mixed.get("closed"):
-                res[c] = identify_mixed(c, t, pv, mv, Ts, d, wins, valid, s, dkinds, dsigns, mixed, fn=fn)
+                res[c] = identify_mixed(c, t, pv, mv, Ts, d, wins, valid, s, dkinds, dsigns, mixed, fn=fn, d_full=d_full)
             else:
-                res[c] = identify_windows(c, t, pv, mv, Ts, d, wins, valid, s, dkinds, dsigns, fn=fn)
+                res[c] = identify_windows(c, t, pv, mv, Ts, d, wins, valid, s, dkinds, dsigns, fn=fn, d_full=d_full)
         except Exception as ex:
             errs.append((c, str(ex)))
     return res, errs

@@ -37,6 +37,14 @@ def indices(t, W, c_d, step):
     return idx, (float(t[min(a for a, _ in idx)]), float(t[min(len(t), max(b for _, b in idx)) - 1]))
 
 
+def span(W, c_d, step, end):
+    """Rozpětí všech úseků delších než step (od, do) [s] oříznuté na záznam, nebo None."""
+    ws_ = [w for x in inputs(c_d) for w in W.get(x, []) if w[1] - w[0] > step]
+    if not ws_:
+        return None
+    return max(0.0, min(w[0] for w in ws_)), min(float(end), max(w[1] for w in ws_))
+
+
 # ---- ručně (MAN) / AUTO u úseků MV (kombinovaná identifikace)
 def mode_key(w):
     """Klíč úseku pro uloženou volbu režimu (zaokrouhlené meze v s)."""
@@ -110,44 +118,52 @@ def full_horizon(T_end, code, p):
     return float(min(max(8 * dyn_scale(code, p), 300.0), max(float(T_end) / 3, 300.0)))
 
 
-def model_curves(code, p, pdl, stic, t, pv, mv, dists, Ts, valid=None, win_idx=None, seg=None,
-                 pw=core.predict_windows, pr=core.predict):
+def on_axis(t_new, t, y, Ts):
+    """Průběh y(t) v časech t_new: shodné časy beze změny, jinak interpolace; NaN mimo t a v mezeře mezi úseky."""
+    k = np.clip(np.searchsorted(t, t_new), 0, len(t) - 1)
+    if np.array_equal(t[k], t_new):
+        return y[k]
+    out = np.interp(t_new, t, y, left=np.nan, right=np.nan)
+    lo = np.clip(np.searchsorted(t, t_new, side="right") - 1, 0, len(t) - 1)
+    hi = np.clip(lo + 1, 0, len(t) - 1)
+    out[(t[hi] - t[lo] > 1.5 * Ts) & (t_new > t[lo])] = np.nan
+    return out
+
+
+def model_curves(code, p, pdl, stic, rec, valid=None, win=None, seg=None, pw=core.predict_windows, pr=core.predict):
     """
-    Průběhy modelu v % PV na celém záznamu (NaN mimo úseky): „all“ (MV + poruchy), „mv“ (jen MV), „dv“ (jen poruchy)
+    Průběhy modelu v % PV jako {název: (časy, hodnoty)}: „all“ (MV + poruchy), „mv“ (jen MV), „dv“ (jen poruchy)
     v úsecích, „full_*“ přes celý záznam (model navazuje na naměřenou PV každých full_h – posun, u integračních
     i drift – jinak by integrační proces s neznámou rovnovážnou MV během dlouhého záznamu ujel).
-    win_idx = úseky podle vstupů; jinak seg = (maska úseku, ts, pv, mv, poruchy úseku, průběh modelu na úseku).
+    rec = celý záznam (t, pv, mv, krok, poruchy) a jeho platné vzorky; win = úseky podle vstupů (t, pv, mv, krok, poruchy,
+    indexy, platné vzorky); jinak seg = (t, pv, mv, krok, poruchy, průběh modelu na úseku). Každá část má svou časovou
+    osu: úseky dlouhého záznamu jsou v kroku dat, celý záznam zhuštěný. Vrací (průběhy, full_h).
     """
     p0 = [0.0] + list(p[1:])
     pdl0 = [[0.0] + list(d[1:]) for d in pdl]
     out = {}
-    if win_idx is not None:
-        out["all"] = pw(code, p, pdl, t, pv, mv, Ts, dists, win_idx, valid)[0]
-        if dists:
-            out["mv"] = pw(code, p, pdl0, t, pv, mv, Ts, dists, win_idx, valid)[0]
-            out["dv"] = pw(code, p0, pdl, t, pv, mv, Ts, dists, win_idx, valid)[0]
+    if win is not None:
+        out["all"] = (win[0], pw(code, p, pdl, *win)[0])
+        if win[4]:
+            out["mv"] = (win[0], pw(code, p, pdl0, *win)[0])
+            out["dv"] = (win[0], pw(code, p0, pdl, *win)[0])
     else:
-        mask, ts_s, pv_s, mv_s, d_s, y_s = seg
-
-        def on_seg(y):
-            yy = np.full(len(t), np.nan)
-            yy[mask] = y
-            return yy
-        out["all"] = on_seg(y_s)
-        if dists:
-            out["mv"] = on_seg(pr(code, p, pdl0, ts_s, pv_s, mv_s, d_s, Ts, stic)[0])
-            out["dv"] = on_seg(pr(code, p0, pdl, ts_s, pv_s, mv_s, d_s, Ts, stic)[0])
+        t_s, pv_s, mv_s, Ts_s, d_s, y_s = seg
+        out["all"] = (t_s, y_s)
+        if d_s:
+            out["mv"] = (t_s, pr(code, p, pdl0, t_s - t_s[0], pv_s, mv_s, d_s, Ts_s, stic)[0])
+            out["dv"] = (t_s, pr(code, p0, pdl, t_s - t_s[0], pv_s, mv_s, d_s, Ts_s, stic)[0])
+    t, pv, mv, Ts, dists = rec
     H = full_horizon(t[-1], code, p)
     n_h = max(int(round(H / Ts)), 10)
     tiles = [(i, min(i + n_h, len(t))) for i in range(0, len(t), n_h)]
 
     def tiled(p_, pdl_):
-        return pw(code, p_, pdl_, t, pv, mv, Ts, dists, tiles, valid)[0]
+        return t, pw(code, p_, pdl_, t, pv, mv, Ts, dists, tiles, valid)[0]
     out["full_all"] = tiled(p, pdl)
     if dists:
         out["full_mv"], out["full_dv"] = tiled(p, pdl0), tiled(p0, pdl)
-    out["full_h"] = H
-    return out
+    return out, H
 
 
 # ---- kontrolní odhady po úsecích
@@ -164,29 +180,29 @@ def structs(code, r):
     return tuple(dist_struct(MODELS[code]["integ"], d) for d in r["pdl"])
 
 
-def _gain_per_window(code, r, t, pv, mv, Ts, dists, wins, valid, dsigns, free, pick, fw):
+def _gain_per_window(code, r, t, pv, mv, Ts, dists, wins, valid, dsigns, free, pick, fw, d_full=None):
     out = []
     fixed = fixed_all(r, (free,))
     for a, b in wins:
         i0, i1 = int(np.searchsorted(t, a)), int(np.searchsorted(t, b, side="right"))
         try:
             q = fw(code, t, pv, mv, Ts, dists, ((i0, i1),), valid, None, fixed, 0, tuple(dsigns), None, 4,
-                   structs(code, r))
+                   structs(code, r), d_full)
             out.append((float(a), float(b), float(pick(q)), float(q["fit"])))
         except Exception:
             out.append((float(a), float(b), None, None))
     return out
 
 
-def window_checks(code, r, t, pv, mv, Ts, dists, wins_s, valid, dsigns, c_d, fw=core.fit_windows):
+def window_checks(code, r, t, pv, mv, Ts, dists, wins_s, valid, dsigns, c_d, fw=core.fit_windows, d_full=None):
     """
     Kontrolní odhady (při identifikaci a dofitování): zesílení MV a každé poruchy zvlášť v každém jejich úseku
     (ostatní parametry pevné) – dict(mv=[(od, do, K, FIT)], win={j: [(od, do, Kd, FIT)]}).
     """
     return dict(mv=_gain_per_window(code, r, t, pv, mv, Ts, dists, wins_s.get("MV", []), valid, dsigns, "p0",
-                                    lambda q: q["p"][0], fw),
+                                    lambda q: q["p"][0], fw, d_full),
                 win={j: _gain_per_window(code, r, t, pv, mv, Ts, dists, wins_s.get(str(dn), []), valid, dsigns,
-                                         f"d{j}_0", lambda q, j_=j: q["pdl"][j_][0], fw)
+                                         f"d{j}_0", lambda q, j_=j: q["pdl"][j_][0], fw, d_full)
                      for j, dn in enumerate(c_d)})
 
 

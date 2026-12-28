@@ -12889,6 +12889,28 @@
       ],
       "title": "Ts"
      },
+     "Ts_id": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ts Id"
+     },
+     "Ts_src": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ts Src"
+     },
      "columns": {
       "items": {
        "type": "string"
@@ -12946,6 +12968,11 @@
      "n": {
       "default": 0,
       "title": "N",
+      "type": "integer"
+     },
+     "n_src": {
+      "default": 0,
+      "title": "N Src",
       "type": "integer"
      },
      "origin": {

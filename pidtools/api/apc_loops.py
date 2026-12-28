@@ -328,11 +328,10 @@ def _cas_fit_args(ws, body):
     bad = [c for c in (body.ipv, body.imv) if c not in sigs]
     if bad:
         raise HTTPException(422, f"unknown signal: {', '.join(bad)}")
-    raw = on_grid(ws.sig, ws.grid, body.ipv)
-    lo, hi = acas.inner_range(raw, body.ilo, body.ihi)
-    m = ws.sel_mask
-    ts = ws.segment()[0]
-    return ts, (raw[m] - lo) / max(hi - lo, 1e-9) * 100, ws.M(on_grid(ws.sig, ws.grid, body.imv, zoh=True)[m]), ws.grid.Ts
+    lo, hi = acas.inner_range(on_grid(ws.sig, ws.grid, body.ipv), body.ilo, body.ihi)
+    g = ws.seg                                       # úsek identifikace v kroku dat (dlouhý záznam má mřížku zhuštěnou)
+    return (g.t - g.t[0], (on_grid(ws.sig, g, body.ipv) - lo) / max(hi - lo, 1e-9) * 100,
+            ws.M(on_grid(ws.sig, g, body.imv, zoh=True)), g.Ts)
 
 
 # ---- gain scheduling podle PV
@@ -461,7 +460,7 @@ def _gs_tune(ws, inp, pts):
 
 def _gs_spread(ws):
     ts, pv, mv, d = ws.segment()
-    return reco.nl_spread(ws.model[0], ws.model[1], ws.model[2], ts, pv, mv, d, ws.grid.Ts)
+    return reco.nl_spread(ws.model[0], ws.model[1], ws.model[2], ts, pv, mv, d, ws.seg.Ts)
 
 
 def _gs_info(ws, proj):

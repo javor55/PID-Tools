@@ -11,9 +11,6 @@ from .base import WsBase
 class AnalysisMixin(WsBase):
     """Část pracovního prostoru – metody pracují se stavem Workspace (self)."""
 
-    def range_mask(self, a, b):
-        return (self.t >= a) & (self.t <= b)
-
     def diag_theta(self):
         """Dopravní zpoždění pro Harrisův index: z modelu, jinak zadané `diag_theta` (G1), výchozí 5 s; + půl SampleTime."""
         user = self.get("diag_theta")
@@ -22,47 +19,43 @@ class AnalysisMixin(WsBase):
 
     def diag_kpis(self, a, b):
         """KPI úseku (od, do) [s] – rozptyl odchylky, IAE, pohyb MV, obraty, na mezi, Harris, oscilace."""
-        g, m = self.grid, self.range_mask(a, b)
+        g = self.piece(a, b)
         lo, hi = float(self.M(self.get("mvl_lo", self.mv_lo))), float(self.M(self.get("mvl_hi", self.mv_hi)))
-        return dg.kpis(self, self.t[m], self.sp[m], self.pv[m], self.mv[m], g.Ts, lo, hi, self.diag_theta(),
+        return dg.kpis(self, g.t, self.P(g.sp_e), self.P(g.pv_e), self.M(g.mv_e), g.Ts, lo, hi, self.diag_theta(),
                        g.has_sp)
 
     def valve(self, a, b, integ=False):
         """Oscilace a stikce ventilu v úseku (od, do) [s]; integ = integrační proces (PV jako derivace)."""
-        g, m = self.grid, self.range_mask(a, b)
-        return dg.valve(self.sp[m], self.pv[m], self.mv[m], g.Ts, g.has_sp, integ)
+        g = self.piece(a, b)
+        return dg.valve(self.P(g.sp_e), self.P(g.pv_e), self.M(g.mv_e), g.Ts, g.has_sp, integ)
 
-    def position(self):
-        """Signál polohy ventilu na mřížce dat, nebo None (bez sloupce polohy)."""
+    def position(self, g):
+        """Signál polohy ventilu na mřížce g, nebo None (bez sloupce polohy)."""
         if self.c_pos in (None, "", "—"):
             return None
         from ..dataset import on_grid
-        return on_grid(self.sig, self.grid, self.c_pos)
+        return on_grid(self.sig, g, self.c_pos)
 
     def hysteresis(self, a, b):
-        pos = self.position()
-        if pos is None:
-            return None
-        m = self.range_mask(a, b)
-        return dg.hysteresis(self.grid.mv_e[m], pos[m])
+        g = self.piece(a, b)
+        pos = self.position(g)
+        return None if pos is None else dg.hysteresis(g.mv_e, pos)
 
     def phase(self, a, b, integ=False):
         """Fázový graf MV–PV úseku v inženýrských jednotkách: (MV, PV) nebo (MV, dPV/dt) u integračního procesu."""
-        m = self.range_mask(a, b)
-        y = np.gradient(self.pv[m], self.grid.Ts) * self.PR / 100 if integ else self.EP(self.pv[m])
-        return self.EM(self.mv[m]), y
+        g = self.piece(a, b)
+        y = np.gradient(self.P(g.pv_e), g.Ts) * self.PR / 100 if integ else self.EP(self.P(g.pv_e))
+        return self.EM(self.M(g.mv_e)), y
 
     def pos_scatter(self, a, b):
         """MV vs. poloha ventilu v úseku (inženýrské jednotky MV), nebo None bez sloupce polohy."""
-        pos = self.position()
-        if pos is None:
-            return None
-        m = self.range_mask(a, b)
-        return self.grid.mv_e[m], pos[m]
+        g = self.piece(a, b)
+        pos = self.position(g)
+        return None if pos is None else (g.mv_e, pos)
 
     def nonlinearity(self):
         """Místní zesílení po skocích MV v úseku identifikace a jejich rozptyl; (seznam, rozptyl) nebo None."""
         if self.model is None:
             return None
         ts, pv, mv, d = self.segment()
-        return dg.nonlinearity(self.model, ts, pv, mv, d, self.grid.Ts)
+        return dg.nonlinearity(self.model, ts, pv, mv, d, self.seg.Ts)

@@ -88,7 +88,7 @@ export function ModelChart({ ws, grid, curves, raw, windows, model, winMode, uni
     if (!ws?.has_data || !grid || !windows) return null;
     const pvInfo = grid.sigs.find((q) => q.id === "pv");
     if (!pvInfo) return null;
-    const Tend = pvInfo.last, Ts = ws.Ts ?? 1;
+    const Tend = pvInfo.last, Ts = ws.Ts_src ?? 1;
     const sel = model?.results.find((x) => x.code === model.selected);
     const wf = winMode === "inputs" && sel?.method === "win" && curves ? windowFits(windows.wins, sel.window_fits, Ts) : {};
     const ids = ["MV", ...(ws.dists ?? [])];                 // klíče úseků: MV a názvy poruch (jako v API /windows)

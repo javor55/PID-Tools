@@ -34,6 +34,10 @@ class CvState(TypedDict):
     res: dict[str, list[float]]         # {kód modelu: [FIT]}
 
 
+# podklady výpočtů z úseků podle vstupů: t, PV, MV, krok, poruchy, indexy úseků, platné vzorky (DataMixin.win_data)
+WinData = tuple[np.ndarray, np.ndarray, np.ndarray, float, list[np.ndarray], Any, Any]
+
+
 class WsBase(Scaling):
     """Atributy `Workspace` (přiřazují se v `Workspace.__init__`)."""
     settings: dict[str, Any]
@@ -54,6 +58,7 @@ class WsBase(Scaling):
     merged_df: pd.DataFrame | None
     extra: dict[str, Any]
     grid: Grid          # před načtením dat None (viz Workspace.__init__); přístup až po `has_data`
+    _parts: dict[Any, Grid]              # naposledy čtené úseky v kroku dat (DataMixin._part)
     c_pv: str | None
     c_mv: str | None
     c_sp: str
@@ -111,6 +116,18 @@ class WsBase(Scaling):
         def sel_mask(self) -> np.ndarray: ...
         @property
         def valid(self) -> Any: ...
+        @property
+        def seg(self) -> Grid: ...
+        @property
+        def win_grid(self) -> Grid: ...
+        @property
+        def win_min(self) -> float: ...
+        @property
+        def id_step(self) -> float: ...
+        def piece(self, a: float, b: float) -> Grid: ...
+        def win_data(self) -> WinData: ...
+        def valid_in(self, g: Grid) -> Any: ...
+        def mv_modes(self) -> list[str]: ...
         @property
         def model(self) -> Any: ...
         @property

@@ -21,6 +21,9 @@ exportujte ji také.
 **Vzorkování.** Perioda dat aspoň 10× kratší než časová konstanta procesu. Historian s kompresí (deadband) vytváří
 „schody“ – aplikace na to upozorní; pro identifikaci si pokud možno vyžádejte nekomprimovaná data.
 
+**Délka souboru.** Nevadí ani týden dat: počítá se vždy jen zvolený úsek v původním kroku. Úsek nad 200 000 vzorků (2,3 dne po 1 s)
+se počítá s hrubším krokem, aplikace na to upozorní; vyberte pak jen část s testem.
+
 **Formát souboru.** CSV nebo Excel. Podporované uspořádání:
 
 | Uspořádání | Příklad |

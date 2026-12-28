@@ -8343,6 +8343,10 @@ export interface components {
         WorkspaceInfo: {
             /** Ts */
             Ts?: number | null;
+            /** Ts Id */
+            Ts_id?: number | null;
+            /** Ts Src */
+            Ts_src?: number | null;
             /** Columns */
             columns: string[];
             /**
@@ -8370,6 +8374,11 @@ export interface components {
              * @default 0
              */
             n: number;
+            /**
+             * N Src
+             * @default 0
+             */
+            n_src: number;
             /** Origin */
             origin?: string | null;
             /** Pos */

@@ -70,6 +70,8 @@ compared with the measured PV. The dead time is searched on a grid and then refi
   when the record has more than 2 500 of them, and the dead time comes out larger (26 s instead of 10 s from a day at 1 s; 12 s
   from 4 hours). Use a shorter record there. Identification on the Model tab does not have this error: the found models are
   refined on all samples.
+- **Very long segment:** above 200 000 samples the segment is calculated with a coarser step (a week at 1 s = 3 s); the application
+  shows it next to *Identify model*. A shorter segment gives a more accurate dead time.
 - **Coarse sampling:** the dead time is overestimated by about one sample.
 - **Stiction test:** the MV–PV correlation is a hint, not a proof – confirm it with a small-step test of the valve in manual.
 

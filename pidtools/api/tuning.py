@@ -367,7 +367,7 @@ def router(get_proj, jobs):
         code, p, _ = ws.model
         g1: float | None = float(ws.get("set1_gain"))
         g1 = None if tun.is_placeholder(g1, float(ws.get("set1_ti")), float(ws.get("set1_td"))) else g1
-        checks = lm.tuning_checks(code, p, float(s["Kc"]), float(ws.grid.Ts), g1)
+        checks = lm.tuning_checks(code, p, float(s["Kc"]), ws.id_step, g1)
         vals, warns = _view(ws, float(s["Kc"]), float(s["Ti"]), float(s["Td"]))
         base = ws.base_ctrl()
         tc = (body.tc or tun.default_tc(code, p, base["SampleTime"], method, ws.get("ctype"), base["DiffGain"])

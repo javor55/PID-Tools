@@ -89,7 +89,7 @@ def router(get_proj):
         """
         ws = need_data(wid)
         a, b = (a, b) if a is not None and b is not None else ws.rng
-        if (ws.range_mask(a, b)).sum() < 100:
+        if b <= a or len(ws.piece(a, b).t) < 100:
             raise HTTPException(422, "segment too short")
         if integ is None:           # nastavení diag_integ (volba v rozhraní), jinak podle modelu
             integ = ws.get("diag_integ")
@@ -107,7 +107,7 @@ def router(get_proj):
         if ws.model is None:
             raise HTTPException(409, "no model")
         ts, pv, mv, dv = ws.segment()
-        spread = reco.nl_spread(ws.model[0], ws.model[1], ws.model[2], ts, pv, mv, dv, ws.grid.Ts)
+        spread = reco.nl_spread(ws.model[0], ws.model[1], ws.model[2], ts, pv, mv, dv, ws.seg.Ts)
         items = reco.assess(ws.apc_record(), p.others(), spread, any(d.get("use") for d in ws.ff_state))
         return [Recommendation(kind=k, status=st, text=t, other=o) for k, st, t, o in items]
 

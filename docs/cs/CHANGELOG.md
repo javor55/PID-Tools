@@ -5,6 +5,10 @@
 - **Dopravní zpoždění z dlouhých záznamů:** modely ze záznamu nad 2 500 vzorků se dopočítají na všech vzorcích. Dřív vyšlo
   zpoždění větší (z celého dne po 1 s 10,6 s místo 3 s, ze 4 hodin 4 s) a navržený Gain příliš malý. Výsledky takových záznamů
   se změní; nové hodnoty dostanete novou identifikací.
+- **Krátký úsek v dlouhém souboru:** identifikace, ověření, diagnostika i přehled smyček čtou zvolený úsek v původním kroku dat.
+  Dřív se celý soubor zhustil na 30 000 vzorků (týden po 1 s = krok 20 s), takže dvouhodinový test v týdenním souboru dal zpoždění
+  18 s místo 10 s a Gain 0,95 místo 1,57. Nad 200 000 vzorků v úseku se krok zvětší a aplikace na to upozorní. Model z dlouhého
+  souboru identifikujte znovu.
 - **Paralelní tvar regulátoru se záporným zesílením** neztratí integraci (vlastní profily a předvolba *ISA parallel PID*;
   PIDConL a ostatní předvolby Siemens chybu neměly).
 - **Přehled smyček:** jako problém hlásí nízký Harrisův index, ne vysoký – stejné pravidlo a práh jako *Všechny smyčky*.
