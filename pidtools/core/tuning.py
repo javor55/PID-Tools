@@ -1,11 +1,10 @@
 """Návrh ladění: pravidla (SIMC, iSIMC, Lambda, AMIGO, průměrovací) a optimalizace (MIGO, IAE/ISE/ITAE/překmit, scénář)."""
 import numpy as np
-from .util import lfilter
 
 from .models import MODELS
 from .robustness import loop_tf, is_stable, _freq_grid, hf_gain
 from .simulation import pidconl_sim_full
-from .util import padd as _padd, propfac
+from .util import delay_split, lfilter, padd as _padd, propfac, zoh_lags
 
 def _series_to_ideal(Kc, Ti, Td):
     if Td <= 0:
@@ -263,22 +262,23 @@ def optimize_migo(code, p, ctype, Ts_ctrl, diffgain=5.0, Ms_max=1.6, hf_max=None
 
 
 def _proc_poly(code, p, h):
-    """Diskrétní model procesu B(z⁻¹)/A(z⁻¹) – stejná diskretizace jako pidconl_sim (krok h)."""
-    d = max(1, int(round(p[-1] / h)))
-    zd = np.zeros(d + 1)
-    zd[d] = 1.0
+    """Proces jako polynomy v z⁻¹ (B, A): totéž co krok po kroku v `simulation.ProcStep` (ZOH, zpoždění i na zlomek kroku)."""
+    d, f = delay_split(max(p[-1], h) if code == "P0D" else p[-1], h)
+    zd = np.r_[np.zeros(d), 1.0]
     if code == "P0D":
-        return p[0] * zd, np.array([1.0])
-    if code == "P1D":
-        a = np.exp(-h / p[1])
-        return np.convolve(zd, [0.0, p[0] * (1 - a)]), np.array([1.0, -a])
-    if code == "P2D":
-        a1, a2 = np.exp(-h / p[1]), np.exp(-h / p[2])
-        return p[0] * np.convolve(zd, np.convolve([0.0, 1 - a1], [0.0, 1 - a2])), np.convolve([1.0, -a1], [1.0, -a2])
+        return p[0] * np.convolve(zd, [1 - f, f]), np.array([1.0])
+    one, integ = np.array([1.0, -1.0]), h * np.array([0.0, 1 - f, f])
     if code == "I0D":
-        return np.convolve(zd, [0.0, p[0] * h]), np.array([1.0, -1.0])
-    a1 = np.exp(-h / p[1])
-    return p[0] * h * np.convolve(zd, [0.0, 1 - a1]), np.convolve([1.0, -a1], [1.0, -1.0])
+        return p[0] * np.convolve(zd, integ), one
+    Ts = sorted(p[1:-1], reverse=True)
+    c = zoh_lags(Ts, f, h)
+    b1, a1 = np.array([0.0, c[2], c[1]]), np.array([1.0, -c[0]])               # první setrvačnost
+    if code == "P1D":
+        return p[0] * np.convolve(zd, b1), a1
+    if code == "I1D":                                                          # integrál setrvačnosti = integrál vstupu − T · výstup
+        return p[0] * np.convolve(zd, np.convolve(integ, a1) - Ts[0] * np.convolve(b1, one)), np.convolve(one, a1)
+    b2 = np.convolve([0.0, c[4]], b1) + np.convolve([0.0, c[6], c[5]], a1)
+    return p[0] * np.convolve(zd, b2), np.convolve(a1, [1.0, -c[3]])
 
 
 def _ctrl_poly(ctrl, h):

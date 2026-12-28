@@ -227,7 +227,7 @@ def test_gainsched_fit_job_and_values(ws):
     job = c.post(f"{url}/fit").json()
     _done(c, job)
     assert [s.get(f"gs_r{i}") for i in (1, 2, 3)] == [list(r) for r in rg]    # úseky uložené jako v desktopu
-    pts_ref, err = ags.fit_points(s.model[0], rg, g.t, s.pv, s.mv, g.Ts)
+    pts_ref, err = ags.fit_points(s.model[0], [(x.t, s.P(x.pv_e), s.M(x.mv_e), x.Ts) for x in (s.piece(*r) for r in rg)])
     assert err is None
     assert np.allclose(s.get("gs_pts"), pts_ref) and s.get("gs_key") == ags.key(s.model[0], rg, s.norm)
     info = c.get(url).json()

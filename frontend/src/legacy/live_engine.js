@@ -5,32 +5,49 @@
 (function (root) {
   "use strict";
 
+  // ---- přesná odezva na vstup držený po celý krok, zpoždění i na zlomek kroku (stejně jako core/util.py: delay_split, zoh_lags)
+  function delaySplit(theta, h) { var q = Math.max(theta, 0) / h, d = Math.floor(q); return [d, q - d]; }
+  function ramp(y) { return y > 1e-12 ? -Math.expm1(-y) / y : 1; }
+  function zohLags(Ts, f, h) {                              // [a1, s1, n1] nebo [a1, s1, n1, a2, c, s2, n2]
+    var T1 = Math.max(Ts[0], 1e-9), tail = (1 - f) * h, a1 = Math.exp(-h / T1), e1 = Math.exp(-tail / T1);
+    var first = [a1, e1 - a1, 1 - e1];
+    if (Ts.length === 1) return first;
+    var T2 = Math.max(Ts[1], 1e-9), r = 1 / T2 - 1 / T1;
+    var step = function (tau) { return 1 - Math.exp(-tau / T1) * (1 + tau / T1 * ramp(tau * r)); };
+    var n2 = step(tail);
+    return first.concat([Math.exp(-h / T2), a1 * h / T2 * ramp(h * r), step(h) - n2, n2]);
+  }
+
+  /* p = [zesílení, časové konstanty (žádná až dvě), zpoždění]; kód na I… integruje. U P0D je zpoždění aspoň jeden krok. */
   function ProcStep(code, p, h) {
     this.code = code; this.p = p.slice(); this.h = h;
-    var n = Math.max(1, Math.round(p[p.length - 1] / h));
-    this.q = new Array(n).fill(0); this.qi = 0;              // kruhová fronta dopravního zpoždění
-    this.a1 = (code === "P1D" || code === "P2D" || code === "I1D") ? Math.exp(-h / p[1]) : 0;
-    this.a2 = code === "P2D" ? Math.exp(-h / p[2]) : 0;
+    var th = p[p.length - 1], s = delaySplit(code === "P0D" ? Math.max(th, h) : th, h);
+    this.f = s[1];
+    this.q = new Array(s[0] + 1).fill(0); this.qi = 0;       // kruhová fronta u[k−d−1] … u[k−1], qi = nejstarší
+    this.T = p.slice(1, -1).sort(function (a, b) { return b - a; });
+    this.c = this.T.length ? zohLags(this.T, this.f, h) : null;
+    this.integ = code.charAt(0) === "I";
     this.x1 = 0; this.x2 = 0; this.z = 0;
   }
   ProcStep.prototype.output = function () {
-    var c = this.code;
-    if (c === "P0D") return this.p[0] * this.q[this.qi];
-    if (c === "P1D") return this.p[0] * this.x1;
-    if (c === "P2D") return this.p[0] * this.x2;
-    return this.z;
+    if (this.integ) return this.z;
+    if (this.T.length === 0) return this.p[0] * ((1 - this.f) * this.q[(this.qi + 1) % this.q.length] + this.f * this.q[this.qi]);
+    return this.p[0] * (this.T.length > 1 ? this.x2 : this.x1);
   };
   ProcStep.prototype.step = function (u) {
-    var ud = this.q[this.qi];
+    var old = this.q[this.qi];
     this.q[this.qi] = u; this.qi = (this.qi + 1) % this.q.length;
-    var c = this.code;
-    if (c === "P1D" || c === "P2D" || c === "I1D") {
-      var x1n = this.a1 * this.x1 + (1 - this.a1) * ud;
-      if (c === "P2D") this.x2 = this.a2 * this.x2 + (1 - this.a2) * this.x1;
-      this.x1 = x1n;
+    var now = this.q[this.qi], c = this.c, x1 = this.x1, x2 = this.x2;
+    if (c) {
+      this.x1 = c[0] * x1 + c[1] * old + c[2] * now;
+      if (c.length > 3) this.x2 = c[3] * x2 + c[4] * x1 + c[5] * old + c[6] * now;
     }
-    if (c === "I0D") this.z += this.p[0] * ud * this.h;
-    else if (c === "I1D") this.z += this.p[0] * this.x1 * this.h;
+    if (this.integ) {                                        // integrál setrvačnosti = integrál vstupu − T·Δx
+      var dz = this.h * (this.f * old + (1 - this.f) * now);
+      if (c) dz -= this.T[0] * (this.x1 - x1);
+      if (c && c.length > 3) dz -= this.T[1] * (this.x2 - x2);
+      this.z += this.p[0] * dz;
+    }
   };
 
   function deadband(e, db, mode) {
@@ -171,11 +188,12 @@
 
   function DvChannel(spec, h, integProc) {
     var pd = spec.pd;                                    // [K, T, θ, druh, T2]
-    this.K = pd[0]; this.dl = new DelayLine(pd[2], h); this.l1 = new Lag(pd[1], h);
-    this.l2 = new Lag(pd.length > 4 ? pd[4] : 0, h);
-    var kind = pd.length > 3 ? Math.round(pd[3]) : 0;
-    this.integ = kind === 0 ? !!integProc : kind === 2;
-    this.z = 0; this.h = h;
+    var kind = pd.length > 3 ? Math.round(pd[3]) : 0, integ = kind === 0 ? !!integProc : kind === 2;
+    var Ts = [pd[1], pd.length > 4 ? pd[4] : 0].filter(function (T) { return T > 0; });
+    this.K = pd[0];
+    // bez dynamiky působí porucha hned (jen zpoždění), jinak jako proces krok po kroku
+    this.dl = !integ && !Ts.length ? new DelayLine(pd[2], h) : null;
+    this.pr = this.dl ? null : new ProcStep((integ ? "I" : "P") + Ts.length + "D", [pd[0]].concat(Ts, [pd[2]]), h);
     var ff = spec.ff || {};                              // {g, lead, lag, delay}
     this.g = ff.g || 0;
     if (this.g !== 0) {
@@ -185,9 +203,9 @@
   }
   DvChannel.prototype.setFF = function (on) { this.ffOn = !!on; };
   DvChannel.prototype.step = function (d) {              // vrací [příspěvek k PV, příspěvek k FF]
-    var y = this.K * this.l2.push(this.l1.push(this.dl.push(d)));
-    if (this.integ) { this.z += y * this.h; y = this.z; }
-    var f = 0;
+    var y = 0, f = 0;
+    if (this.dl) y = this.K * this.dl.push(d);
+    else { y = this.pr.output(); this.pr.step(d); }
     if (this.g !== 0 && this.ffOn) {
       var x = this.fdl.push(d);
       if (this.fl) x = this.fr * x + (1 - this.fr) * this.fl.push(x);

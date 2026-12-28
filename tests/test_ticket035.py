@@ -48,15 +48,12 @@ def test_memo_is_bit_identical(code, p):
 
 
 def test_simulation_matches_definition():
-    """Přepsaná simulace dá přesně totéž co přímý zápis přenosů."""
-    from pidtools.core.util import lag
+    """Přepsaná simulace dá totéž co přesné řešení (od TICKET-032 se vstupem drženým mezi vzorky)."""
+    from test_ticket032 import exact
     t, du, h = np.arange(300) * 1.5, np.r_[np.zeros(20), np.ones(280)] * 3.0, 1.5
-    ud = np.interp(t - 7.0, t, du, left=0.0)
-    want = {"P0D": 1.3 * ud, "P1D": 1.3 * lag(ud, 40.0, h), "P2D": 1.3 * lag(lag(ud, 40.0, h), 9.0, h),
-            "I0D": 1.3 * np.cumsum(ud) * h, "I1D": 1.3 * np.cumsum(lag(ud, 40.0, h)) * h}
-    par = {"P0D": [], "P1D": [40.0], "P2D": [40.0, 9.0], "I0D": [], "I1D": [40.0]}
-    for c, y in want.items():
-        assert np.array_equal(core.simulate(c, [1.3, *par[c], 7.0], t, du, h), y)
+    for c, Ts in {"P0D": [], "P1D": [40.0], "P2D": [40.0, 9.0], "I0D": [], "I1D": [40.0]}.items():
+        p = [1.3, *Ts, 6.0]
+        assert np.allclose(core.simulate(c, p, t, du, h), exact(c, p, du, h), atol=1e-9)
     with pytest.raises(ValueError):
         core.simulate("X", [1.0, 0.0], t, du, h)
 

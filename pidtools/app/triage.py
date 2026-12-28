@@ -97,6 +97,8 @@ def _tune(m, thr, ctx):
     out = []
     if m["osc"]:
         out.append(ev("period", m["period"], None, "tri_ev_osc"))
+        if m["stic"] == "unclear":
+            out.append(ev("stic", None, None, "tri_ev_stic_open"))
     if m["harris"] is not None and m["harris"] < thr["harris_min"]:
         out.append(ev("harris", m["harris"], thr["harris_min"], "tri_ev_harris"))
     return out or None
@@ -118,11 +120,11 @@ RULES = [
     Rule("cascade", "tri_v_cascade", 2, {"slave_harris": Thr(0.5, 0.05, 1, "", "tri_t_slave_harris")}, _cascade,
          "Cascade master is poor because of the slave – tune the slave first."),
     Rule("valve", "tri_v_valve", 3, {"hyst_pct": Thr(2, 0.1, 20, "%", "tri_t_hyst")}, _valve,
-         "Valve stiction or hysteresis – tuning will not help."),
+         "Possible valve stiction or hysteresis – check the valve before tuning."),
     Rule("nonlinear", "tri_v_nonlinear", 2, {"nonlin_ratio": Thr(3, 1.2, 20, "×", "tri_t_nonlin")}, _nonlinear,
          "Process gain changes strongly with the operating point."),
     Rule("tune", "tri_v_tune", 2, {"harris_min": Thr(0.5, 0.05, 1, "", "tri_t_harris")}, _tune,
-         "Oscillation or below-achievable performance with a healthy valve – tune."),
+         "Oscillation or below-achievable performance without signs of a valve problem – tune."),
     Rule("ok", "tri_v_ok", 0, {}, _ok, "No finding."),
 ]
 BY_ID = {r.id: r for r in RULES}

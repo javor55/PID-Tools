@@ -25,7 +25,7 @@ from .simulation import (ProcStep, PIDConL, Valve, valve_char_fn, pidconl_sim_fu
 from .tuning import (integ_gain, default_tc, tune, ff_gain, d_advice, optimize_migo, closed_loop_steps,
                      overshoot_ratio, settling_time, optimize_time, optimize_scenario, scenario_search, scenario_best,
                      outer_with_inner)
-from .diagnostics import (oscillation, stiction_ccf, valve_hysteresis, harris_index, loop_kpis, detect_steps,
+from .diagnostics import (oscillation, stiction_ccf, valve_hysteresis, waveform, harris_index, loop_kpis, detect_steps,
                           data_quality, find_segments, local_gains, step_plan)
 from .windows import merge_windows, fit_windows, predict_windows, window_fits, cross_validate
 from .gainsched import gs_table, gs_er_table, gs_interp, gs_issues, SchedPlant, gs_sim, settled, best_conzone

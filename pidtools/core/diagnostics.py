@@ -51,6 +51,54 @@ def stiction_ccf(mv, pv, h, integ, period=None):
     return dict(ratio=ratio, lags=lags * h, ccf=ccf)
 
 
+def _box(x, w):
+    """Klouzavý průměr šířky w (lichá), kraje z kratšího okna."""
+    c = np.r_[0.0, np.cumsum(x)]
+    i, r = np.arange(len(x)), w // 2
+    a, b = np.maximum(i - r, 0), np.minimum(i + r + 1, len(x))
+    return (c[b] - c[a]) / (b - a)
+
+
+def waveform(x, period, h, n_harm=7, n_grp=10):
+    """
+    Tvar kmitání: (podíl vyšších harmonických 2 … n_harm vůči základní, jeho nejistota); čistý sinus 0, trojúhelník 0,12,
+    obdélník 0,41. Harmonické se počítají ve skupinách cyklů mezi průchody nulou a nejistota (jackknife) z rozdílů mezi
+    skupinami: šum a nepravidelné kmitání se v cyklech neopakují stejně, skoky ventilu ano. None = nelze posoudit
+    (méně než 24 vzorků na periodu nebo 4 cykly).
+    """
+    x, per = np.asarray(x, float), period / h
+    n = len(x)
+    if not np.isfinite(per) or per < 24 or n < 4 * per:
+        return None
+    t = np.arange(n)
+    x = x - np.polyval(np.polyfit(t, x, 1), t)
+    w = 2 * int(per / 16) + 1
+    s = _box(_box(x, w), w)
+    up = np.where((s[:-1] <= 0) & (s[1:] > 0))[0]
+    z = []
+    for q in up + s[up] / (s[up] - s[up + 1]):
+        if not z or q - z[-1] > 0.5 * per:                         # bližší průchod = šum
+            z.append(float(q))
+    nc = len(z) - 1
+    if nc < 4:
+        return None
+    m = (t >= z[0]) & (t < z[-1])
+    ph, y = np.interp(t[m], z, np.arange(nc + 1)), x[m]            # fáze v cyklech
+    G = min(n_grp, nc)
+    g = np.minimum((ph / nc * G).astype(int), G - 1)
+    C = np.empty((G, n_harm), complex)
+    for i in range(G):
+        a = 2 * np.pi * np.outer(ph[g == i], np.arange(1, n_harm + 1))
+        c = np.linalg.lstsq(np.column_stack([np.ones(len(a)), np.cos(a), np.sin(a)]), y[g == i], rcond=None)[0]
+        C[i] = c[1:n_harm + 1] - 1j * c[n_harm + 1:]
+
+    def share(M):
+        a = np.abs(M.mean(0))
+        return float(np.linalg.norm(a[1:]) / max(a[0], 1e-12))
+    J = np.array([share(np.delete(C, i, 0)) for i in range(G)])
+    return max(0.0, G * share(C) - (G - 1) * float(J.mean())), float(np.sqrt((G - 1) / G * np.sum((J - J.mean()) ** 2)))
+
+
 def valve_hysteresis(mv, pos, nbins=20):
     """Odhad hystereze/vůle ventilu z MV a měřené polohy: rozdíl MV při otevírání a zavírání pro stejnou polohu."""
     mv, pos = np.asarray(mv, float), np.asarray(pos, float)

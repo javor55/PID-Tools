@@ -518,9 +518,14 @@ def _gs_frame(ws, sim):
                        "gain_sched": os_["Gain"]})
 
 
-def _fit_points(code, ranges, t, pv, mv, Ts):
+def _gs_parts(ws, ranges):
+    """Data úseků bodů [(t, PV %, MV %, krok)] v kroku dat (mřížka celého dlouhého záznamu je zhuštěná)."""
+    return [(g.t, ws.P(g.pv_e), ws.M(g.mv_e), float(g.Ts)) for g in (ws.piece(a, b) for a, b in ranges)]
+
+
+def _fit_points(code, parts):
     """Identifikace modelu v úsecích bodů (v procesu úlohy); chyba úseku = chyba úlohy."""
-    pts, err = ags.fit_points(code, ranges, t, pv, mv, Ts)
+    pts, err = ags.fit_points(code, parts)
     if err:
         raise ValueError(err)
     return pts
@@ -925,14 +930,13 @@ def _routes_gs(r, d):
         _gs_need(ws)
         rg, _ = _gs_ranges(ws, _gs_n(ws))
         ws.set(**{f"gs_r{i + 1}": [float(a), float(b)] for i, (a, b) in enumerate(rg)})
-        code, g = ws.model[0], ws.grid
+        code = ws.model[0]
         key = ags.key(code, rg, ws.norm)
 
         def done(pts):
             if d.stored(wid, ws):
                 ws.set(gs_pts=pts, gs_key=key)
-        jid = d.jobs.submit(_fit_points, code, rg, np.asarray(g.t), np.asarray(ws.pv), np.asarray(ws.mv), float(g.Ts),
-                          timeout=900, on_done=done)
+        jid = d.jobs.submit(_fit_points, code, _gs_parts(ws, rg), timeout=900, on_done=done)
         return job_info(d.jobs, jid)
 
     @r.get("/apc/gainsched/segments/curves", response_class=Response,

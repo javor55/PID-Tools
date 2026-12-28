@@ -9,6 +9,16 @@
   the original data step. Before, the whole file was thinned to 30 000 samples (a week at 1 s = a step of 20 s), so a two-hour
   test inside a week file gave a dead time of 18 s instead of 10 s and a Gain of 0.95 instead of 1.57. Above 200 000 samples in
   the segment the step grows and the application says so. Identify models from long files again.
+- **Dead time no longer one sample too long:** identification, the loop simulation, tuning and the live simulation now use the same
+  exact calculation (MV is held between samples, the dead time may be a fraction of a sample). On ideal data the dead time was 1 to
+  1.5 samples too long; now it is exact, and identification in MAN and AUTO gives the same value. With coarse sampling the proposed
+  Gain grows (bundled feedforward example: dead time 1 s instead of 2 s, SIMC Gain −7.1 instead of −4.3). Saved models keep
+  their old dead time; identify them again to get the new one.
+- **Cascade and gain scheduling:** the inner loop model and the operating points have the right dead time also from long records (10 s
+  instead of 26 s from one day at 1 s).
+- **Stiction test** gives a conclusion only when the MV–PV correlation and the shape of the oscillation agree. In simulations it no
+  longer blames the valve for a sinusoidal disturbance or tight tuning, nor clears a sticking valve; the price is “no conclusion” for
+  most loops with stiction. The text asks for a check of the valve.
 - **Parallel controller form with a negative gain** keeps its integral action (custom profiles and the *ISA parallel PID*
   preset; PIDConL and the other Siemens presets were not affected).
 - **Loop overview:** a low Harris index is now reported as a problem, not a high one – the same rule and threshold as in

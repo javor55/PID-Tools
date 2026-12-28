@@ -14,12 +14,13 @@ def _ctrl(code, **kw):
     return dict(Gain=g, TI=60.0, TD=4.0, DiffGain=5, SampleTime=1.0, MV_Lo=-1e9, MV_Hi=1e9, **kw)
 
 
-@pytest.mark.parametrize("code", ["P1D", "P2D", "I0D", "I1D"])
+@pytest.mark.parametrize("code", ["P0D", "P1D", "P2D", "I0D", "I1D"])
 @pytest.mark.parametrize("pvf", [0.0, 6.0])
-def test_linear_loop_equals_simulation(code, pvf):
-    """Lineární odezvy (použité v optimalizaci) = kroková simulace PIDConL."""
-    p, n = CASES[code], 600
-    ctrl = _ctrl(code, PVFilt=pvf, DiffFbk=True)
+@pytest.mark.parametrize("dth", [0.0, 0.37])
+def test_linear_loop_equals_simulation(code, pvf, dth):
+    """Lineární odezvy (použité v optimalizaci) = kroková simulace PIDConL (i se zpožděním na zlomek kroku)."""
+    p, n = [*CASES[code][:-1], CASES[code][-1] + dth], 600
+    ctrl = dict(_ctrl(code, PVFilt=pvf, DiffFbk=True), **({"TD": 0.0} if code == "P0D" else {}))
     e_sp, e_d, u_sp, u_d = core.closed_loop_steps(code, p, ctrl, 1.0, n, with_u=True)
     sp = np.ones(n + 1)
     sp[0] = 0

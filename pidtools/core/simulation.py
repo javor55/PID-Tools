@@ -9,6 +9,7 @@ import numpy as np
 
 from .controller import Controller, preset_profile
 from .models import MODELS, simulate_dist
+from .util import delay_split, zoh_lags
 from .util import lag as _lag
 
 __all__ = ["ProcStep", "PIDConL", "Valve", "valve_char_fn", "pidconl_sim_full", "pidconl_sim", "cascade_sim",
@@ -17,20 +18,25 @@ __all__ = ["ProcStep", "PIDConL", "Valve", "valve_char_fn", "pidconl_sim_full", 
 
 # ================================================================ stavební bloky
 class ProcStep:
-    """Proces krok po kroku (přesná diskretizace členů 1. řádu, dopravní zpoždění jako fronta vzorků)."""
+    """
+    Proces krok po kroku: přesná odezva na vstup držený po celý krok (ZOH) se zpožděním i na zlomek kroku – stejná jako
+    `models.simulate`, takže identifikace v otevřené i uzavřené smyčce hledá totéž (TICKET-032).
+    U P0D je zpoždění aspoň jeden krok (jinak by PV závisela na MV téhož okamžiku).
+    """
 
     def __init__(self, code, p, h):
         self.code, self.p, self.h = code, [float(x) for x in p], h         # obyčejná čísla: krok je rychlejší než s numpy
-        self.q = [0.0] * max(1, int(round(p[-1] / h)))
-        self.a1 = float(np.exp(-h / p[1])) if code in ("P1D", "P2D", "I1D") else 0.0
-        self.a2 = float(np.exp(-h / p[2])) if code == "P2D" else 0.0
+        d, self.f = delay_split(max(self.p[-1], h) if code == "P0D" else self.p[-1], h)
+        self.q = [0.0] * (d + 1)                                           # u[k−d−1] … u[k−1]
+        self.T = sorted(self.p[1:-1], reverse=True)                        # časové konstanty (žádná, jedna, dvě)
+        self.c = zoh_lags(self.T, self.f, h) if self.T else ()
         self.x1 = self.x2 = self.z = 0.0
 
     def output(self):
         """Odchylka PV od pracovního bodu [%]."""
         c = self.code
         if c == "P0D":
-            return self.p[0] * self.q[0]
+            return self.p[0] * ((1 - self.f) * self.q[1] + self.f * self.q[0])
         if c == "P1D":
             return self.p[0] * self.x1
         if c == "P2D":
@@ -39,18 +45,19 @@ class ProcStep:
 
     def step(self, u):
         """Jeden krok s odchylkou vstupu u [%]."""
-        self.q.append(u)
-        ud = self.q.pop(0)
-        c = self.code
-        if c in ("P1D", "P2D", "I1D"):
-            x1n = self.a1 * self.x1 + (1 - self.a1) * ud
-            if c == "P2D":
-                self.x2 = self.a2 * self.x2 + (1 - self.a2) * self.x1
-            self.x1 = x1n
-        if c == "I0D":
-            self.z += self.p[0] * ud * self.h
-        elif c == "I1D":
-            self.z += self.p[0] * self.x1 * self.h
+        q = self.q
+        q.append(u)
+        old, new = q.pop(0), q[0]
+        c, x1 = self.c, self.x1
+        if c:
+            self.x1 = c[0] * x1 + c[1] * old + c[2] * new
+            if self.code == "P2D":
+                self.x2 = c[3] * self.x2 + c[4] * x1 + c[5] * old + c[6] * new
+        if self.code in ("I0D", "I1D"):
+            dz = self.h * (self.f * old + (1 - self.f) * new)
+            if c:                                                          # integrál setrvačnosti = integrál vstupu − T·Δx1
+                dz -= self.T[0] * (self.x1 - x1)
+            self.z += self.p[0] * dz
 
 
 class PIDConL(Controller):

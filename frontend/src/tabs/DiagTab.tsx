@@ -143,7 +143,7 @@ function Valve({ d }: { d: Diagnostics }) {
   const [view, setView] = useState<"ccf" | "phase" | "pos">("ccf");
   const uPv = String(st.u_pv || "PV"), uMv = String(st.u_mv || "MV");
   const v = d.valve as { osc: { osc: boolean; period: number | null; amp: number | null; r: number | null };
-    stic: { ratio: number | null; lags: number[]; ccf: (number | null)[] }; verdict: string | null };
+    stic: { ratio: number | null; lags: number[]; ccf: (number | null)[] }; shape: number | null; verdict: string | null };
   const hyst = d.hysteresis;
   const cur = view === "pos" && !d.position ? "ccf" : view;
   const mvLab = `MV${st.u_mv ? ` [${String(st.u_mv)}]` : ""}`;
@@ -158,7 +158,7 @@ function Valve({ d }: { d: Diagnostics }) {
       {v.verdict && <div className={`vrow ${v.verdict === "likely" ? "err" : ""}`} data-testid="diag-stic">
         <span className={`vtag ${v.verdict === "likely" ? "err" : v.verdict === "unlikely" ? "ok" : "info"}`}>
           {v.verdict === "unlikely" ? "✓" : v.verdict === "likely" ? "!" : "i"} {T("ui_diag_tag_stic")}</span>
-        <span>{T("stic_" + v.verdict, { r: f(v.stic.ratio, 2) })}</span></div>}
+        <span>{T(v.shape === null ? "stic_noshape" : "stic_" + v.verdict, { r: f(v.stic.ratio, 2), d: f(v.shape === null ? null : 100 * v.shape, 1) })}</span></div>}
       {ws?.pos
         ? <div className="vrow" data-testid="diag-hyst"><span className="vtag info">i {T("ui_diag_tag_hyst")}</span>
           <span>{T("hyst")}: <b className="mono">{hyst === null || hyst === undefined ? "—" : `${g(Math.abs(hyst), 3)} ${uMv}`}</b></span></div>

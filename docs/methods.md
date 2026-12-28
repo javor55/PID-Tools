@@ -72,8 +72,10 @@ compared with the measured PV. The dead time is searched on a grid and then refi
   refined on all samples.
 - **Very long segment:** above 200 000 samples the segment is calculated with a coarser step (a week at 1 s = 3 s); the application
   shows it next to *Identify model*. A shorter segment gives a more accurate dead time.
-- **Coarse sampling:** the dead time is overestimated by about one sample.
-- **Stiction test:** the MV–PV correlation is a hint, not a proof – confirm it with a small-step test of the valve in manual.
+- **Coarse sampling:** pure dead time without a lag (P0D) can only be told to a whole sample; the other models resolve a fraction of it.
+- **Stiction test:** a hint, not a proof – confirm it with a small-step test of the valve in manual. A conclusion is given only when the
+  correlation and the shape of the oscillation agree, so about four out of five loops with stiction end with “no conclusion”. An
+  external disturbance that changes in steps cannot be told from a sticking valve.
 
 ---
 
@@ -209,7 +211,7 @@ elements of the block, plus:
 | **Loop performance** | σ and IAE of the error, MV travel and reversals, time at a limit | compare before / after retuning |
 | **Harris index** | minimum variance from an AR model of the error and the dead time | close to 1 = at the limit, small = room for improvement |
 | **Oscillation** | autocorrelation (Thornhill) – period and regularity r | r > 1 = regular oscillation |
-| **Stiction** | MV–PV cross-correlation (Horch), phase plot | odd correlation (ρ(0) ≈ 0) indicates stiction; even rather tuning or an external disturbance |
+| **Stiction** | MV–PV cross-correlation (Horch) and the shape of the oscillation (share of harmonics 2–7), phase plot | odd correlation (ratio below 0.35) and a non-sinusoidal shape (above 6 %): check the valve; even correlation (above 0.7) and a sine (below 5 %): rather tuning or an external disturbance; otherwise no conclusion |
 | **Valve hysteresis** | MV vs. position feedback | size of backlash / stiction in MV units |
 | **Nonlinearity** | local gain for each MV step vs. the global model | ratio > 1.5 = one parameter set does not fit everywhere |
 

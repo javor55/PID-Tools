@@ -5,8 +5,9 @@ Pracovní bod = [x (PV %), u (MV %), fit, parametry modelu …].
 import numpy as np
 
 from ... import core
-from ...core import default_tc, detect_steps, find_segments, gs_er_table, gs_table, norm_factors, predict, tune
+from ...core import default_tc, detect_steps, find_segments, gs_er_table, gs_table, norm_factors, tune
 from ...i18n import T
+from ..model import fit_section
 
 
 def blocks(t, mv, Ts, settle):
@@ -72,21 +73,17 @@ def rescale(old_key, new_key, pts):
             for q in pts or []]
 
 
-def fit_points(code, ranges, t, pv, mv, Ts, fit_model=core.fit_model):
-    """Identifikace modelu v každém úseku → (body, None), nebo (None, chybová hláška)."""
+def fit_points(code, parts):
+    """Identifikace modelu v každém úseku [(t, PV, MV, krok)] (v kroku dat) → (body, None), nebo (None, chybová hláška)."""
     pts = []
-    for i, (a, b) in enumerate(ranges):
-        m = (t >= a) & (t <= b)
-        tt, pv_, mv_ = t[m] - t[m][0], pv[m], mv[m]
-        if m.sum() < 20 or np.nanmax(mv_) - np.nanmin(mv_) < 0.2:
+    for i, (t, pv_, mv_, Ts) in enumerate(parts):
+        if len(t) < 20 or np.nanmax(mv_) - np.nanmin(mv_) < 0.2:
             return None, T("gs_err_steps", i=i + 1)
-        k = int(np.ceil(len(tt) / 2500))
         try:
-            r = fit_model(code, tt[::k], pv_[::k], mv_[::k], Ts * k)
-            fit = float(predict(code, r["p"], [], tt, pv_, mv_, [], Ts)[1])
+            r = fit_section(code, t - t[0], pv_, mv_, Ts)
         except Exception as ex:
             return None, f"{T('gs_point', i=i + 1)}: {T(str(ex))}"
-        pts.append([float(np.nanmean(pv_)), float(np.nanmean(mv_)), fit] + [float(x) for x in r["p"]])
+        pts.append([float(np.nanmean(pv_)), float(np.nanmean(mv_)), float(r["fit"])] + [float(x) for x in r["p"]])
     return pts, None
 
 

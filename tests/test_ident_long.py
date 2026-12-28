@@ -52,7 +52,8 @@ def test_disturbance_delay_and_comparable_table():
     pd = [0.8, 90.0, 25.0, 1, 0.0]
     t, y, u, d = record("P1D", [1.2, 40.0, 10.0], 43200, [pd])
     r = identify_all(t, y, u, H, d, IdSettings(chosen=("P1D",)), d_full=d, dkinds=["auto"])[0]["P1D"]
-    assert abs(r["p"][-1] - 10.0) <= 1.5 and abs(r["pdl"][0][2] - 25.0) <= 1.5
+    # „auto“ může se stejnou shodou vybrat 2. řád s malou druhou konstantou: zpoždění je pak θd + Tp2
+    assert abs(r["p"][-1] - 10.0) <= 1.5 and abs(r["pdl"][0][2] + r["pdl"][0][4] - 25.0) <= 1.5
     rows = {c[0]: c for c in r["dv_cmp"][0]}
     assert rows[r["dstruct"][0]][1] == pytest.approx(r["fit"], abs=1e-9)
     assert abs(rows["P1D"][1] - rows["P2D"][1]) < 0.05 and rows["P0D"][1] < rows["P1D"][1]
