@@ -59,6 +59,9 @@ export interface DiagWin { key: string; a: [number, number]; b: [number, number]
 /** Výsledek přehledu smyček (`POST /audit/analyse`) pro pracovní prostor – zůstane při přepnutí záložky. */
 export interface AuditState { wid: string; res: components["schemas"]["Audit"] }
 
+/** Úloha, na kterou se čeká: k údajům serveru prostor a cesta, kterou se spustila, popis pro uživatele a začátek čekání. */
+export type UiJob = JobInfo & { wid: string | null; kind: string; label: string; t0: number };
+
 interface UiState {
   lang: string;                                  // kód jazyka z /i18n (výchozí angličtina)
   theme: Theme;
@@ -69,7 +72,7 @@ interface UiState {
   wid: string | null;
   /** Výška grafů z nastavení aplikace (výchozí výška LineChart). */
   chartH: number;
-  jobs: Record<string, JobInfo>;
+  jobs: Record<string, UiJob>;
   diag: DiagWin | null;
   setDiag: (d: DiagWin) => void;
   audit: AuditState | null;
@@ -81,7 +84,7 @@ interface UiState {
   setModelSub: (s: ModelSub) => void;
   setApcTech: (t: string) => void;
   setWid: (w: string | null) => void;
-  putJob: (j: JobInfo) => void;
+  putJob: (j: UiJob) => void;
   /** Příkaz kartám panelu „Rozbalit vše / Sbalit vše“ (n roste s každým kliknutím). */
   sideCmd: { n: number; open: boolean };
   sideAll: (open: boolean) => void;

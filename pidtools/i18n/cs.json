@@ -390,7 +390,6 @@
  "h_gs_n": "Blok GainSched má tři body. Při dvou bodech se prostřední doplní interpolací.",
  "h_gs_auto": "Najde shluky skoků v datech a vybere ty na nejnižší, prostřední a nejvyšší úrovni PV.",
  "gs_point": "Bod {i}",
- "gs_fitting": "Identifikuji modely v pracovních bodech…",
  "gs_err_steps": "Bod {i}: v úseku nejsou skoky MV – vyberte úsek se změnami.",
  "gs_stale": "Úseky, rozsahy nebo model se od identifikace bodů změnily – spusťte ji znovu.",
  "gs_s2": "2 · Modely a ladění v bodech",
@@ -857,7 +856,6 @@
  "unc_n": "Počet opakování",
  "h_unc_n": "Víc opakování = přesnější odhad, ale delší výpočet (cca 1 s na opakování).",
  "unc_run": "Spočítat nejistotu",
- "unc_running": "Počítám nejistotu…",
  "unc_nominal": "Model",
  "unc_p05": "5 %",
  "unc_p95": "95 %",
@@ -3008,5 +3006,8 @@
  "drop_added": "{name} přidán – signály z něj přiřadíte v Data › Zdroje a smyčky",
  "ui_data_thin": "přehledy celého záznamu po {ts} s",
  "id_step_warn": "Úsek identifikace je dlouhý, proto se počítá s krokem {ts} s (data mají {t0} s). Kratší úsek dá přesnější dopravní zpoždění.",
- "id_parts": "Hotové modely a jejich FIT"
+ "id_parts": "Hotové modely a jejich FIT",
+ "wait_calc": "Počítám…",
+ "wait_queue": "Čeká ve frontě…",
+ "job_lost": "Spojení s výpočtem se přerušilo, spusťte ho prosím znovu."
 }

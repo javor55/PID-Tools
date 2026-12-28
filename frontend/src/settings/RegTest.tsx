@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { ctlApi, type Protocol, saveBlob, useControllers } from "./ctlApi";
 import { countChecks, problemText } from "./ctlHelpers";
 import { useSettingsUi } from "./settingsStore";
+import { RunButton, Waiting } from "../components/Waiting";
 
 const MARK: Record<string, string> = { ok: "✓", warn: "!", fail: "✕" };
 
@@ -61,10 +62,10 @@ export function RegTest() {
         <button type="button" className="btn" data-testid="rg-print" disabled={!res} title={T("rg_ui_print_h")} onClick={() => window.print()}>{T("rg_ui_print")}</button>
         <button type="button" className="btn" data-testid="rg-save-protocol" disabled={!res} title={T("rg_ui_save_protocol_h")}
           onClick={() => res && saveBlob(protocolText(name, res.p, res.at), `${id}-test.txt`, "text/plain")}>{T("rg_ui_save_protocol")}</button>
-        <button type="button" className="btn primary" data-testid="rg-rerun" disabled={busy} title={T("rg_ui_rerun_h")} onClick={run}>{T("rg_ui_rerun")}</button>
+        <RunButton className="btn primary" data-testid="rg-rerun" busy={busy} title={T("rg_ui_rerun_h")} onClick={run}>{T("rg_ui_rerun")}</RunButton>
       </div>
       {err && <pre className="rg-err" role="alert">{err}</pre>}
-      {busy && !res && <p className="rg-note" data-testid="rg-running">{T("rg_ui_running")}</p>}
+      {busy && !res && <p className="rg-note" data-testid="rg-running"><Waiting text={T("rg_ui_running")} /></p>}
       {res && n && (
         <div className="rg-protocol" data-testid="rg-protocol">
           <section className={`card rg-verdict rg-verdict-${v}`}>

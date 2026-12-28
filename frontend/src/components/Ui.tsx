@@ -2,6 +2,7 @@
 import { type ReactNode, useId, useRef, useState } from "react";
 import { useTexts } from "../i18n";
 import { useUi } from "../store";
+import { RunButton } from "./Waiting";
 
 /**
  * Karta pravého panelu: sbalitelná (▾), nadpis, volitelně „?“ s nápovědou. „Rozbalit vše / Sbalit vše“ nad panelem
@@ -85,12 +86,12 @@ export function Seg<V extends string | number>({ value, options, onChange, label
 }
 
 /** Hlavní tlačítko záložky nahoře v panelu (např. „Identifikovat model“). */
-export function PrimaryAction({ children, onClick, disabled, testid, title }: {
-  children: ReactNode; onClick: () => void; disabled?: boolean; testid?: string; title?: string;
+export function PrimaryAction({ children, onClick, disabled, testid, title, busy, kind, wait }: {
+  children: ReactNode; onClick: () => void; disabled?: boolean; testid?: string; title?: string; busy?: boolean; kind?: string; wait?: string;
 }) {
   return (
-    <button type="button" className="btn primary big" onClick={onClick} disabled={disabled} data-testid={testid}
-      title={title}>{children}</button>
+    <RunButton className="btn primary big" onClick={onClick} disabled={disabled} data-testid={testid} title={title}
+      busy={busy} kind={kind} wait={wait}>{children}</RunButton>
   );
 }
 

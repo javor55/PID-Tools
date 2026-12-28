@@ -167,11 +167,20 @@ export const api = {
   cancelJob: (jid: string) => request<JobInfo>("POST", `/jobs/${jid}/cancel`),
 };
 
-/** Průběh úlohy jako server-sent events (fetch, aby šel poslat token v hlavičce). Vrací funkci pro ukončení. */
-export function watchJob(jid: string, onInfo: (j: JobInfo) => void): () => void {
+/** Jak dlouho smí server neodpovídat, než se čekání na úlohu vzdá [ms]. */
+export const JOB_LOST_MS = 60000;
+export const isFinal = (j: JobInfo) => j.state !== "queued" && j.state !== "running";
+
+/**
+ * Průběh úlohy jako server-sent events (fetch, aby šel poslat token v hlavičce). Vrací funkci pro ukončení. Přerušený
+ * proud (proxy, výpadek sítě) se po dotazu na stav naváže znovu; `onLost` = server úlohu nezná (restart) nebo dlouho
+ * neodpovídá. Vždy tedy přijde konec úlohy nebo `onLost` – čekání nesmí zůstat viset.
+ */
+export function watchJob(jid: string, onInfo: (j: JobInfo) => void, onLost: () => void): () => void {
   const ctl = new AbortController();
-  (async () => {
-    await ensureSession();
+  let done = false;
+  const got = (j: JobInfo) => { if (done) return; done = isFinal(j); onInfo(j); };
+  const stream = async () => {
     const r = await fetch(`${base}/jobs/${jid}/events`, { headers: headers(), signal: ctl.signal });
     if (!r.ok || !r.body) return;
     const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -185,9 +194,30 @@ export function watchJob(jid: string, onInfo: (j: JobInfo) => void): () => void 
         const ev = buf.slice(0, i);
         buf = buf.slice(i + 2);
         const line = ev.split("\n").find((l) => l.startsWith("data: "));
-        if (line) onInfo(JSON.parse(line.slice(6)) as JobInfo);
+        if (line) got(JSON.parse(line.slice(6)) as JobInfo);
       }
     }
-  })().catch(() => { /* zrušeno nebo spojení přerušeno */ });
+  };
+  void (async () => {
+    await ensureSession();
+    let since = 0;                                          // odkdy server neodpovídá
+    while (!done && !ctl.signal.aborted) {
+      await stream().catch(() => undefined);                // spojení přerušeno: dál rozhodne dotaz na stav
+      if (done || ctl.signal.aborted) return;
+      try {
+        got(await request<JobInfo>("GET", `/jobs/${jid}`, undefined, ctl.signal));
+        since = 0;
+      } catch (e) {
+        if (ctl.signal.aborted) return;
+        since ||= Date.now();
+        if ((e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429) || Date.now() - since > JOB_LOST_MS) {
+          done = true;
+          onLost();
+          return;
+        }
+      }
+      if (!done) await new Promise((r) => setTimeout(r, 1000));
+    }
+  })();
   return () => ctl.abort();
 }

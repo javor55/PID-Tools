@@ -8,6 +8,7 @@ import { useT } from "../../i18n";
 import { Bold, type CurveDef, curveSeries, useApc } from "./common";
 import { ACard, VariantTable } from "./parts";
 import { Checks, g, mergeBody, ModelEditor, NumField, useDesign, useEdits, useSim, ValueTable } from "./moreCommon";
+import { LoadingSkeleton } from "../../components/QueryState";
 
 type SplitIn = components["schemas"]["SplitIn"];
 type SplitInfo = components["schemas"]["SplitInfo"];
@@ -73,7 +74,7 @@ export function SplitMain() {
   const { q, body, design: d } = useSplit();
   const { sim, curves } = useSim<SplitSim>("split", body);
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
-  if (!q.data || !body || !d) return <div className="card muted">{q.isError ? T("need_model") : "…"}</div>;
+  if (!q.data || !body || !d) return <div className="card muted">{q.isError ? T("need_model") : <LoadingSkeleton />}</div>;
   const upv = String(st.u_pv ?? "PV");
   const pv: CurveDef[] = [{ name: "SP", key: "sp", color: "#9aa5b1", dash: "5 4" },
     { name: T("sr_now"), key: "pv_now", color: "#64748b", dash: "5 4" }, { name: T("sr_new"), key: "pv_new", color: "#15803d" }];

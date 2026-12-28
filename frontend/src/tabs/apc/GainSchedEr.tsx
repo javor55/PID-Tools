@@ -8,6 +8,7 @@ import { useSettings, useWs } from "../../data";
 import { useT } from "../../i18n";
 import { type CurveDef, curveSeries, num, useApc } from "./common";
 import { ACard, Checks, Impl, PointTable, usePost, useSim, VariantTable } from "./parts";
+import { LoadingSkeleton } from "../../components/QueryState";
 
 type GsErInfo = components["schemas"]["GsErInfo"];
 type GsErSim = components["schemas"]["GsErSim"];
@@ -91,7 +92,7 @@ export function GainSchedErMain() {
   const ws = useWs().data;
   const q = useEr();
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
-  if (!q.data) return <div className="card muted">{q.isError ? T("need_model") : "…"}</div>;
+  if (!q.data) return <div className="card muted">{q.isError ? T("need_model") : <LoadingSkeleton />}</div>;
   const d = q.data;
   if (d.integ) {
     return <div className="stack"><div className="card warn" data-testid="er-integ">⚠ {T("gs_integ")}</div><Checks items={d.checks} /></div>;

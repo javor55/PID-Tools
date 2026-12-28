@@ -14,6 +14,7 @@ import { useUi } from "../../store";
 import { type CurveDef, curveSeries, NumInput, num, useApc } from "./common";
 import { Checks } from "./moreCommon";
 import { ACard, Impl, VariantTable } from "./parts";
+import { LoadingSkeleton } from "../../components/QueryState";
 
 type FFInfo = components["schemas"]["FFInfo"];
 type FFDist = components["schemas"]["FFDist"];
@@ -193,7 +194,7 @@ export function FeedforwardMain() {
   const ws = useWs().data;
   const { q, info } = useFf();
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
-  if (!info) return <div className="card muted">{q.isError ? T("need_model") : "…"}</div>;
+  if (!info) return <div className="card muted">{q.isError ? T("need_model") : <LoadingSkeleton />}</div>;
   if (!info.dists.length) {
     return (
       <div className="stack">

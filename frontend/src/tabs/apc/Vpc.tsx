@@ -8,6 +8,7 @@ import { useT } from "../../i18n";
 import { Bold, type CurveDef, curveSeries, useApc } from "./common";
 import { ACard, VariantTable } from "./parts";
 import { Checks, g, mergeBody, ModelEditor, NumField, useDesign, useEdits, useSim, ValueTable } from "./moreCommon";
+import { LoadingSkeleton } from "../../components/QueryState";
 
 type VpcIn = components["schemas"]["VpcIn"];
 type VpcInfo = components["schemas"]["VpcInfo"];
@@ -51,7 +52,7 @@ export function VpcMain() {
   const { q, body, design: d } = useVpc();
   const { sim, curves } = useSim<VpcSim>("vpc", body);
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
-  if (!q.data || !body || !d) return <div className="card muted">{q.isError ? T("need_model") : "…"}</div>;
+  if (!q.data || !body || !d) return <div className="card muted">{q.isError ? T("need_model") : <LoadingSkeleton />}</div>;
   const upv = String(st.u_pv ?? "PV");
   const [k, t, th] = d.surrogate.values;
   const pv: CurveDef[] = [{ name: "SP", key: "sp", color: "#9aa5b1", dash: "5 4" },

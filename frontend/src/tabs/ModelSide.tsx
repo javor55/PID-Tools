@@ -3,7 +3,7 @@
 // (modely, neměřené poruchy, stikce), vyřazení dat a ověření modelu. Každý blok je SideCard.
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { binary, request } from "../api/client";
+import { binary, request, ApiError } from "../api/client";
 import type { components } from "../api/schema";
 import { series, unframe } from "../api/signals";
 import { IdStepWarn } from "../components/IdStepWarn";
@@ -18,6 +18,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useUi } from "../store";
 import "../styles/model.css";
 import { DIST_CHOICES, DIST_STYLE, FAMILY, MODELS, MV_STYLE, mean, windowFits } from "./modelConst";
+import { JobButton, useJob } from "../components/Waiting";
 
 type ModelState = components["schemas"]["ModelState"];
 type ModelRes = components["schemas"]["ModelRes"];
@@ -92,7 +93,6 @@ function TransferCard({ open, k, name, col, j, model, r, win, fit, src, color, m
   const T = useT();
   const wid = useUi((s) => s.wid);
   const qc = useQueryClient();
-  const run = useJobRunner();
   const patch = usePatchSettings();
   const st = useSettings().data ?? {};
   const isMv = j < 0;
@@ -209,8 +209,8 @@ function TransferCard({ open, k, name, col, j, model, r, win, fit, src, color, m
         </div>
         {has && r && (
           <div className="mbtns">
-            <button className="btn" data-testid={first ? "refit" : `refit${suffix}`} title={T("h_refit")}
-              onClick={() => void run("/model/refit", { code: r.code }, T("refit"))}>{T("refit")}</button>
+            <JobButton kind="/model/refit" body={{ code: r.code }} label={T("refit")} data-testid={first ? "refit" : `refit${suffix}`}
+              title={T("h_refit")}>{T("refit")}</JobButton>
             <button className="btn" data-testid={first ? "reset" : `reset${suffix}`} title={T("h_ms_reset")}
               onClick={() => void reset()}>{T("ms_reset")}</button>
           </div>
@@ -436,7 +436,7 @@ export function ModelSide() {
   const idKey = ident ? "-open" : "-closed";
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [parts, setParts] = useState<components["schemas"]["JobPart"][]>([]);      // modely hotové během výpočtu
+  const job = useJob("/identify");               // modely hotové během výpočtu (i po návratu na záložku)
   if (!ws?.has_data) return null;
   const chosen = (st.chosen as string[] | undefined) ?? [...MODELS];
   const idMode = (st.id_mode as string) ?? "auto";
@@ -447,9 +447,11 @@ export function ModelSide() {
   const procType = (st.proc_type as string) ?? "auto";
 
   const identify = async () => {
-    setBusy(true); setErr(null); setParts([]);
-    const j = await run("/identify", undefined, T("ms_identif"), { onUpdate: (x) => setParts(x.parts ?? []) });
-    if (j.state !== "done") setErr(j.error ?? j.state);
+    setBusy(true); setErr(null);
+    try {
+      const j = await run("/identify", undefined, T("ui_model_run"));
+      if (j.state !== "done" && j.state !== "cancelled") setErr(j.error ?? j.state);
+    } catch (e) { setErr(e instanceof ApiError ? T(e.message) : String(e)); }
     setBusy(false);
   };
   const setMode = async (index: number, mode: string) => {
@@ -477,11 +479,11 @@ export function ModelSide() {
   return (
     <>
       <div className="side-primary">
-        <PrimaryAction onClick={() => void identify()} disabled={busy || chosen.length === 0} testid="identify">
+        <PrimaryAction onClick={() => void identify()} busy={busy} kind="/identify" disabled={chosen.length === 0} testid="identify">
           {T("ui_model_run")}</PrimaryAction>
         <div className="small muted">{T("ms_fit_note")}</div>
         <IdStepWarn />
-        {busy && <IdentProgress codes={chosen} parts={parts} />}
+        {job && <IdentProgress codes={chosen} parts={job.parts ?? []} />}
         {err && <div className="err small" role="alert">{err}</div>}
       </div>
 

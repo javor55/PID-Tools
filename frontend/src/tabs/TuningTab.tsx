@@ -21,7 +21,8 @@ import { useApc } from "./apc/common";
 import { type Line, ScenarioChart } from "./TuningChart";
 import { ControllerCard, ExportBox, PlantBody, RobTable, TcRow, TuningWarnings, useRob } from "./TuningProfile";
 import { CompareCard, FreqCard, ScenarioEvents, ScenarioSide, UNITS, fnum, unitOf, useFreq, useScenario, useSim } from "./TuningMore";
-import { type Suggestion, type Unit, type View, settingsSig, useCalc, useTun, useTunSync } from "./tuningState";
+import { type Suggestion, type Unit, type View, settingsSig, useCalc, useTun, useTunSync, SUGGEST_JOB } from "./tuningState";
+import { LoadingSkeleton } from "../components/QueryState";
 
 type TuningInfo = components["schemas"]["TuningInfo"];
 type ModelState = components["schemas"]["ModelState"];
@@ -63,7 +64,7 @@ export function TuningMain() {
 
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
   if (info.isError || (info.data === undefined && !info.isLoading)) return <div className="card muted">{T("need_model")}</div>;
-  if (!info.data) return <div className="card muted">…</div>;
+  if (!info.data) return <div className="card"><LoadingSkeleton /></div>;
   const busy = sim.isFetching || curves.isFetching;
   const T_end = sim.data?.T_end ?? 0;
   const u = unitOf(unit, T_end);
@@ -354,8 +355,8 @@ export function TuningSide() {
         {!sug ? <div className="tn-note"><Md text={T("dk_calc_hint")} /></div>
           : stale ? <div className="tn-warn">{T("web_stale")}</div>
           : sug.t ? <div className="tn-note ok">✓ {T("web_calc_done", { t: sug.t })}</div> : null}
-        <PrimaryAction onClick={() => void calc(m)} disabled={busy} testid="calc" title={`${T("dk_calc_help")} (F5)`}>
-          {busy ? "…" : T("dk_calc")}</PrimaryAction>
+        <PrimaryAction onClick={() => void calc(m)} busy={busy} kind={SUGGEST_JOB} testid="calc" title={`${T("dk_calc_help")} (F5)`}>
+          {T("dk_calc")}</PrimaryAction>
       </SideCard>
 
       <SideCard title={T("tn_sec_sets")} testid="card-sets">

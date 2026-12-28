@@ -80,7 +80,7 @@ function Performance({ win }: { win: DiagWin }) {
   const cols: [string, string, Diagnostics | undefined][] = [["a", T("seg_a"), a.data]];
   if (win.cmp && b.data && !b.isError) cols.push(["b", T("seg_b"), b.data]);
   return (
-    <Card title={T("perf_title")} help={T("perf_help")} testid="diag-perf">
+    <Card title={T("perf_title")} help={T("perf_help")} testid="diag-perf" busy={a.isFetching || b.isFetching}>
       {a.isError ? <div className="warn small" data-testid="diag-short">{T("err_short")}</div> : (
         <div className="diag-scroll">
           <table className="ktbl"><thead><tr><th scope="col" />{cols.map(([id, n]) => <th scope="col" key={id}>{n}</th>)}</tr></thead>

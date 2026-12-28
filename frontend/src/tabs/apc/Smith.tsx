@@ -15,6 +15,8 @@ import { useUi } from "../../store";
 import { Bold, type CurveDef, curveSeries, NumInput, num, useApc } from "./common";
 import { Checks } from "./moreCommon";
 import { ACard, Impl, VariantTable } from "./parts";
+import { LoadingSkeleton } from "../../components/QueryState";
+import { RunButton } from "../../components/Waiting";
 
 type SmithInfo = components["schemas"]["SmithInfo"];
 type SmithSim = components["schemas"]["SmithSim"];
@@ -64,7 +66,7 @@ export function SmithSide() {
         {inp.method === "manual" && <ManualInputs inp={inp} />}
         {inp.method === "OPT" && (
           <>
-            <button className="btn primary" disabled={busy} data-testid="sm-opt" onClick={() => void optimize()}>{T("ui_sm_optimize")}</button>
+            <RunButton className="btn primary" busy={busy} kind="/apc/smith/optimize" data-testid="sm-opt" onClick={() => void optimize()}>{T("ui_sm_optimize")}</RunButton>
             {err && <div className="err small">{err}</div>}
           </>
         )}
@@ -145,7 +147,7 @@ export function SmithMain() {
   const st = useSettings().data ?? {};
   const q = useApc<SmithInfo>("smith", "/apc/smith");
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
-  if (!q.data) return <div className="card muted">{q.isError ? T("need_model") : "…"}</div>;
+  if (!q.data) return <div className="card muted">{q.isError ? T("need_model") : <LoadingSkeleton />}</div>;
   const d = q.data;
   return (
     <div className="stack">

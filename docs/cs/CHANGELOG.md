@@ -26,6 +26,9 @@
   1 porucha, 5 modelů): 5,5 s na 4 jádrech, 7,6 s na 2 (dřív 17 s), výsledky jsou stejné. Panel *Model* během výpočtu ukazuje
   hotové modely s FIT.
 - **Návrh OPT na scénáři** běží jako úloha s průběhem a dá se zrušit.
+- **Čekání je vždy vidět:** běžící výpočet ukazuje na tlačítku i ve stavovém řádku kolečko a uplynulý čas; úloha, která čeká na
+  volné místo na serveru, to napíše. Přerušené spojení nebo vytížený server ukončí čekání hlášením (dřív mohlo *Identifikovat
+  model* zůstat zašedlé).
 - **Víc uživatelů najednou:** souběžné výpočty se navzájem nezpomalují (dvě identifikace najednou na 4 jádrech: 6 a 9 s místo
   24 s každá). `PIDTOOLS_JOB_PROCS` omezí procesy všech výpočtů dohromady.
 - **Dokumentace:** nový [návod k nasazení](navod-nasazeni.md), příručka podle dnešních obrazovek, opravené údaje o záchranných

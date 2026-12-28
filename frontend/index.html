@@ -5,9 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PID Tools</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231f5fae'/%3E%3Cpath d='M5 22h6l4-12 4 16 3-8h5' fill='none' stroke='white' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <style>
+      :where(:root) { color-scheme: light dark; }
+      .boot { position: fixed; left: 50%; top: 45%; width: 32px; height: 32px; margin: -16px; border: 3px solid GrayText; border-right-color: transparent;
+        border-radius: 50%; animation: boot .9s linear infinite; }
+      @keyframes boot { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .boot { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- než se stáhne aplikace: kolečko (React ho při startu nahradí); barvy systému, tokens.css tu ještě není -->
+    <div id="root"><div class="boot" role="status" aria-label="PID Tools"></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

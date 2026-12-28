@@ -2,14 +2,16 @@ import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { useEffect, useState } from "react";
 import { useT } from "../i18n";
+import { toastError } from "./Toasts";
 import { useUi } from "../store";
+import { Elapsed, Late, Spinner } from "./Waiting";
 
 // Text přepočtu až po 300 ms trvání (komponenta se při konci přepočtu odpojí, tím se stav vynuluje)
 function Recalc() {
   const T = useT();
   const [on, setOn] = useState(false);
   useEffect(() => { const t = setTimeout(() => setOn(true), 300); return () => clearTimeout(t); }, []);
-  return on ? <span className="recalc" role="status" data-testid="recalc">{T("qs_recalc")}</span> : null;
+  return on ? <span className="recalc" role="status" data-testid="recalc"><Spinner /> {T("qs_recalc")}</span> : null;
 }
 
 export function StatusBar() {
@@ -27,13 +29,20 @@ export function StatusBar() {
       ) : null}
       {running > 0 && <Recalc />}
       <div className="jobs" aria-label={T("ui_jobs")}>
-        {jobs.map((j) => (
-          <span className="job" key={j.id}>
-            <span>{j.text || j.id}</span>
-            <progress max={1} value={j.progress} />
-            <button title={T("ui_cancel")} onClick={() => api.cancelJob(j.id)}>✕</button>
-          </span>
-        ))}
+        {jobs.map((j) => {
+          const queued = j.state === "queued", name = j.label || T("wait_calc");
+          return (
+            <span className="job" key={j.id} data-testid="job" data-state={j.state}>
+              <Spinner />
+              <span className="job-text">{queued ? <Late fallback={name}>{`${name} · ${T("wait_queue")}`}</Late>
+                : j.text && j.text !== name ? `${name} · ${j.text}` : name}</span>
+              <span className={queued ? "job-bar" : "job-bar run"}><progress max={1} value={j.progress} aria-label={name} /></span>
+              <Elapsed t0={j.t0} />
+              <button type="button" title={T("ui_cancel")} aria-label={`${T("ui_cancel")}: ${name}`}
+                onClick={() => { api.cancelJob(j.id).catch(toastError); }}>✕</button>
+            </span>
+          );
+        })}
       </div>
     </footer>
   );

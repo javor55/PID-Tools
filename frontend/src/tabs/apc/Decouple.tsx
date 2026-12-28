@@ -8,6 +8,7 @@ import { useWs } from "../../data";
 import { useT } from "../../i18n";
 import { Bold, type CurveDef, curveSeries, NumInput, num, useApc } from "./common";
 import { ACard, Checks, Impl, LoopSelect, PairError, qs, usePair, useSim, VariantTable } from "./parts";
+import { LoadingSkeleton } from "../../components/QueryState";
 
 type DecInfo = components["schemas"]["DecInfo"];
 type DecSim = components["schemas"]["DecSim"];
@@ -98,7 +99,7 @@ export function DecoupleMain() {
   const way = useDec((s) => s.way);
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
   if (q.isError) return <PairError err={q.error} loop={loop} />;
-  if (!q.data) return <div className="card muted">…</div>;
+  if (!q.data) return <div className="card"><LoadingSkeleton /></div>;
   const d = q.data;
   return (
     <div className="stack">

@@ -84,7 +84,7 @@ function Chart({ ws, win, grid, raw, units, layout, onWins, onLayout }: DiagChar
     onLayout,
     onWins: (w) => { const o = w as DiagWinsOut; if (o.ab) onWins(o.ab.a, o.ab.b); },
   });
-  return <div ref={box} className="viewer-host" data-testid="diag-trend" aria-busy={!data} />;
+  return <div ref={box} className={data ? "viewer-host" : "viewer-host is-busy"} data-testid="diag-trend" aria-busy={!data} />;
 }
 
 /** Záznam s úseky A / B: stavy načítání, prázdno a chyba jako v ostatních pohledech (QueryState). */

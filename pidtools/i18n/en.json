@@ -390,7 +390,6 @@
  "h_gs_n": "The GainSched block has three points. With two points the middle one is filled in by interpolation.",
  "h_gs_auto": "Finds step clusters in the data and picks those at the lowest, middle and highest PV level.",
  "gs_point": "Point {i}",
- "gs_fitting": "Identifying models at the operating points…",
  "gs_err_steps": "Point {i}: no MV steps in the segment – select a segment with changes.",
  "gs_stale": "Segments, ranges or the model changed since the points were identified – run it again.",
  "gs_s2": "2 · Models and tuning at the points",
@@ -857,7 +856,6 @@
  "unc_n": "Repetitions",
  "h_unc_n": "More repetitions = more accurate estimate but longer computation (about 1 s each).",
  "unc_run": "Compute uncertainty",
- "unc_running": "Computing uncertainty…",
  "unc_nominal": "Model",
  "unc_p05": "5 %",
  "unc_p95": "95 %",
@@ -3008,5 +3006,8 @@
  "drop_added": "{name} added – assign its signals in Data › Sources & loops",
  "ui_data_thin": "charts and overviews of the whole record every {ts} s",
  "id_step_warn": "The identification segment is long, so it is calculated with a step of {ts} s (the data have {t0} s). A shorter segment gives a more accurate dead time.",
- "id_parts": "Finished models and their FIT"
+ "id_parts": "Finished models and their FIT",
+ "wait_calc": "Calculating…",
+ "wait_queue": "Waiting in the queue…",
+ "job_lost": "The connection to the calculation was lost. Please run it again."
 }

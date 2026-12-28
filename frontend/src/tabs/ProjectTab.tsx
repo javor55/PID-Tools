@@ -17,6 +17,7 @@ import { LoopsMain } from "./project/LoopsMain";
 import { openProject, useProjMsg } from "./project/pendingOpen";
 import { STATUSES, useProjSub, useReport } from "./project/state";
 import "../styles/project.css";
+import { Waiting } from "../components/Waiting";
 
 /** Výběr souboru při otevření projektu: vedle `.pidproj` (PROJECT_EXT ve start/project.ts) jde i starší `.json`. */
 export const PROJECT_ACCEPT = `${PROJECT_EXT},.json,application/json`;
@@ -71,7 +72,7 @@ function ReportMain() {
           <button className="btn primary" data-testid="report-print" onClick={() => frame.current?.contentWindow?.print()}>{T("rp_print")}</button>
         </>}>
         {err && <div className="err small" role="alert" data-testid="report-err">{err}</div>}
-        {busy && <div className="muted small">{T("rp_building")}</div>}
+        {busy && <Waiting text={T("rp_building")} />}
         {!html && !busy && <div className="muted small" data-testid="report-hint">{T("rp_preview_hint")}</div>}
       </Card>
       {html && (
@@ -90,7 +91,7 @@ function ProjectBox() {
   const base = useBaseName();
   const withData = useSaveOpts((s) => s.withData);
   const setWithData = useSaveOpts((s) => s.setWithData);
-  const { msg, set: setMsg } = useProjMsg();
+  const { msg, opening, set: setMsg } = useProjMsg();
 
   async function save() {
     if (!wid) return;
@@ -115,6 +116,7 @@ function ProjectBox() {
         <input type="checkbox" checked={withData} onChange={(e) => setWithData(e.target.checked)} data-testid="proj-data" />{" "}
         {T("proj_include_data")}
       </label>
+      {opening && <Waiting text={T("qs_loading")} />}
       {msg && <div className={msg.err ? "err small" : "ok small"} role={msg.err ? "alert" : "status"} data-testid="proj-msg">{msg.text}</div>}
       <div className="muted small">{T("proj_save_help")} {T("pj_load_hint")}</div>
     </SideCard>
@@ -162,7 +164,7 @@ function ReportBox({ pre }: { pre?: ReactNode }) {
   }
   return (
     <>
-      <PrimaryAction disabled={busy} onClick={() => void build()} testid="report-build">{T("rep_build")}</PrimaryAction>
+      <PrimaryAction busy={busy} wait={T("rp_building")} onClick={() => void build()} testid="report-build">{T("rep_build")}</PrimaryAction>
       <button type="button" className="btn" disabled={busy} onClick={() => void summary()} title={T("h_jr_sum_btn")} data-testid="report-summary">{T("jr_sum_btn")}</button>
       {pre}
       <SideCard title={T("rep_title")} help={T("rep_help")} testid="report-opts">

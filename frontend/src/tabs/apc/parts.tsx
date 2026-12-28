@@ -12,6 +12,7 @@ import { CopyTableButton, firstTable } from "../../components/Card";
 import { Help } from "../../components/Ui";
 import { TABS, useUi } from "../../store";
 import { Bold, num, useApc } from "./common";
+import { LoadingSkeleton } from "../../components/QueryState";
 
 export type LoopCheck = components["schemas"]["LoopCheck"];
 export type PointRow = components["schemas"]["PointRow"];
@@ -73,7 +74,7 @@ export function LoopSelect({ kind, label, current }: { kind: string; label: stri
 export function PairError({ err, loop }: { err: unknown; loop?: number }) {
   const T = useT();
   const { loops, pending } = useOthers();
-  if (pending) return <div className="card muted">…</div>;
+  if (pending) return <div className="card"><LoadingSkeleton /></div>;
   if (!loops.length) return <div className="card muted" data-testid="apc-need-loop">{T("apc_need_loop")}</div>;
   const sel = loops.find((l) => l.index === (loop ?? loops[0].index));
   if (sel && !sel.has_model) {

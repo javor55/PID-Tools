@@ -22,6 +22,7 @@ import { layoutPanels, type LayoutMode, type SigInfo, treeGroups } from "./trend
 import { readable, usePalette } from "../../lib/palette";
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
+import { LoadingSkeleton } from "../../components/QueryState";
 
 (window as unknown as { PIDViewAn?: unknown }).PIDViewAn ??= PIDViewAn;
 
@@ -169,7 +170,7 @@ export function TrendsMain() {
         </div>
       </Card>
       {pack.isError && <Card title={T("trd_ui_title")}><p className="err">{String((pack.error as Error).message)}</p></Card>}
-      {!pack.data && !pack.isError && <Card title={T("trd_ui_title")} testid="trd-loading"><p className="muted">…</p></Card>}
+      {!pack.data && !pack.isError && <Card title={T("trd_ui_title")} testid="trd-loading"><LoadingSkeleton /></Card>}
       <div ref={box} className="viewer-host trd-viewer" data-testid="trd-viewer" />
     </div>
   );

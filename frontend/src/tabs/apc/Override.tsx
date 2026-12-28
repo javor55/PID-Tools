@@ -9,6 +9,7 @@ import { useWs } from "../../data";
 import { useT } from "../../i18n";
 import { type Curves, type CurveDef, curveSeries, NumInput, useApc } from "./common";
 import { ACard, Checks, Impl, LoopSelect, PairError, qs, usePair, useSim, VariantTable } from "./parts";
+import { LoadingSkeleton } from "../../components/QueryState";
 
 type OvInfo = components["schemas"]["OvInfo"];
 type OvSim = components["schemas"]["OvSim"];
@@ -114,7 +115,7 @@ export function OverrideMain() {
   const { loop, q } = useInfo();
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
   if (q.isError) return <PairError err={q.error} loop={loop} />;
-  if (!q.data) return <div className="card muted">…</div>;
+  if (!q.data) return <div className="card"><LoadingSkeleton /></div>;
   const d = q.data;
   return (
     <div className="stack">

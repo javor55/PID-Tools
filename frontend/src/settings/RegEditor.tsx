@@ -11,6 +11,8 @@ import {
 } from "./ctlHelpers";
 import { BlockChain } from "./RegLibrary";
 import { useSettingsUi } from "./settingsStore";
+import { LoadingSkeleton } from "../components/QueryState";
+import { Spinner } from "../components/Waiting";
 
 type Mode = "compose" | "text";
 
@@ -184,7 +186,7 @@ function Body({ profile }: { profile: Profile }) {
               <div className="rg-text-head">
                 <h3>{T("rg_ui_prog")}</h3>
                 <span className={"rg-status " + (res ? (res.ok ? "ok" : "bad") : "")} data-testid="rg-compile-status">
-                  {!res ? "…" : res.ok ? `✓ ${T("rg_ui_compiled")}` : `✕ ${T("rg_ui_errors_n", { n: res.errors.length })}`}</span>
+                  {!res ? <Spinner /> : res.ok ? `✓ ${T("rg_ui_compiled")}` : `✕ ${T("rg_ui_errors_n", { n: res.errors.length })}`}</span>
               </div>
               <div className="rg-snip">
                 <span>{T("rg_ui_insert")}</span>
@@ -241,6 +243,6 @@ function Body({ profile }: { profile: Profile }) {
 export function RegEditor() {
   const { id } = useSettingsUi();
   const prof = useProfile(id);
-  if (!prof.data) return <p className="rg-note">…</p>;
+  if (!prof.data) return <LoadingSkeleton />;
   return <Body key={id} profile={prof.data} />;
 }

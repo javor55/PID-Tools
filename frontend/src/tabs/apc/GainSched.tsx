@@ -14,6 +14,8 @@ import { useUi } from "../../store";
 import { useJobRunner } from "../../jobs";
 import { type CurveDef, curveSeries, NumInput, num, useApc } from "./common";
 import { ACard, Checks, Impl, PointTable, usePost, useSim, VariantTable } from "./parts";
+import { LoadingSkeleton } from "../../components/QueryState";
+import { RunButton } from "../../components/Waiting";
 
 type GsInfo = components["schemas"]["GsInfo"];
 type GsSim = components["schemas"]["GsSim"];
@@ -53,7 +55,7 @@ export function GainSchedSide() {
   const fit = async () => {
     setBusy(true); setErr(null);
     try {
-      const j = await run("/apc/gainsched/fit", undefined, T("gs_fitting"));
+      const j = await run("/apc/gainsched/fit", undefined, T("dk_gs_fit"));
       if (j.state !== "done") setErr(j.error ?? j.state);
     } catch (e) { setErr(String((e as Error).message)); }
     setBusy(false);
@@ -66,7 +68,7 @@ export function GainSchedSide() {
         <div className="small muted">{T("gs_s1_help")}</div>
         <div className="row">
           <button className="btn" data-testid="gs-auto" title={T("h_gs_auto")} onClick={() => void post("/apc/gainsched/auto")}>{T("gs_auto")}</button>
-          <button className="btn primary" disabled={busy} data-testid="gs-fit" onClick={() => void fit()}>{T("dk_gs_fit")}</button>
+          <RunButton className="btn primary" busy={busy} kind="/apc/gainsched/fit" data-testid="gs-fit" onClick={() => void fit()}>{T("dk_gs_fit")}</RunButton>
         </div>
         {err && <div className="err small" data-testid="gs-fit-err">{err}</div>}
       </SideCard>
@@ -161,7 +163,7 @@ export function GainSchedMain() {
   const ws = useWs().data;
   const q = useGs();
   if (!ws?.has_data) return <div className="card muted">{T("ui_no_data")}</div>;
-  if (!q.data) return <div className="card muted">{q.isError ? T("need_model") : "…"}</div>;
+  if (!q.data) return <div className="card muted">{q.isError ? T("need_model") : <LoadingSkeleton />}</div>;
   const d = q.data;
   if (d.integ) {
     return <div className="stack"><div className="card warn" data-testid="gs-integ">⚠ {T("gs_integ")}</div><Checks items={d.checks} /></div>;

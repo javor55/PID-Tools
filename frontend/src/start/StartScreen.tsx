@@ -13,6 +13,7 @@ import { FilesCard } from "../tabs/data/sources/FilesCard";
 import { useUi } from "../store";
 import { type RecentItem, useRecent, useRecovery } from "./project";
 import "./start.css";
+import { Waiting } from "../components/Waiting";
 
 const ACCEPT = ".csv,.txt,.xlsx,.xls";
 const STEPS = ["data", "model", "tuning", "apc", "live"] as const;
@@ -78,11 +79,13 @@ export function StartScreen({ compact = false }: { compact?: boolean }) {
   const wid = useUi((s) => s.wid);
   const qc = useQueryClient();
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
   const sources = useSources();
   const run = async (f: () => Promise<unknown>) => {
-    setErr("");
+    setErr(""); setBusy(true);
     try { await f(); await qc.invalidateQueries({ queryKey: ["ws", wid] }); await qc.invalidateQueries({ queryKey: ["recent"] }); }
     catch (e) { setErr(e instanceof ApiError ? T(e.message) : String(e)); }
+    setBusy(false);
   };
   const load = (f: File | undefined) => { if (f && wid) void run(() => uploadFile(wid, f)); };
   const openProject = (f: File | undefined) => { if (f && wid) void run(() => rawRequest("PUT", `/workspaces/${wid}/project`, f)); };
@@ -93,6 +96,7 @@ export function StartScreen({ compact = false }: { compact?: boolean }) {
         <h1>{T("app_start_title")}</h1>
         <PublicNotice short />
         <Recovery />
+        {busy && <Waiting text={T("qs_loading")} />}
         {compact && (
           <div className="st-btns st-row">
             <label className="btn" title={T("app_start_open_h")}>

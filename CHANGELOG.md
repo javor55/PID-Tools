@@ -28,6 +28,9 @@
   of data (86 400 samples, one disturbance, 5 models): 5.5 s on 4 cores, 7.6 s on 2 (17 s before); the results are the same. The
   *Model* panel shows finished models with their FIT during the calculation.
 - **OPT proposal on a scenario** runs as a job with progress and can be cancelled.
+- **Waiting is always visible:** a running calculation shows a spinner and the elapsed time on its button and in the status bar;
+  a job waiting for a free place on the server says so. A lost connection or a busy server ends the waiting with a message (the
+  *Identify model* button could stay disabled before).
 - **Several users at once:** parallel calculations no longer slow each other down (two identifications at once on 4 cores: 6 and
   9 s instead of 24 s each). `PIDTOOLS_JOB_PROCS` limits the processes of all calculations together.
 - **Documentation:** new step-by-step deployment guide ([docs/cs/navod-nasazeni.md](docs/cs/navod-nasazeni.md), Czech), user

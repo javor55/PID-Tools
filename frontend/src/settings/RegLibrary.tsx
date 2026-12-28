@@ -7,6 +7,7 @@ import { ctlApi, type Profile, saveBlob, type Summary, useControllers, useParts,
 import { blockChain, equationText, facts, groupControllers, isProgram, problemText, specials, tagsOf } from "./ctlHelpers";
 import { useSettingsUi } from "./settingsStore";
 import "./settings.css";
+import { LoadingSkeleton } from "../components/QueryState";
 
 const TABS = ["eq", "par", "fn", "io", "test"] as const;
 type DTab = (typeof TABS)[number];
@@ -42,7 +43,7 @@ function Detail({ id, sum }: { id: string; sum: Summary }) {
     await ctlApi.remove(id); await qc.invalidateQueries({ queryKey: ["ctl"] }); go("library", null);
   });
   const exp = () => run(async () => saveBlob(await ctlApi.exportFile(id), `${id}.pidctrl`));
-  if (!prof) return <section className="card rg-detail" data-testid="rg-detail">…</section>;
+  if (!prof) return <section className="card rg-detail" data-testid="rg-detail"><LoadingSkeleton /></section>;
   const part = (k: string) => parts.find((x) => `${x.kind}/${x.id}` === k);
   return (
     <section className="card rg-detail" data-testid="rg-detail" data-id={id}>

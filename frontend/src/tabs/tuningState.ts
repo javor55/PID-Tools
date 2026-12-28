@@ -7,6 +7,7 @@ import type { components } from "../api/schema";
 import { useSettings } from "../data";
 import { useJobRunner } from "../jobs";
 import { useUi } from "../store";
+import { useT } from "../i18n";
 
 export type Suggestion = components["schemas"]["Suggestion"] & { sig?: string; t?: string; fromRow?: boolean };
 export type CmpRow = { method: string; crit: string | null; ctype: string; Kc: number; Ti: number; Td: number;
@@ -56,10 +57,14 @@ export function settingsSig(st: Record<string, unknown>): string {
     .map((k) => [k, st[k]]));
 }
 
+/** Dlouhá optimalizace (na scénáři) jako úloha. */
+export const SUGGEST_JOB = "/tuning/suggest/job";
+
 /** Výpočet návrhu zvolenou metodou (tlačítko Vypočítat, automaticky u rychlých metod, převzetí řádku porovnání). */
 export function useCalc() {
   const wid = useUi((s) => s.wid);
   const run = useJobRunner();
+  const T = useT();
   const st = useSettings().data ?? {};
   const sig = settingsSig(st);
   return async (method: string) => {
@@ -69,7 +74,7 @@ export function useCalc() {
       const body = { method, ...(tcv > 0 ? { tc: tcv } : {}) };
       let sug: Suggestion;
       if (method === "OPT" && st.opt_target === "scen" && st.opt_crit !== "MIGO") {      // trvá sekundy: úloha, dá se zrušit
-        const j = await run("/tuning/suggest/job", body, "OPT", { silent: true, groups: [] });
+        const j = await run(SUGGEST_JOB, body, T("m_OPT"), { silent: true, groups: [] });
         if (j.state !== "done") {
           useTun.setState({ err: j.state === "cancelled" ? null : j.error ?? j.state, busy: false });
           return;

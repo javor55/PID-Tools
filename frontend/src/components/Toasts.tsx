@@ -43,7 +43,7 @@ export function Toasts() {
     <div className="toasts" role="status" aria-live="polite" data-testid="toasts">
       {items.map((t) => (
         <div key={t.id} className={`toast toast-${t.kind}`} data-testid={`toast-${t.kind}`}>
-          <span className="toast-text">{t.text}</span>
+          <span className="toast-text">{T(t.text)}</span>
           <button type="button" className="toast-x" aria-label={T("toast_close")} data-testid="toast-close"
             onClick={() => dismiss(t.id)}>×</button>
         </div>

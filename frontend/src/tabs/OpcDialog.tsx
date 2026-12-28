@@ -8,6 +8,7 @@ import { useJobRunner } from "../jobs";
 import { useT } from "../i18n";
 import { usePublic } from "../deploy";
 import { useUi } from "../store";
+import { RunButton } from "../components/Waiting";
 
 type OpcNode = components["schemas"]["Node"];
 type Pick = { path: string; role: string };
@@ -197,8 +198,8 @@ export function OpcDialog({ onClose }: { onClose: () => void }) {
             <input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} data-testid="opc-to" /></label>
         </div>
         <div className="row">
-          <button className="btn primary" disabled={!connected || busy || !Object.keys(sel).length} onClick={() => void load()}
-            data-testid="opc-history">{T("opc_history")}</button>
+          <RunButton className="btn primary" busy={busy} kind="/opc/history" wait={T("qs_loading")} disabled={!connected || !Object.keys(sel).length}
+            onClick={() => void load()} data-testid="opc-history">{T("opc_history")}</RunButton>
           <button className="btn" onClick={() => ref.current?.close()} data-testid="opc-close">{T("ui_close")}</button>
         </div>
       </div>

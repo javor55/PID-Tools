@@ -1,8 +1,7 @@
 // Líné načítání těžkých záložek (TICKET-019): každý modul je samostatný chunk, který se stáhne až při prvním zobrazení.
 // Pojmenované exporty se převádějí na výchozí. Náhradní obsah = kostra jako při načítání dotazu (QueryState).
 import { type ComponentType, lazy, type LazyExoticComponent, Suspense, type ReactNode } from "react";
-import { useT } from "./i18n";
-import "./styles/state.css";
+import { LoadingSkeleton } from "./components/QueryState";
 
 /**
  * `React.lazy` pro pojmenovaný export. Selhání načtení chunku (např. desktop po aktualizaci) `lazy` zapamatuje
@@ -38,14 +37,6 @@ export const TrendsMain = lazyNamed(() => import("./tabs/data/TrendsView"), "Tre
 export const TrendsSide = lazyNamed(() => import("./tabs/data/TrendsView"), "TrendsSide");
 export const ProjectMain = lazyNamed(() => import("./tabs/ProjectTab"), "ProjectMain");
 export const ProjectSide = lazyNamed(() => import("./tabs/ProjectTab"), "ProjectSide");
-
-/** Kostra stejného vzhledu jako `QueryState` při načítání. */
-export function LoadingSkeleton() {
-  const T = useT();
-  return (
-    <div className="qs-skeleton" role="status" aria-live="polite" data-testid="qs-skeleton">
-      <span className="qs-vh">{T("qs_loading")}</span><i /><i /><i /></div>);
-}
 
 /**
  * Hranice `Suspense` s kostrou. Každé místo použití má v App vlastní `key` (záložka + podzáložka): při přepnutí se

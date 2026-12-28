@@ -16,6 +16,7 @@ import { toastError } from "../components/Toasts";
 import { Md } from "../components/Ui";
 import { type CmpRow, type Suggestion, type Unit, useCalc, useTun } from "./tuningState";
 import { rowPick } from "../lib/a11y";
+import { RunButton, Waiting } from "../components/Waiting";
 
 type Scenario = components["schemas"]["Scenario"];
 type ScenarioSet = components["schemas"]["ScenarioSet"];
@@ -256,7 +257,7 @@ export function CompareCard({ withRun = true }: { withRun?: boolean }) {
     try {
       const j = await run("/tuning/compare", undefined, T("cmp_title"));
       if (j.state === "done") set({ cmp: await request<CmpRow[]>("GET", `/jobs/${j.id}/result`) });
-    } finally { set({ cmpBusy: false }); }
+    } catch (e) { toastError(e); } finally { set({ cmpBusy: false }); }
   };
   useEffect(() => { if (view === "all" && !rows && !busy && info.data) void go(); }, [view, info.data]);   // eslint-disable-line react-hooks/exhaustive-deps
   const pick = async (q: Pick<CmpRow, "method" | "crit" | "ctype"> & Partial<CmpRow>) => {
@@ -290,8 +291,9 @@ export function CompareCard({ withRun = true }: { withRun?: boolean }) {
         {rows && <button type="button" className="btn tn-right" data-testid="cmp-csv" title={T("tun_ui_cmp_csv_help")} onClick={csv}>
           {T("tun_ui_cmp_csv")}</button>}
         {rows && <CopyTableButton target={() => cmpRef.current} />}
-        {withRun && <button className={"btn" + (rows ? "" : " tn-right")} disabled={busy} onClick={() => void go()} data-testid="cmp-run">
-          {busy ? "…" : T("tn_methods_run")}</button>}
+        {withRun && <RunButton className={"btn" + (rows ? "" : " tn-right")} busy={busy} kind="/tuning/compare" onClick={() => void go()}
+          data-testid="cmp-run">{T("tn_methods_run")}</RunButton>}
+        {!withRun && busy && <Waiting kind="/tuning/compare" />}
       </div>
       <div className="tn-scroll">
         <table ref={cmpRef} className="tn-tbl" data-testid="cmp-table"><thead><tr><th>{T("col_method")}</th>

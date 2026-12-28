@@ -23,6 +23,18 @@
 .qs-skeleton i:nth-child(3) { width: 60%; }
 @keyframes qs-pulse { 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .qs-skeleton i { animation: none; } }
+/* Čekání na výpočet (Waiting.tsx): kolečko a běžící čas; při omezeném pohybu kolečko stojí a běží jen čas */
+.waiting { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.wait-spin { display: inline-block; flex: none; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%; animation: wait-spin .9s linear infinite; }
+.wait-time { font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+@keyframes wait-spin { to { transform: rotate(360deg); } }
+.btn[aria-busy="true"]:disabled { opacity: 1; cursor: progress; }        /* text čekání musí zůstat čitelný */
+/* úloha ve stavovém řádku: přes ukazatel běží pruh, i když výpočet podíl nehlásí */
+.job-bar { position: relative; display: inline-flex; overflow: hidden; border-radius: 3px; }
+.job-bar.run::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--pid-accent), transparent) 0 0 / 40% 100% no-repeat; animation: qs-bar 1.1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .wait-spin { animation: none; } .job-bar.run::after { animation: none; content: none; } }
 .qs-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .qs-msg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; color: var(--pid-muted); }
 .qs-err { color: var(--pid-err); }

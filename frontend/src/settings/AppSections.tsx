@@ -9,6 +9,7 @@ import { Commit, parse } from "../tabs/data/sources/Commit";
 import { type AppSettings, exportSettings, importSettings, patchSettings, removeLogo, resetSettings, uploadLogo, useAppSettings, useThresholdSchema } from "./appSettings";
 import { saveBlob, useControllers } from "./ctlApi";
 import { usePublic } from "../deploy";
+import { LoadingSkeleton } from "../components/QueryState";
 
 type Upd = (fn: (s: AppSettings) => void) => void;
 
@@ -331,7 +332,7 @@ export function IoSec() {
 
 export function AppSection({ id }: { id: string }) {
   const s = useAppSettings().data;
-  if (!s) return <section className="card rg-sec">…</section>;
+  if (!s) return <section className="card rg-sec"><LoadingSkeleton /></section>;
   switch (id) {
     case "general": return <GeneralSec s={s} />;
     case "appearance": return <AppearanceSec s={s} />;

@@ -224,7 +224,7 @@ export function LoopsSide() {
         <label className="field" title={T("h_au_window")}><span>{T("dk_to")}</span>
           <input type="number" value={b ?? String(dur)} disabled={whole} data-testid="audit-b" onChange={(e) => setB(e.target.value)} /></label>
       </SideCard>
-      <PrimaryAction disabled={busy} onClick={() => void run()} testid="audit-run" title={T("au_project_h")}>{T("au_run")}</PrimaryAction>
+      <PrimaryAction busy={busy} onClick={() => void run()} testid="audit-run" title={T("au_project_h")}>{T("au_run")}</PrimaryAction>
       {err && <div className="err small" role="alert">{err}</div>}
       <SideCard title={T("au_sec_help")} defaultOpen={false} testid="audit-side-help"><Md text={T("au_help")} /></SideCard>
     </>

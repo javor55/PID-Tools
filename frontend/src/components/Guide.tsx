@@ -11,6 +11,7 @@ import { useT, useTexts } from "../i18n";
 import { modelSubOf, type TabId, useUi } from "../store";
 import { PublicNotice } from "../deploy";
 import { LabelHelp, Md } from "./Ui";
+import { LoadingSkeleton } from "./QueryState";
 
 export type Guide = components["schemas"]["Guide"];
 type Action = NonNullable<components["schemas"]["GuideCheck"]["action"]>;
@@ -208,7 +209,7 @@ export function HelpButton() {
         </nav>
         <div className="g-body">
           {!q.trim() && <PublicNotice />}
-          {!data ? <p className="muted">{g.isError ? T("ui_guide_err") : "…"}</p>
+          {!data ? g.isError ? <p className="muted">{T("ui_guide_err")}</p> : g.isLoading && <LoadingSkeleton />
             : q.trim() ? <Results q={q} g={data} />
             : card === "steps" ? <Steps g={data} />
             : card === "checklist" ? <Checklist g={data} go={go} />

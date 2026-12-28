@@ -14,6 +14,7 @@ import { useUi } from "../store";
 import { LoopsMain, LoopsSide } from "./LoopsTab";
 import "../styles/tri.css";
 import { rowPick } from "../lib/a11y";
+import { toastError } from "../components/Toasts";
 
 export type TriageResult = components["schemas"]["TriageResult"];
 type Row = components["schemas"]["TriageLoop"];
@@ -218,11 +219,11 @@ export function TriageSide() {
   const res = useTriage().data;
   const [busy, setBusy] = useState(false);
   if (!ws?.has_data) return null;
-  const go = async () => { setBusy(true); try { await run("/triage", undefined, T("tri_running")); } finally { setBusy(false); } };
+  const go = async () => { setBusy(true); try { await run("/triage", undefined, T("tri_run")); } catch (e) { toastError(e); } finally { setBusy(false); } };
   return (
     <>
-      <PrimaryAction onClick={() => void go()} disabled={busy} testid="tri-run" title={T("tri_h_run")}>
-        {busy ? T("tri_running") : T(res?.ready ? "tri_rerun" : "tri_run")}
+      <PrimaryAction onClick={() => void go()} busy={busy} kind="/triage" wait={T("tri_running")} testid="tri-run" title={T("tri_h_run")}>
+        {T(res?.ready ? "tri_rerun" : "tri_run")}
       </PrimaryAction>
       <ThresholdCard />
       <LoopsSide />

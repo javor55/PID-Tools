@@ -150,5 +150,5 @@ export function ModelChart({ ws, grid, curves, raw, windows, model, winMode, uni
 
   useViewerMount(box, data, { onLayout, onWins: (w) => onWins(w as WinsOut), onMode });
 
-  return <div ref={box} className="viewer-host" data-testid="model-trend" aria-busy={!built || !spans} />;
+  return <div ref={box} className={built && spans ? "viewer-host" : "viewer-host is-busy"} data-testid="model-trend" aria-busy={!built || !spans} />;
 }
