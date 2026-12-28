@@ -13,7 +13,7 @@ Přenos poruchy má stejné struktury jako MV (P0D … I1D, parametr dstruct); p
 import numpy as np
 
 from .identification import flat_inputs, least_squares, restarts
-from .models import MODELS, dist_setup, dist_starts, dist_struct, model_dev, n_free, order_dists
+from .models import MODELS, SimMemo, dist_setup, dist_starts, dist_struct, model_dev, n_free, order_dists
 
 
 def merge_windows(wins, n):
@@ -147,10 +147,12 @@ def fit_windows(code, t, pv, mv, h, dists=(), wins=(), valid=None, theta_max=Non
     th_free = not fixed_mask[th_idx]
 
     def make_resid(Ws, hk):
+        pairs = [(w, SimMemo(len(w.t), 2_000_000 // len(Ws))) for w in Ws]
+
         def resid(z):
             p = [float(v) for v in z[:nf + 1]]
             pdl = _pdl_of(z, nf, nd, dkind)
-            return np.concatenate([w.proj(w.y - model_dev(code, p, pdl, w.t, w.du, w.dD, hk)) for w in Ws])
+            return np.concatenate([w.proj(w.y - model_dev(code, p, pdl, w.t, w.du, w.dD, hk, m)) for w, m in pairs])
         return resid
 
     n_all = sum(b - a for a, b in wins)

@@ -22,8 +22,12 @@
 - **Pokročilé struktury v *Ladění*:** nápověda jmenuje jen to, co záložka *APC* u smyčky doporučuje.
 - **Čitelnost:** kontrast textu aspoň 4,5 : 1 v obou vzhledech, i u názvů signálů a čísel os v grafech.
 - **Veřejný režim:** výchozí počet souběžných úloh se řídí limitem CPU kontejneru (`APP_CPUS`).
-- **Víc uživatelů najednou:** každý výpočet běží v jednom vlákně, takže se souběžné identifikace nezpomalují (dvě najednou na
-  4 jádrech: každá 14 s místo 24 s).
+- **Rychlejší identifikace:** modely se počítají souběžně na volných jádrech a dílčí simulace se neopakují. Den dat (86 400 vzorků,
+  1 porucha, 5 modelů): 5,5 s na 4 jádrech, 7,6 s na 2 (dřív 17 s), výsledky jsou stejné. Panel *Model* během výpočtu ukazuje
+  hotové modely s FIT.
+- **Návrh OPT na scénáři** běží jako úloha s průběhem a dá se zrušit.
+- **Víc uživatelů najednou:** souběžné výpočty se navzájem nezpomalují (dvě identifikace najednou na 4 jádrech: 6 a 9 s místo
+  24 s každá). `PIDTOOLS_JOB_PROCS` omezí procesy všech výpočtů dohromady.
 - **Dokumentace:** nový [návod k nasazení](navod-nasazeni.md), příručka podle dnešních obrazovek, opravené údaje o záchranných
   kopiích a ukládání dat, známá omezení identifikace. Nálezy z kontroly před nasazením a tickety: [audit-2026-12.md](audit-2026-12.md).
 - **Dlouhé záznamy v grafech:** Trendy, Model › Identifikace a Diagnostika už nestahují celý záznam. Načtou přehled v rozlišení

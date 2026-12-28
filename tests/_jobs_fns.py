@@ -28,3 +28,17 @@ def blas_threads():
     """Počet vláken OpenBLAS, který úloha zdědila (proměnnou čte knihovna při načtení numpy)."""
     import os
     return os.environ.get("OPENBLAS_NUM_THREADS")
+
+
+def part(dt, name, progress=None):
+    """Jedna část úlohy: chvíli čeká a vrátí své jméno, číslo procesu a čas začátku a konce."""
+    import os
+    a = time.time()
+    if progress:
+        progress(0.0, name)
+    time.sleep(dt)
+    if name == "chyba":
+        raise ValueError("vadná část")
+    if name == "pád":
+        os._exit(3)
+    return dict(name=name, pid=os.getpid(), a=a, b=time.time())

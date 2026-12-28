@@ -2,6 +2,8 @@
 Identifikace: nastavení, režim MAN / AUTO a kombinovaná identifikace, identifikace a dofitování, ruční úpravy
 parametrů, aktuálnost modelu, křížové ověření, nejistota a shoda modelu s daty (M4b).
 """
+from dataclasses import replace
+
 import numpy as np
 
 from ...core import pd_z, predict, predict_windows
@@ -121,35 +123,41 @@ class IdentMixin(WsBase):
     def identify(self, progress=None):
         """
         Identifikace zvolených modelů: na společném úseku (v AUTO i doladění v uzavřené smyčce), nebo z úseků podle
-        vstupů (s kontrolními odhady po úsecích). Vrací chyby [(kód, text)].
+        vstupů (s kontrolními odhady po úsecích). Vrací chyby [(kód, text)]. Modely na sobě nezávisí: úloha je počítá
+        ve více procesech (`identify_one`) a výsledky pak složí (`identify_join`).
         """
+        out = []
+        for i, c in enumerate(self.id_settings().chosen):
+            if progress:
+                progress(i, c)
+            out.append(self.identify_one(c))
+        return self.identify_join(out)
+
+    def identify_one(self, code):
+        """Identifikace jednoho modelu beze změny stavu: ({kód: výsledek} nebo {}, chyby [(kód, text)])."""
+        s = replace(self.id_settings(), chosen=(code,))
         if self.inputs_mode:
-            return self._identify_windows(progress)
+            if not self.win_idx:
+                return {}, []
+            res, errs = mdl.identify_windows_all(*self.win_data(), s, self.dkinds(), self.dsigns(), mixed=self.mixed(),
+                                                 d_full=list(self.grid.dists))
+            for c in res:
+                res[c]["dv_chk"] = self.window_checks(c, res[c])
+            return res, errs
         ts, pv, mv, d = self.segment()
         Ts = self.seg.Ts
-        res, errs = mdl.identify_all(ts, pv, mv, Ts, d, self.id_settings(), progress=progress,
-                                     d_full=list(self.grid.dists), dkinds=self.dkinds())
+        res, errs = mdl.identify_all(ts, pv, mv, Ts, d, s, d_full=list(self.grid.dists), dkinds=self.dkinds())
         if res and self.id_closed:
-            n = len(res)
-            ctrl = {k: v for k, v in self.set_ctrl_plain(1).items()}
-            res, e2 = mdl.identify_cl_all(res, ts, self.P(self.seg.sp_e), pv, mv, Ts, d, ctrl,
-                                          self.id_settings(),
-                                          progress=(lambda i, c: progress(n + i, c)) if progress else None)
+            res, e2 = mdl.identify_cl_all(res, ts, self.P(self.seg.sp_e), pv, mv, Ts, d, dict(self.set_ctrl_plain(1)), s)
             errs = errs + e2
-        if res:
-            self.fit = FitState(res=res, dnames=list(self.c_d), key=self.fit_key())
-            self.settings["mcode"] = mdl.best(res)
-            for c in res:
-                self.reset_edits(c)
-        return errs
+        return res, errs
 
-    def _identify_windows(self, progress=None):
-        if not self.win_idx:
+    def identify_join(self, parts):
+        """Výsledky `identify_one` v pořadí zvolených modelů → fit prostoru; vrací chyby [(kód, text)]."""
+        if self.inputs_mode and not self.win_idx:
             return [("—", "err_no_windows")]
-        res, errs = mdl.identify_windows_all(*self.win_data(), self.id_settings(), self.dkinds(), self.dsigns(),
-                                             progress=progress, mixed=self.mixed(), d_full=list(self.grid.dists))
-        for c in res:
-            res[c]["dv_chk"] = self.window_checks(c, res[c])
+        res = {c: r for one, _ in parts for c, r in one.items()}
+        errs = [e for _, es in parts for e in es]
         if res:
             self.fit = FitState(res=res, dnames=list(self.c_d), key=self.fit_key())
             self.settings["mcode"] = mdl.best(res)

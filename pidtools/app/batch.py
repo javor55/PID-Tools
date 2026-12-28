@@ -79,7 +79,7 @@ def plan(proj, loops, action, params):
 
 # ---- zpracování jedné smyčky (v procesu úlohy; vrací (stav, důvod, změna k zapsání do smyčky))
 def _identify(ws, runner, prog):
-    steps = len(ws.get("chosen")) * (2 if ws.id_closed and not ws.inputs_mode else 1)
+    steps = len(ws.get("chosen"))
     before = ws.fit
     out = runner(ws, "identify", steps=steps, progress=prog)
     if ws.fit is before:                      # nový výsledek nevznikl: žádný model se nepodařilo identifikovat
@@ -108,7 +108,7 @@ def _accept(ws):
 
 def run(items, action, params, runner, progress=None, partial=None):
     """
-    Úloha (app.jobs): smyčky postupně. `runner` = api.tasks.run (metoda prostoru + stav k přenosu). Po každé smyčce
+    Úloha (app.jobs): smyčky postupně. `runner` = app.tasks.run (metoda prostoru + stav k přenosu). Po každé smyčce
     `partial({loop, name, status, reason, delta})`; návratová hodnota = seznam řádků výsledku bez `delta`.
     Chyba jedné smyčky (ValueError, RuntimeError …) ji označí jako error s textem a úloha pokračuje dalšími.
     """

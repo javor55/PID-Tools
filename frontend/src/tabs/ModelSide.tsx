@@ -403,6 +403,22 @@ function Validation({ model }: { model?: ModelState }) {
   );
 }
 
+/** Průběh identifikace: hotové modely s FIT, ostatní tlumeně. Po dokončení zmizí – vše je pak v tabulce modelů. */
+function IdentProgress({ codes, parts }: { codes: string[]; parts: components["schemas"]["JobPart"][] }) {
+  const T = useT();
+  const dec = useDec();
+  const by = new Map(parts.map((p) => [p.name, p.value]));
+  return (
+    <div className="ms-parts small" role="status" aria-busy="true" aria-label={T("id_parts")} data-testid="ident-parts">
+      {codes.map((c) => {
+        const v = by.get(c);
+        return <span key={c} className={v === undefined ? "muted" : "mono"} data-done={v === undefined ? undefined : ""}>
+          {c}{v === undefined ? "" : v === null ? " –" : ` ${v.toFixed(1).replace(".", dec)} %`}</span>;
+      })}
+    </div>
+  );
+}
+
 export function ModelSide() {
   const T = useT();
   const wid = useUi((s) => s.wid);
@@ -420,6 +436,7 @@ export function ModelSide() {
   const idKey = ident ? "-open" : "-closed";
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [parts, setParts] = useState<components["schemas"]["JobPart"][]>([]);      // modely hotové během výpočtu
   if (!ws?.has_data) return null;
   const chosen = (st.chosen as string[] | undefined) ?? [...MODELS];
   const idMode = (st.id_mode as string) ?? "auto";
@@ -430,8 +447,8 @@ export function ModelSide() {
   const procType = (st.proc_type as string) ?? "auto";
 
   const identify = async () => {
-    setBusy(true); setErr(null);
-    const j = await run("/identify", undefined, T("ms_identif"));
+    setBusy(true); setErr(null); setParts([]);
+    const j = await run("/identify", undefined, T("ms_identif"), { onUpdate: (x) => setParts(x.parts ?? []) });
     if (j.state !== "done") setErr(j.error ?? j.state);
     setBusy(false);
   };
@@ -464,6 +481,7 @@ export function ModelSide() {
           {T("ui_model_run")}</PrimaryAction>
         <div className="small muted">{T("ms_fit_note")}</div>
         <IdStepWarn />
+        {busy && <IdentProgress codes={chosen} parts={parts} />}
         {err && <div className="err small" role="alert">{err}</div>}
       </div>
 

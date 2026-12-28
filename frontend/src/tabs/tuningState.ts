@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { request } from "../api/client";
 import type { components } from "../api/schema";
 import { useSettings } from "../data";
+import { useJobRunner } from "../jobs";
 import { useUi } from "../store";
 
 export type Suggestion = components["schemas"]["Suggestion"] & { sig?: string; t?: string; fromRow?: boolean };
@@ -58,13 +59,24 @@ export function settingsSig(st: Record<string, unknown>): string {
 /** Výpočet návrhu zvolenou metodou (tlačítko Vypočítat, automaticky u rychlých metod, převzetí řádku porovnání). */
 export function useCalc() {
   const wid = useUi((s) => s.wid);
+  const run = useJobRunner();
   const st = useSettings().data ?? {};
   const sig = settingsSig(st);
   return async (method: string) => {
     useTun.setState({ err: null, busy: true });
     try {
       const tcv = Number(st[`tc|${String(st.mcode ?? "")}|${method}|${String(st.ctype ?? "PI")}`]);      // τc zadané uživatelem
-      const sug = await request<Suggestion>("POST", `/workspaces/${wid}/tuning/suggest`, { method, ...(tcv > 0 ? { tc: tcv } : {}) });
+      const body = { method, ...(tcv > 0 ? { tc: tcv } : {}) };
+      let sug: Suggestion;
+      if (method === "OPT" && st.opt_target === "scen" && st.opt_crit !== "MIGO") {      // trvá sekundy: úloha, dá se zrušit
+        const j = await run("/tuning/suggest/job", body, "OPT", { silent: true, groups: [] });
+        if (j.state !== "done") {
+          useTun.setState({ err: j.state === "cancelled" ? null : j.error ?? j.state, busy: false });
+          return;
+        }
+        sug = await request<Suggestion>("GET", `/jobs/${j.id}/result`);
+      } else sug = await request<Suggestion>("POST", `/workspaces/${wid}/tuning/suggest`, body);
+      if (useUi.getState().wid !== wid) return;                // mezitím otevřený jiný projekt (stav už je vynulovaný)
       useTun.setState({ sug: { ...sug, sig: `${method}|${sig}`, t: new Date().toLocaleTimeString() }, busy: false });
     } catch (e) { useTun.setState({ err: String((e as Error).message), busy: false }); }
   };

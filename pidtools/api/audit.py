@@ -11,11 +11,10 @@ from pydantic import BaseModel, Field
 
 from .. import i18n
 from ..app import audit
-from ..app import batch, triage
+from ..app import batch, tasks, triage
 from ..app import tuning as tun
 from ..app import tuning_export as tex
 from ..app.signalpack import minmax_idx
-from . import tasks
 from .common import JobInfo, job_info
 from .data import _plain
 

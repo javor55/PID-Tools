@@ -3007,5 +3007,6 @@
  "drop_type": "{name} sem nejde načíst – použijte CSV, TXT, XLSX nebo XLS. Projekt (.pidproj) se otevírá tlačítkem Otevřít projekt.",
  "drop_added": "{name} přidán – signály z něj přiřadíte v Data › Zdroje a smyčky",
  "ui_data_thin": "přehledy celého záznamu po {ts} s",
- "id_step_warn": "Úsek identifikace je dlouhý, proto se počítá s krokem {ts} s (data mají {t0} s). Kratší úsek dá přesnější dopravní zpoždění."
+ "id_step_warn": "Úsek identifikace je dlouhý, proto se počítá s krokem {ts} s (data mají {t0} s). Kratší úsek dá přesnější dopravní zpoždění.",
+ "id_parts": "Hotové modely a jejich FIT"
 }

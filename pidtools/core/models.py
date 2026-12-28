@@ -111,20 +111,45 @@ def n_free(code: str) -> int:
     return len(MODELS[code]["params"]) - 1
 
 # ================================================================ simulace modelu
-def simulate(code: str, p: list[float], t: np.ndarray, du: np.ndarray, h: float) -> np.ndarray:
+class SimMemo:
+    """
+    Paměť mezivýsledků simulace pro hledání parametrů (TICKET-035). Numerická derivace mění vždy jen jeden parametr, takže
+    zpožděný vstup a první setrvačnost jsou většinou stejné jako v předchozí simulaci. Výsledek je bit po bitu shodný
+    s výpočtem bez paměti. Platí jen pro jedny vstupy (t, du, dD) a jeden krok h; drží nejvýš `cells` hodnot.
+    """
+
+    def __init__(self, n, cells=2_000_000):
+        self.cap = max(4, min(24, cells // max(n, 1)))
+        self._d = {}
+
+    def get(self, key, fn):
+        y = self._d.pop(key, None)
+        if y is None:
+            y = fn()
+            if len(self._d) >= self.cap:
+                del self._d[next(iter(self._d))]        # nejdéle nepoužitý
+        self._d[key] = y
+        return y
+
+
+def _shape(x, th, Ts, cum, t, h, memo=None, j=0):
+    """Vstup x (pořadí j) zpožděný o th, po setrvačnostech Ts a u integrace (cum) nasčítaný – bez zesílení."""
+    def step(key, fn):
+        return fn() if memo is None else memo.get((j, *key), fn)
+    y, key = step((th,), lambda: np.interp(t - th, t, x, left=0.0)), (th,)
+    for T in Ts:
+        key = (*key, T)
+        y = step(key, lambda y=y, T=T: _lag(y, T, h))
+    return step((*key, "sum"), lambda: np.cumsum(y)) if cum else y
+
+
+def simulate(code: str, p: list[float], t: np.ndarray, du: np.ndarray, h: float, memo: SimMemo | None = None) -> np.ndarray:
     """Odezva MV -> PV (odchylka) na odchylku MV `du`, rovnoměrná mřížka s krokem h."""
-    ud = np.interp(t - p[-1], t, du, left=0.0)
-    if code == "P0D":
-        return p[0] * ud
-    if code == "P1D":
-        return p[0] * _lag(ud, p[1], h)
-    if code == "P2D":
-        return p[0] * _lag(_lag(ud, p[1], h), p[2], h)
-    if code == "I0D":
-        return p[0] * np.cumsum(ud) * h
-    if code == "I1D":
-        return p[0] * np.cumsum(_lag(ud, p[1], h)) * h
-    raise ValueError(code)
+    if code not in MODELS:
+        raise ValueError(code)
+    integ = MODELS[code]["integ"]
+    y = p[0] * _shape(du, p[-1], p[1:n_free(code)], integ, t, h, memo)
+    return y * h if integ else y
 
 
 def dist_integ(integ, pd):
@@ -133,22 +158,19 @@ def dist_integ(integ, pd):
     return integ if kind == 0 else kind == 2
 
 
-def simulate_dist(integ, pd, t, dd, h):
+def simulate_dist(integ, pd, t, dd, h, memo=None, j=1):
     K, T, th = pd[:3]
-    y = np.interp(t - th, t, dd, left=0.0)
-    if T > 0:
-        y = _lag(y, T, h)
-    if len(pd) > 4 and pd[4] > 0:
-        y = _lag(y, pd[4], h)
-    y = K * y
+    Ts = [v for v in (T, pd[4] if len(pd) > 4 else 0.0) if v > 0]
+    y = K * _shape(dd, th, Ts, False, t, h, memo, j)
     return np.cumsum(y) * h if dist_integ(integ, pd) else y
 
 
-def model_dev(code, p, pdl, t, du, dD, h):
-    y = simulate(code, p, t, du, h)
+def model_dev(code, p, pdl, t, du, dD, h, memo=None):
+    """Odezva modelu na odchylky MV a poruch; memo = SimMemo opakovaných simulací se stejnými vstupy (hledání parametrů)."""
+    y = simulate(code, p, t, du, h, memo)
     integ = MODELS[code]["integ"]
-    for pd, dd in zip(pdl, dD):
-        y = y + simulate_dist(integ, pd, t, dd, h)
+    for j, (pd, dd) in enumerate(zip(pdl, dD), 1):
+        y = y + simulate_dist(integ, pd, t, dd, h, memo, j)
     return y
 
 

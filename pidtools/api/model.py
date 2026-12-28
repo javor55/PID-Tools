@@ -3,7 +3,7 @@ API – model (M9): úseky podle vstupů a vyřazení dat, identifikace (úloha 
 ruční úpravy a dofitování, křížové ověření, nejistota (bootstrap) a průběhy modelu pro graf.
 
 Výpočty běží jako úlohy (app.jobs) na odlehčené kopii pracovního prostoru (Workspace.lean); po dokončení se
-výsledek zapíše do prostoru (api.tasks.apply). Nastavení identifikace (chosen, thmax, dist_level, id_mode,
+výsledek zapíše do prostoru (app.tasks.apply). Nastavení identifikace (chosen, thmax, dist_level, id_mode,
 win_mode, ed|…, fx|…) se mění přes PATCH /settings.
 """
 from typing import Annotated, Literal
@@ -15,9 +15,8 @@ from pydantic import BaseModel, Field
 from ..app import loopmode as lm
 from ..core import DIST_FIELDS, pd_z, step_response
 from ..app import model as mdl
-from ..app import signalpack
+from ..app import signalpack, tasks
 from ..app import windows as wn
-from . import tasks
 from .data import _plain
 from .common import JobInfo, job_info, model_params
 
@@ -330,6 +329,12 @@ def _curves_frame(ws):
     return signalpack.frame(signalpack.pack(list(cols), ws.t, cols.__getitem__, cap=None))
 
 
+def _part_fit(code, out):
+    """Hotový model pro stav úlohy: FIT, nebo None, když se nepodařil."""
+    r = out[0].get(code)
+    return dict(name=code, value=None if r is None else float(r["fit"]))
+
+
 def router(get_proj, jobs):
     r = APIRouter(prefix="/workspaces/{wid}", tags=["model"])
 
@@ -345,8 +350,8 @@ def router(get_proj, jobs):
             raise HTTPException(409, "no model")
         return ws
 
-    def submit(wid, ws, method, args=(), kwargs=None, steps=1, key=None, timeout=1800):
-        """Úloha nad kopií prostoru; výsledek se po dokončení zapíše do prostoru (pokud mezitím nezmizel)."""
+    def writer(wid):
+        """Zápis výsledku úlohy do prostoru (pokud mezitím nezmizel)."""
         def done(out):
             try:
                 proj = get_proj(wid)
@@ -354,8 +359,11 @@ def router(get_proj, jobs):
                 return
             proj.undo_clear()                       # výsledek úlohy mění model a nastavení: zpět / znovu by neplatilo
             tasks.apply(proj.state, out)
-        jid = jobs.submit(tasks.run, ws.lean(), method, args, kwargs, steps, key=key, timeout=timeout,
-                          on_done=done)
+        return done
+
+    def submit(wid, ws, method, args=(), kwargs=None, steps=1, timeout=1800):
+        """Úloha nad kopií prostoru; výsledek se po dokončení zapíše do prostoru."""
+        jid = jobs.submit(tasks.run, ws.lean(), method, args, kwargs, steps, timeout=timeout, on_done=writer(wid))
         return job_info(jobs, jid)
 
     @r.get("/windows", response_model=WindowsInfo)
@@ -381,10 +389,16 @@ def router(get_proj, jobs):
 
     @r.post("/identify", response_model=JobInfo)
     def identify(wid: str):
-        """Identifikace zvolených modelů (úloha). Výsledek: GET /model."""
+        """
+        Identifikace zvolených modelů (úloha): každý model se počítá zvlášť, na volných jádrech souběžně. Stav úlohy
+        průběžně hlásí hotové modely a jejich FIT (`parts`). Výsledek: GET /model.
+        """
         ws = need_data(wid)
-        steps = len(ws.get("chosen")) * (2 if ws.id_closed and not ws.inputs_mode else 1)
-        return submit(wid, ws, "identify", steps=steps, key=(wid, "identify", repr(ws.fit_key())))
+        lean, order = ws.lean(), tasks.identify_parts(ws)
+        jid = jobs.submit(tasks.identify_one, lean, parts=order, finish=lambda out: tasks.identify_join(lean, order, out),
+                          on_part=_part_fit, key=(wid, "identify", repr(ws.fit_key())), timeout=1800,
+                          on_done=writer(wid))
+        return job_info(jobs, jid)
 
     @r.get("/model", response_model=ModelState)
     def get_model(wid: str):

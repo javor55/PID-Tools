@@ -82,6 +82,7 @@ class DeployConfig:
     max_workspaces_user: int = 5
     max_jobs: int = 2                      # souběžně běžících procesů úloh
     max_jobs_user: int = 2                 # čekajících + běžících na uživatele
+    job_procs: int = 0                     # procesů všech úloh dohromady (identifikace počítá modely souběžně); 0 = podle CPU
     max_upload_mb: float = 100.0
     log_level: str = "INFO"
     cors: tuple = ()
@@ -133,6 +134,7 @@ class DeployConfig:
             ttl=num("WORKSPACE_TTL", d.ttl), max_workspaces=num("MAX_WORKSPACES", d.max_workspaces, int),
             max_workspaces_user=num("MAX_WORKSPACES_USER", d.max_workspaces_user, int),
             max_jobs=num("MAX_JOBS", d.max_jobs, int), max_jobs_user=num("MAX_JOBS_USER", d.max_jobs_user, int),
+            job_procs=num("JOB_PROCS", d.job_procs, int),
             max_upload_mb=num("MAX_UPLOAD_MB", d.max_upload_mb),
             log_level=e.get("PIDTOOLS_LOG_LEVEL", d.log_level).strip().upper() or d.log_level,
             cors=tuple(x.strip() for x in e.get("PIDTOOLS_CORS", "").split(",") if x.strip()),
@@ -335,8 +337,8 @@ class TeamJobs(JobManager):
 def make_jobs(team, max_jobs):
     """Správce úloh: v týmovém režimu s vlastníky a limity; ve veřejném i s celkovým limitem (běžící + fronta)."""
     if team is None:
-        return JobManager(max_parallel=max_jobs)
-    return TeamJobs(max_jobs, team.max_jobs_user, max_total=max_jobs + team.max_queue if team.public else 0,
+        return JobManager(max_parallel=max_jobs, max_procs=max(max_jobs, cpu_limit()))
+    return TeamJobs(max_jobs, team.max_jobs_user, max_procs=team.job_procs or max(max_jobs, cpu_limit()), max_total=max_jobs + team.max_queue if team.public else 0,
                     public=team.public)
 
 

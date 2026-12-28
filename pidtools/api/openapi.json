@@ -4610,6 +4610,13 @@
       "title": "Id",
       "type": "string"
      },
+     "parts": {
+      "items": {
+       "$ref": "#/components/schemas/JobPart"
+      },
+      "title": "Parts",
+      "type": "array"
+     },
      "progress": {
       "title": "Progress",
       "type": "number"
@@ -4642,6 +4649,31 @@
      "created"
     ],
     "title": "JobInfo",
+    "type": "object"
+   },
+   "JobPart": {
+    "description": "Hotová část úlohy (u identifikace model a jeho FIT [%]; None = nepodařilo se).",
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "JobPart",
     "type": "object"
    },
    "JournalList": {
@@ -21906,7 +21938,7 @@
   },
   "/api/v1/workspaces/{wid}/identify": {
    "post": {
-    "description": "Identifikace zvolených modelů (úloha). Výsledek: GET /model.",
+    "description": "Identifikace zvolených modelů (úloha): každý model se počítá zvlášť, na volných jádrech souběžně. Stav úlohy\nprůběžně hlásí hotové modely a jejich FIT (`parts`). Výsledek: GET /model.",
     "operationId": "identify_api_v1_workspaces__wid__identify_post",
     "parameters": [
      {
@@ -29752,6 +29784,91 @@
      }
     },
     "summary": "Suggest",
+    "tags": [
+     "tuning"
+    ]
+   }
+  },
+  "/api/v1/workspaces/{wid}/tuning/suggest/job": {
+   "post": {
+    "description": "Návrh jako úloha – pro optimalizaci na scénáři, která trvá sekundy (výsledek: GET /jobs/{id}/result = Suggestion).",
+    "operationId": "suggest_job_api_v1_workspaces__wid__tuning_suggest_job_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "wid",
+      "required": true,
+      "schema": {
+       "title": "Wid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-pid-token",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Pid-Token"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SuggestReq"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/JobInfo"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Suggest Job",
     "tags": [
      "tuning"
     ]

@@ -68,7 +68,8 @@ core          pidtools/core – identification, tuning, simulation, APC  (numpy 
 - `frontend/` (React + TypeScript, Vite) is the only UI over the API. `npm run build` writes it to
   `pidtools/api/ui`, which the API serves at `/`. Types come from `openapi.json`, and CI builds and tests it.
   See `frontend/README.md`.
-- Long computations for the API run as jobs (`app.jobs`): one process per job, progress, cancel, timeout and a
+- Long computations for the API run as jobs (`app.jobs`): one process per job (a job made of independent parts, such as the
+  models of an identification, takes more processes while some are free – `parts`, `max_procs`), progress, cancel, timeout and a
   result cache by input key.
 - Golden cases (`tools/golden.py`, `tests/golden/`, checked by `tests/test_golden.py`) hold the results of the
   whole workflow on a fixed data set. A deliberate change of results is regenerated with

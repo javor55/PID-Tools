@@ -10,9 +10,9 @@ import { useUi } from "./store";
 export function useJobRunner() {
   const qc = useQueryClient();
   const { wid, putJob, dropJob } = useUi();
-  return useCallback(async (path: string, body?: unknown, label?: string, opts?: { silent?: boolean; groups?: Group[] }): Promise<JobInfo> => {
+  return useCallback(async (path: string, body?: unknown, label?: string, opts?: { silent?: boolean; groups?: Group[]; onUpdate?: (j: JobInfo) => void }): Promise<JobInfo> => {
     const j = await request<JobInfo>("POST", `/workspaces/${wid}${path}`, body);
-    const show = (x: JobInfo) => putJob({ ...x, text: x.text || label || "" });
+    const show = (x: JobInfo) => { putJob({ ...x, text: x.text || label || "" }); opts?.onUpdate?.(x); };
     show(j);
     return new Promise((resolve) => {
       const finish = (x: JobInfo) => {

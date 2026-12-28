@@ -18,7 +18,7 @@ from ..app import frequency as fq
 from ..app import live
 from ..app import loopmode as lm
 from ..app import scenario as scn
-from ..app import signalpack
+from ..app import signalpack, tasks
 from ..app import tuning as tun
 from ..app import tuning_export as tex
 from ..app import undo
@@ -305,6 +305,33 @@ def _live_cascade(ws, proj):
                 octrl=c["octrl"], source=str(src))
 
 
+def _method(ws, body):
+    """Metoda návrhu: zadaná, jinak uložená u modelu; metoda, která pro model není, = 422."""
+    method = body.method or ws.get(f"method|{ws.get('mcode')}", tun.DEFAULT_METHOD)
+    if method not in ws.methods():
+        raise HTTPException(422, f"method not available: {method}")
+    return method
+
+
+def _suggestion(ws, s, method, tc):
+    """Výsledek `ws.suggest` s hodnotami bloku, robustností, upozorněními a kontrolami věrohodnosti."""
+    code, p, _ = ws.model
+    g1: float | None = float(ws.get("set1_gain"))
+    g1 = None if tun.is_placeholder(g1, float(ws.get("set1_ti")), float(ws.get("set1_td"))) else g1
+    checks = lm.tuning_checks(code, p, float(s["Kc"]), ws.id_step, g1)
+    vals, warns = _view(ws, float(s["Kc"]), float(s["Ti"]), float(s["Td"]))
+    base = ws.base_ctrl()
+    tc = (tc or tun.default_tc(code, p, base["SampleTime"], method, ws.get("ctype"), base["DiffGain"])
+          ) if method in ("SIMC", "iSIMC", "Lambda") else None
+    rb = ws.ctrl_metrics(ws.ctrl_of(s), worst=False, mt=True)
+    return Suggestion(method=method, Kc=float(s["Kc"]), Ti=float(s["Ti"]), Td=float(s["Td"]),
+                      notes=[Note(key=k, args=_plain(a)) for k, a in s.get("notes", [])],
+                      checks=[Note(key=k, args=_plain(a)) for k, a in checks], values=vals, warnings=warns, tc=tc,
+                      robust=Robust(stable=bool(rb["stable"]), Ms=_fin(rb["Ms"]), Mt=_fin(rb.get("Mt")),
+                                    GM=_fin(rb["GM"]), PM=_fin(rb["PM"])),
+                      approximate=bool(rb.get("approximate")))
+
+
 def router(get_proj, jobs):
     r = APIRouter(prefix="/workspaces/{wid}", tags=["tuning"])
 
@@ -357,28 +384,21 @@ def router(get_proj, jobs):
     def suggest(wid: str, body: SuggestReq):
         """Návrh ladění metodou (výchozí: metoda uložená u modelu) s upozorněními a kontrolami věrohodnosti."""
         ws = need_model(wid)
-        method = body.method or ws.get(f"method|{ws.get('mcode')}", tun.DEFAULT_METHOD)
-        if method not in ws.methods():
-            raise HTTPException(422, f"method not available: {method}")
+        method = _method(ws, body)
         try:
             s = ws.suggest(method, body.tc)
         except (ValueError, RuntimeError) as ex:
             raise HTTPException(400, str(ex)) from ex
-        code, p, _ = ws.model
-        g1: float | None = float(ws.get("set1_gain"))
-        g1 = None if tun.is_placeholder(g1, float(ws.get("set1_ti")), float(ws.get("set1_td"))) else g1
-        checks = lm.tuning_checks(code, p, float(s["Kc"]), ws.id_step, g1)
-        vals, warns = _view(ws, float(s["Kc"]), float(s["Ti"]), float(s["Td"]))
-        base = ws.base_ctrl()
-        tc = (body.tc or tun.default_tc(code, p, base["SampleTime"], method, ws.get("ctype"), base["DiffGain"])
-              ) if method in ("SIMC", "iSIMC", "Lambda") else None
-        rb = ws.ctrl_metrics(ws.ctrl_of(s), worst=False, mt=True)
-        return Suggestion(method=method, Kc=float(s["Kc"]), Ti=float(s["Ti"]), Td=float(s["Td"]),
-                          notes=[Note(key=k, args=_plain(a)) for k, a in s.get("notes", [])],
-                          checks=[Note(key=k, args=_plain(a)) for k, a in checks], values=vals, warnings=warns, tc=tc,
-                          robust=Robust(stable=bool(rb["stable"]), Ms=_fin(rb["Ms"]), Mt=_fin(rb.get("Mt")),
-                                        GM=_fin(rb["GM"]), PM=_fin(rb["PM"])),
-                          approximate=bool(rb.get("approximate")))
+        return _suggestion(ws, s, method, body.tc)
+
+    @r.post("/tuning/suggest/job", response_model=JobInfo)
+    def suggest_job(wid: str, body: SuggestReq):
+        """Návrh jako úloha – pro optimalizaci na scénáři, která trvá sekundy (výsledek: GET /jobs/{id}/result = Suggestion)."""
+        lean = need_model(wid).lean()
+        method = _method(lean, body)
+        jid = jobs.submit(tasks.suggest, lean, method, body.tc, timeout=600,
+                          finish=lambda s: _suggestion(lean, s, method, body.tc).model_dump())
+        return job_info(jobs, jid)
 
     @r.put("/tuning/sets/{n}", response_model=TuningInfo)
     def write_set(wid: str, n: int, body: WriteSet):
@@ -394,7 +414,6 @@ def router(get_proj, jobs):
     @r.post("/tuning/compare", response_model=JobInfo)
     def compare(wid: str):
         """Porovnání všech metod a kritérií pro PI i PID (úloha; výsledek: GET /jobs/{id}/result)."""
-        from . import tasks
         ws = need_model(wid)
         jid = jobs.submit(tasks.run, ws.lean(), "compare_methods", timeout=1800)
         return job_info(jobs, jid)

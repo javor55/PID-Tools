@@ -65,7 +65,8 @@ Bez přihlášení je API určené jednomu uživateli (token na příkazové ř�
 nebo reverzní proxy s přihlášením (např. přes firemní SSO) a HTTPS.
 
 **Nároky (orientačně):** jedna relace zabere řádově stovky MB paměti (velké exporty víc); optimalizace
-a gain scheduling krátce vytíží jedno jádro CPU. Pro malý tým by měla stačit 2 jádra a 2–4 GB RAM.
+a gain scheduling krátce vytíží jedno jádro CPU, identifikace všechna jádra kontejneru (den dat na 4 jádrech asi 5,5 s).
+Pro malý tým by měla stačit 2 jádra a 2–4 GB RAM.
 
 ## Web pro tým (nové rozhraní, kontejner)
 
@@ -87,7 +88,10 @@ docker run -d --name pid-tools-web --restart unless-stopped -p 127.0.0.1:8080:80
   výslovném `PIDTOOLS_TRUST_USER_HEADER=1`; hlavička není podepsaná, kontejner proto musí být dostupný jen z proxy.
 - Limity: `PIDTOOLS_MAX_WORKSPACES_USER` (5), `PIDTOOLS_MAX_JOBS_USER` (2), `PIDTOOLS_MAX_JOBS` (2),
   `PIDTOOLS_MAX_UPLOAD_MB` (100), `PIDTOOLS_WORKSPACE_TTL` (3600 s nečinnosti), `PIDTOOLS_LOG_LEVEL` (INFO).
-  Každý výpočet běží v jednom vlákně (`OPENBLAS_NUM_THREADS` nenastavujte: víc vláken souběžné výpočty zpomalí).
+  Každý proces výpočtu má jedno vlákno (`OPENBLAS_NUM_THREADS` nenastavujte: víc vláken souběžné výpočty zpomalí).
+- `PIDTOOLS_JOB_PROCS` (výchozí = CPU kontejneru): kolik procesů smí mít všechny úlohy dohromady. Identifikace počítá modely
+  souběžně na volných procesech, každá běžící úloha má aspoň jeden. Proces zabere 150–250 MB paměti; při nedostatku paměti
+  hodnotu snižte.
 - Logy (`docker logs`): řádek na požadavek s uživatelem, metodou, cestou, stavem a trváním, a začátek a konec úloh.
 - **Trvalé úložiště:** nastavení aplikace a **záchranné kopie projektů včetně dat** se ukládají podle uživatele do
   `PIDTOOLS_CONFIG_DIR` a `PIDTOOLS_DATA_DIR`, v obrazu pod `/tmp`, takže s kontejnerem zmizí (knihovna regulátorů je

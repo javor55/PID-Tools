@@ -24,8 +24,12 @@
 - **Advanced structures in *Tuning*:** the hint names only what the *APC* tab recommends for the loop.
 - **Readable text:** contrast of at least 4.5 : 1 in both themes, including signal names and axis numbers in charts.
 - **Public mode:** the default number of parallel jobs follows the CPU limit of the container (`APP_CPUS`).
-- **Several users at once:** each calculation runs in one thread, so parallel identifications no longer slow each other down (two
-  at once on 4 cores: 14 s each instead of 24 s).
+- **Faster identification:** the models are calculated in parallel on free processor cores and partial simulations are reused. A day
+  of data (86 400 samples, one disturbance, 5 models): 5.5 s on 4 cores, 7.6 s on 2 (17 s before); the results are the same. The
+  *Model* panel shows finished models with their FIT during the calculation.
+- **OPT proposal on a scenario** runs as a job with progress and can be cancelled.
+- **Several users at once:** parallel calculations no longer slow each other down (two identifications at once on 4 cores: 6 and
+  9 s instead of 24 s each). `PIDTOOLS_JOB_PROCS` limits the processes of all calculations together.
 - **Documentation:** new step-by-step deployment guide ([docs/cs/navod-nasazeni.md](docs/cs/navod-nasazeni.md), Czech), user
   guide updated to the current screens, corrected facts about recovery copies and stored data, known limits of the
   identification. Findings of the pre-deployment review with tickets: [docs/cs/audit-2026-12.md](docs/cs/audit-2026-12.md).
