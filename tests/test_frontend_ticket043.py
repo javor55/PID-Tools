@@ -99,17 +99,19 @@ def test_button_and_status_bar_move(demo):
     assert "Calculating…" in btn.inner_text() and btn.is_disabled() and btn.get_attribute("aria-busy") == "true"
     assert "wait-spin" in pg.evaluate(MOVING, '[data-testid="calc"]')
     assert {"wait-spin", "qs-bar"} <= set(pg.evaluate(MOVING, '[data-testid="job"]'))
-    seen = set()
-    for _ in range(12):
-        seen.add(btn.locator('[data-testid="wait-time"]').inner_text())
-        pg.wait_for_timeout(200)
-    assert len(seen) >= 2 and all(re.fullmatch(r"\d+ s", x) for x in seen), seen
     assert "Optimization" in job.inner_text()
     # text čekání je na tlačítku čitelný (≥ 4,5 : 1), i když je tlačítko neaktivní
     c = btn.evaluate("""(b) => { const s = getComputedStyle(b); const lum = (t) => { const v = t.match(/[\\d.]+/g).slice(0, 3).map((x) => { x /= 255;
         return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
         const [a, d] = [lum(s.color), lum(s.backgroundColor)].sort((x, y) => y - x); return [(a + 0.05) / (d + 0.05), +s.opacity]; }""")
     assert c[0] >= 4.5 and c[1] == 1, c
+    seen = set()
+    for _ in range(25):                                       # jen dokud se čas nepohne: výpočet trvá asi 3 s a pak už není co zrušit
+        if len(seen) >= 2:
+            break
+        seen.add(btn.locator('[data-testid="wait-time"]').inner_text())
+        pg.wait_for_timeout(200)
+    assert len(seen) >= 2 and all(re.fullmatch(r"\d+ s", x) for x in seen), seen
     job.locator("button").click()
     _idle(pg)
     assert btn.is_enabled() and _t(pg, "waiting").count() == 0
