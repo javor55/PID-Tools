@@ -39,7 +39,7 @@ def test_env_defaults_and_validation():
     c = DeployConfig.from_env({"PIDTOOLS_AUTH": "public"})
     assert c.public and c.team and c.mode == "public" and c.cookie_secure and not c.trust_cf_ip
     assert c.max_upload_mb == 20 and c.max_workspaces_user == 3 and c.max_jobs_user == 2 and c.max_jobs >= 1
-    assert c.session_ttl == 7200 and c.max_sessions == 200 and c.rate_limit > 0 and c.rate_upload > 0
+    assert c.session_ttl == 7200 and c.max_sessions == 200 and c.rate_limit == 1200 and c.rate_upload > 0
     c = DeployConfig.from_env({"PIDTOOLS_AUTH": "public", "PIDTOOLS_COOKIE_SECURE": "0", "PIDTOOLS_TRUST_CF_IP": "1",
                                "PIDTOOLS_SESSION_TTL": "60", "PIDTOOLS_MAX_SESSIONS": "5", "PIDTOOLS_MAX_QUEUE": "1",
                                "PIDTOOLS_RATE_LIMIT": "30", "PIDTOOLS_RATE_UPLOAD": "3", "PIDTOOLS_MAX_UPLOAD_MB": "2"})

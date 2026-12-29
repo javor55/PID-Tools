@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 4.0.0 beta 7 – exact dead time, faster calculations, one language at a time
+
+**Identify the models in saved projects again:** they keep the dead time calculated by the older version.
 
 - **Dead time from long records:** models found on a record above 2 500 samples are refined on all samples. Before, the dead
   time came out larger (10.6 s instead of 3 s from a one-day record at 1 s, 4 s from 4 hours) and the proposed Gain too small.
@@ -34,6 +36,8 @@
 - **Advanced structures in *Tuning*:** the hint names only what the *APC* tab recommends for the loop.
 - **Readable text:** contrast of at least 4.5 : 1 in both themes, including signal names and axis numbers in charts.
 - **Public mode:** the default number of parallel jobs follows the CPU limit of the container (`APP_CPUS`).
+- **Public mode, more people behind one address:** the default request limit is 1 200 per minute and IP (`PIDTOOLS_RATE_LIMIT`, was
+  300). With 300, five colleagues opening the application at once had two thirds of their requests refused.
 - **Faster identification:** the models are calculated in parallel on free processor cores and partial simulations are reused. A day
   of data (86 400 samples, one disturbance, 5 models): 5.5 s on 4 cores, 7.6 s on 2 (17 s before); the results are the same. The
   *Model* panel shows finished models with their FIT during the calculation.

@@ -257,7 +257,7 @@ replaced. Writes with an `Origin` header that differs from `Host` get **403** (C
 | `PIDTOOLS_MAX_JOBS` | CPUs available to the container | jobs running at once; follows the CPU limit (`cpus`, `--cpus`) rounded down, otherwise the CPUs of the host |
 | `PIDTOOLS_JOB_PROCS` | CPUs available to the container | processes of all jobs together: an identification calculates its models in parallel on free processes; every running job gets at least one. A process takes 150–250 MB of memory – lower the value when memory is short |
 | `PIDTOOLS_MAX_QUEUE` | 4 | jobs waiting beyond the running ones, server-wide; when running + waiting is full: **503** `pub_busy` with `Retry-After` |
-| `PIDTOOLS_RATE_LIMIT` | 300 | API requests per minute and client IP (token bucket, burst = 1/6 of it; `/health` is exempt); over: **429** |
+| `PIDTOOLS_RATE_LIMIT` | 1200 | API requests per minute and client IP (token bucket, burst = 1/6 of it; `/health` is exempt); over: **429** |
 | `PIDTOOLS_RATE_UPLOAD` | 10 | uploads of 256 kB or more and job submissions per minute and client IP (burst = half) |
 | `PIDTOOLS_TRUST_CF_IP` | off | `1` takes the client IP from `CF-Connecting-IP` (only behind Cloudflare Tunnel; otherwise the socket peer is used) |
 | `PIDTOOLS_WORKSPACE_TTL` | 3600 | idle expiry of a workspace in seconds |
