@@ -1,6 +1,8 @@
 # Změny
 
-## Nevydáno
+## 4.0.0 beta 7 – přesné zpoždění, rychlejší výpočty, vždy jeden jazyk
+
+**Modely v uložených projektech identifikujte znovu:** drží si zpoždění spočítané starší verzí.
 
 - **Dopravní zpoždění z dlouhých záznamů:** modely ze záznamu nad 2 500 vzorků se dopočítají na všech vzorcích. Dřív vyšlo
   zpoždění větší (z celého dne po 1 s 10,6 s místo 3 s, ze 4 hodin 4 s) a navržený Gain příliš malý. Výsledky takových záznamů
@@ -31,6 +33,8 @@
 - **Pokročilé struktury v *Ladění*:** nápověda jmenuje jen to, co záložka *APC* u smyčky doporučuje.
 - **Čitelnost:** kontrast textu aspoň 4,5 : 1 v obou vzhledech, i u názvů signálů a čísel os v grafech.
 - **Veřejný režim:** výchozí počet souběžných úloh se řídí limitem CPU kontejneru (`APP_CPUS`).
+- **Veřejný režim, víc lidí za jednou adresou:** výchozí limit je 1 200 požadavků za minutu a IP (`PIDTOOLS_RATE_LIMIT`, dřív 300).
+  Při 300 server pěti kolegům, kteří aplikaci otevřeli naráz, odmítl dvě třetiny požadavků.
 - **Rychlejší identifikace:** modely se počítají souběžně na volných jádrech a dílčí simulace se neopakují. Den dat (86 400 vzorků,
   1 porucha, 5 modelů): 5,5 s na 4 jádrech, 7,6 s na 2 (dřív 17 s), výsledky jsou stejné. Panel *Model* během výpočtu ukazuje
   hotové modely s FIT.

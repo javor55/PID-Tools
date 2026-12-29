@@ -92,7 +92,7 @@ class DeployConfig:
     max_sessions: int = 200                # relací celkem
     max_queue: int = 4                     # čekajících úloh celkem (nad běžící); víc = 503
     trust_cf_ip: bool = False              # IP klienta z CF-Connecting-IP (jen za Cloudflare Tunnel)
-    rate_limit: float = 300.0              # požadavků na API za minutu a IP
+    rate_limit: float = 1200.0             # požadavků na API za minutu a IP (sdílí ji celá firma za jednou adresou)
     rate_upload: float = 10.0              # nahrání souboru / spuštění úlohy za minutu a IP
 
     @property

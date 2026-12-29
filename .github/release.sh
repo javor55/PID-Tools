@@ -7,7 +7,7 @@ pre=()
 beta=""
 if [[ "$tag" =~ (b[0-9]|beta|rc) ]]; then
   pre=(--prerelease)
-  beta="**Beta version** – for testing. Calculations are the same as in the previous release, but the application and its installers are new: please check the results on your own data and report problems.
+  beta="**Beta version** – for testing. Results can differ from the previous version, CHANGELOG.md says where and why: please check them on your own data and report problems.
 
 "
 fi
