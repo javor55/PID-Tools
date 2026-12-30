@@ -205,7 +205,7 @@ a znovu spusťte `docker compose up -d`. Desktop: odinstalujte a nainstalujte st
 | Každý požadavek vrací 401 (tým) | nesedí `PIDTOOLS_CF_TEAM` nebo `PIDTOOLS_CF_AUD` |
 | „Server je právě vytížený“, 503 (veřejný web) | plno relací nebo úloh; zvyšte limity v `.env` podle paměti a CPU |
 | Výpočet skončí „process exited (-9)“ | došla paměť kontejneru; zvyšte `APP_MEM_LIMIT`, nebo snižte `PIDTOOLS_JOB_PROCS` (jeden proces zabere 150–250 MB) |
-| 429 | limit požadavků na IP; kolegové za jednou firemní adresou ho sdílejí – `PIDTOOLS_RATE_LIMIT`, `PIDTOOLS_RATE_UPLOAD` |
+| 429 | limit požadavků na IP; kolegové za jednou firemní adresou ho sdílejí – v `.env` zvyšte `PIDTOOLS_RATE_LIMIT` (požadavky), `PIDTOOLS_RATE_UPLOAD` (výpočty a nahrání), `PIDTOOLS_RATE_SESSIONS` (noví návštěvníci) a spusťte `docker compose up -d`; zkontrolujte i pravidlo v Cloudflare |
 | 413 při nahrání | soubor nad `PIDTOOLS_MAX_UPLOAD_MB` (veřejný web 20, tým 100) |
 
 Další případy jsou v [deploy/README.md](../../deploy/README.md), bod 7.
@@ -214,7 +214,8 @@ Další případy jsou v [deploy/README.md](../../deploy/README.md), bod 7.
 
 Prosinec 2026: sestavení kontejneru (amd64), spuštění přes `compose.yml`, režimy veřejný, s hlavičkou a s tokenem,
 odmítnutí neplatného přihlášení Cloudflare, trvalý svazek po výměně kontejneru, hlášení o chybné konfiguraci a celý postup
-z kapitoly 5 ve veřejném režimu na ukázkových datech. Workflow *Web image* prošlo na GitHubu bez nahrání obrazu: sestavení
-amd64, obě zkoušky a sken Trivy.
-**Nevyzkoušené:** sestavení pro ARM64 a nahrání obrazu do balíčků, skutečný stroj v Oracle Cloud, tunel a Access v Cloudflare.
+z kapitoly 5 ve veřejném režimu na ukázkových datech. Workflow *Web image* prošlo na GitHubu celé: sestavení amd64 i ARM64, obě
+zkoušky (na amd64), sken Trivy a nahrání obrazu do balíčků. Deset lidí za jednou adresou otevře aplikaci ve stejné vteřině a běžným
+tempem v ní pracuje bez odmítnutého požadavku.
+**Nevyzkoušené:** spuštění na ARM64, skutečný stroj v Oracle Cloud, tunel a Access v Cloudflare.
 Při prvním nasazení je proto berte jako zkoušku a adresu rozešlete až po kapitole 5.

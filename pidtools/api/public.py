@@ -147,7 +147,7 @@ class PublicGate:
         self.app, self.cfg, self.sessions, self.prefix = app, cfg, sessions, api_prefix
         self.general = RateLimiter(cfg.rate_limit)
         self.uploads = RateLimiter(cfg.rate_upload, burst=max(1.0, cfg.rate_upload / 2))
-        self.creations = RateLimiter(10.0, burst=5.0)             # nové relace po IP (zabrání zaplnění tabulky relací)
+        self.creations = RateLimiter(cfg.rate_sessions, burst=max(1.0, cfg.rate_sessions / 2))      # nové relace po IP
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":

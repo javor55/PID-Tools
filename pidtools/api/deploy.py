@@ -94,6 +94,7 @@ class DeployConfig:
     trust_cf_ip: bool = False              # IP klienta z CF-Connecting-IP (jen za Cloudflare Tunnel)
     rate_limit: float = 1200.0             # požadavků na API za minutu a IP (sdílí ji celá firma za jednou adresou)
     rate_upload: float = 10.0              # nahrání souboru / spuštění úlohy za minutu a IP
+    rate_sessions: float = 60.0            # nových relací (návštěvníků) za minutu a IP, aby jedna adresa nezaplnila všechna místa
 
     @property
     def team(self):
@@ -141,7 +142,8 @@ class DeployConfig:
             cookie_secure=_env_bool(e.get("PIDTOOLS_COOKIE_SECURE", "1")),
             session_ttl=num("SESSION_TTL", d.session_ttl), max_sessions=num("MAX_SESSIONS", d.max_sessions, int),
             max_queue=num("MAX_QUEUE", d.max_queue, int), trust_cf_ip=_env_bool(e.get("PIDTOOLS_TRUST_CF_IP", "")),
-            rate_limit=num("RATE_LIMIT", d.rate_limit), rate_upload=num("RATE_UPLOAD", d.rate_upload))
+            rate_limit=num("RATE_LIMIT", d.rate_limit), rate_upload=num("RATE_UPLOAD", d.rate_upload),
+            rate_sessions=num("RATE_SESSIONS", d.rate_sessions))
         cfg.validate()
         return cfg
 

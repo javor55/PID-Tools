@@ -40,11 +40,13 @@ def test_env_defaults_and_validation():
     assert c.public and c.team and c.mode == "public" and c.cookie_secure and not c.trust_cf_ip
     assert c.max_upload_mb == 20 and c.max_workspaces_user == 3 and c.max_jobs_user == 2 and c.max_jobs >= 1
     assert c.session_ttl == 7200 and c.max_sessions == 200 and c.rate_limit == 1200 and c.rate_upload > 0
+    assert c.rate_sessions == 60
     c = DeployConfig.from_env({"PIDTOOLS_AUTH": "public", "PIDTOOLS_COOKIE_SECURE": "0", "PIDTOOLS_TRUST_CF_IP": "1",
                                "PIDTOOLS_SESSION_TTL": "60", "PIDTOOLS_MAX_SESSIONS": "5", "PIDTOOLS_MAX_QUEUE": "1",
-                               "PIDTOOLS_RATE_LIMIT": "30", "PIDTOOLS_RATE_UPLOAD": "3", "PIDTOOLS_MAX_UPLOAD_MB": "2"})
+                               "PIDTOOLS_RATE_LIMIT": "30", "PIDTOOLS_RATE_UPLOAD": "3", "PIDTOOLS_MAX_UPLOAD_MB": "2",
+                               "PIDTOOLS_RATE_SESSIONS": "4"})
     assert (c.cookie_secure, c.trust_cf_ip, c.session_ttl, c.max_sessions, c.max_queue, c.rate_limit, c.rate_upload,
-            c.max_upload_mb) == (False, True, 60, 5, 1, 30, 3, 2)
+            c.max_upload_mb, c.rate_sessions) == (False, True, 60, 5, 1, 30, 3, 2, 4)
     with pytest.raises(ValueError, match="positive"):
         DeployConfig.from_env({"PIDTOOLS_AUTH": "public", "PIDTOOLS_MAX_SESSIONS": "0"})
 
@@ -243,6 +245,18 @@ def test_rate_limit_per_ip_and_trust_header():
             c.get(f"{V1}/config", headers={"CF-Connecting-IP": "1.2.3.4"})
         assert c.get(f"{V1}/config", headers={"CF-Connecting-IP": "1.2.3.4"}).status_code == 429
         assert c.get(f"{V1}/config", headers={"CF-Connecting-IP": "5.6.7.8"}).status_code == 200
+
+
+def test_new_sessions_per_ip():
+    """Noví návštěvníci z jedné adresy: naráz polovina PIDTOOLS_RATE_SESSIONS, další 429; kdo relaci má, pracuje dál."""
+    def visit(app, n):
+        return [TestClient(app).get(f"{V1}/config").status_code for _ in range(n)]
+    assert visit(create_app(team=cfg()), 20) == [200] * 20            # dřív jich prošlo jen 5
+    app = create_app(team=cfg(rate_sessions=4))
+    first = TestClient(app)
+    assert first.get(f"{V1}/config").status_code == 200
+    assert visit(app, 3) == [200, 429, 429]
+    assert first.get(f"{V1}/config").status_code == 200
 
 
 def test_upload_size_and_rate_limits():

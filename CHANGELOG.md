@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Public mode, new visitors:** the limit of new sessions per IP is a setting, `PIDTOOLS_RATE_SESSIONS` (60 per minute, 30 at once; was
+  fixed at 10 and 5). Ten colleagues can open the application at the same moment.
+
 ## 4.0.0 beta 7 – exact dead time, faster calculations, one language at a time
 
 **Identify the models in saved projects again:** they keep the dead time calculated by the older version.
