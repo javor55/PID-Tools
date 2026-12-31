@@ -1,5 +1,10 @@
 # Změny
 
+## Nevydáno
+
+- **Veřejný režim, noví návštěvníci:** limit nových relací na IP je nastavení `PIDTOOLS_RATE_SESSIONS` (60 za minutu, 30 naráz; dřív
+  pevně 10 a 5). Aplikaci může ve stejné chvíli otevřít deset kolegů.
+
 ## 4.0.0 beta 7 – přesné zpoždění, rychlejší výpočty, vždy jeden jazyk
 
 **Modely v uložených projektech identifikujte znovu:** drží si zpoždění spočítané starší verzí.

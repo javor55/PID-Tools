@@ -258,11 +258,11 @@ replaced. Writes with an `Origin` header that differs from `Host` get **403** (C
 | `PIDTOOLS_JOB_PROCS` | CPUs available to the container | processes of all jobs together: an identification calculates its models in parallel on free processes; every running job gets at least one. A process takes 150–250 MB of memory – lower the value when memory is short |
 | `PIDTOOLS_MAX_QUEUE` | 4 | jobs waiting beyond the running ones, server-wide; when running + waiting is full: **503** `pub_busy` with `Retry-After` |
 | `PIDTOOLS_RATE_LIMIT` | 1200 | API requests per minute and client IP (token bucket, burst = 1/6 of it; `/health` is exempt); over: **429** |
-| `PIDTOOLS_RATE_UPLOAD` | 10 | uploads of 256 kB or more and job submissions per minute and client IP (burst = half) |
+| `PIDTOOLS_RATE_UPLOAD` | 10 | uploads of 256 kB or more and job submissions per minute and client IP (burst = half); raise it when many people behind one address calculate at once |
+| `PIDTOOLS_RATE_SESSIONS` | 60 | new sessions (visitors) per minute and client IP (burst = half), so one client cannot fill the session table quickly |
 | `PIDTOOLS_TRUST_CF_IP` | off | `1` takes the client IP from `CF-Connecting-IP` (only behind Cloudflare Tunnel; otherwise the socket peer is used) |
 | `PIDTOOLS_WORKSPACE_TTL` | 3600 | idle expiry of a workspace in seconds |
 
-New sessions are also limited to 10 per minute (burst 5) per IP, so one client cannot fill the session table.
 **Behind the tunnel set `PIDTOOLS_TRUST_CF_IP=1`** - otherwise all visitors share the IP of `cloudflared` and one rate
 bucket - and make sure the container port is reachable **only** from the tunnel (`-p 127.0.0.1:...` or a private Docker
 network), because with the flag on anyone who can reach the port could forge the header. In public mode

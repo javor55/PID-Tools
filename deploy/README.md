@@ -45,7 +45,7 @@ aplikace (limity veřejného režimu apod.) jsou v [docs/deployment.md](../docs/
 3. Záložka **Public Hostname** → *Add*: subdoména `pidtools`, doména vaše, **Service**: typ `HTTP`, URL **`app:8080`**
    (název služby v `compose.yml` a port, na kterém aplikace poslouchá). Cloudflare sám vytvoří DNS záznam a TLS certifikát.
 4. Doporučená ochrana (zdarma):
-   - **Security → WAF → Rate limiting rules**: např. 100 požadavků / 10 s na IP pro hostname `pidtools.<domena>`,
+   - **Security → WAF → Rate limiting rules**: např. 1000 požadavků / 10 s na IP pro hostname `pidtools.<domena>`,
      akce *Block* nebo *Managed challenge*.
    - **Security → Bots → Bot Fight Mode**: zapnout.
 5. **Cloudflare Access není pro veřejný režim potřeba** (aplikace je záměrně otevřená, každý návštěvník dostane
